@@ -11,6 +11,7 @@ from PySide6.QtCore import QSettings, Qt, Slot
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QRadioButton,
     QScrollArea,
     QSizePolicy,
     QSlider,
@@ -165,6 +167,9 @@ class MainWindow(QMainWindow):
         # Ligas dos perfis e atalhos dinâmicos do painel de peça.
         self._material_profiles: dict[str, list[str]] = {}
         self._material_buttons: list[QPushButton] = []
+        # Catálogo completo de perfis (para filtrar por material / material+peça).
+        self._profile_catalog: list[dict[str, Any]] = []
+        self._populating_profiles = False
 
         self._build_ui()
         self._build_worker()
@@ -309,6 +314,49 @@ class MainWindow(QMainWindow):
             settings_key="profile",
         )
         profile_box = self.section_profile
+        # Método de seleção do perfil: todos, por material ou por material + tamanho da peça.
+        self.profile_method_group = QButtonGroup(self)
+        self.profile_method_group.setExclusive(True)
+        self.profile_method_all_radio = QRadioButton("Todos")
+        self.profile_method_all_radio.setProperty("selection_method", "all")
+        self.profile_method_all_radio.setToolTip(
+            "Mostra todos os perfis cadastrados, sem filtro."
+        )
+        self.profile_method_material_radio = QRadioButton("Por material")
+        self.profile_method_material_radio.setProperty("selection_method", "material")
+        self.profile_method_material_radio.setToolTip(
+            "Mostra apenas os perfis compatíveis com a liga escolhida no painel Peça."
+        )
+        self.profile_method_size_radio = QRadioButton("Material + peça")
+        self.profile_method_size_radio.setProperty("selection_method", "material_size")
+        self.profile_method_size_radio.setToolTip(
+            "Filtra pela liga, prioriza perfis adequados à geometria/tamanho da peça "
+            "e ativa o escalonamento por geometria/massa ao carregar o perfil."
+        )
+        for radio in (
+            self.profile_method_all_radio,
+            self.profile_method_material_radio,
+            self.profile_method_size_radio,
+        ):
+            radio.setMinimumWidth(0)
+            radio.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            self.profile_method_group.addButton(radio)
+            radio.toggled.connect(self._on_profile_method_changed)
+        self.profile_method_all_radio.setChecked(True)
+        self._profile_method_radios = [
+            self.profile_method_all_radio,
+            self.profile_method_material_radio,
+            self.profile_method_size_radio,
+        ]
+        method_row = QWidget()
+        method_layout = QHBoxLayout(method_row)
+        method_layout.setContentsMargins(0, 0, 0, 0)
+        method_layout.setSpacing(6)
+        for radio in self._profile_method_radios:
+            method_layout.addWidget(radio)
+        self.profile_method_label = QLabel("Selecionar perfil por:")
+        self.profile_method_label.setStyleSheet("color: #495057; font-size: 11px;")
+
         self.profile_combo = QComboBox()
         self._configure_compact_combo(self.profile_combo, 10)
         self.profile_combo.currentIndexChanged.connect(self._on_profile_selected)
@@ -319,10 +367,12 @@ class MainWindow(QMainWindow):
         self.profile_summary = QLabel("—")
         self.profile_summary.setWordWrap(True)
         self.profile_summary.setStyleSheet("color: #495057; font-size: 11px;")
-        profile_layout.addWidget(self.profile_combo, 0, 0, 1, 2)
-        profile_layout.addWidget(self.profile_reload_btn, 1, 0)
-        profile_layout.addWidget(self.profile_edit_btn, 1, 1)
-        profile_layout.addWidget(self.profile_summary, 2, 0, 1, 2)
+        profile_layout.addWidget(self.profile_method_label, 0, 0, 1, 2)
+        profile_layout.addWidget(method_row, 1, 0, 1, 2)
+        profile_layout.addWidget(self.profile_combo, 2, 0, 1, 2)
+        profile_layout.addWidget(self.profile_reload_btn, 3, 0)
+        profile_layout.addWidget(self.profile_edit_btn, 3, 1)
+        profile_layout.addWidget(self.profile_summary, 4, 0, 1, 2)
         left_layout.addWidget(profile_box)
 
         # ---- Grupo: peça / geometria e massa ----------------------------------
@@ -871,8 +921,8 @@ class MainWindow(QMainWindow):
                 select_name = current.name
         self._just_loaded = True
         material_map: dict[str, list[str]] = {}
+        catalog: list[dict[str, Any]] = []
         try:
-            self.profile_combo.clear()
             files = self.profile_store.list_files()
             loaded_profiles: list[Profile] = []
             for path in files:
@@ -881,26 +931,207 @@ class MainWindow(QMainWindow):
                 except ValueError:
                     continue
                 loaded_profiles.append(profile)
-                self.profile_combo.addItem(f"{profile.name}  ({path.name})", path)
+                catalog.append({
+                    "label": f"{profile.name}  ({path.name})",
+                    "data": path,
+                    "profile": profile,
+                    "name": profile.name,
+                    "filename": path.name,
+                })
                 self._collect_profile_materials(profile, material_map)
             # Reinsere perfil restaurado, se houver e não estiver no diretório
             restored = getattr(self, "_restored_profile", None)
             if restored is not None:
                 names = [p.name for p in loaded_profiles]
                 if restored.name not in names:
-                    self.profile_combo.addItem(f"{restored.name}  (restaurado)", restored)
+                    catalog.append({
+                        "label": f"{restored.name}  (restaurado)",
+                        "data": restored,
+                        "profile": restored,
+                        "name": restored.name,
+                        "filename": "",
+                    })
                 self._collect_profile_materials(restored, material_map)
+            self._profile_catalog = catalog
             self._update_material_options(material_map)
-            index = self.profile_combo.findText(select_name or "")
-            if index < 0 and select_name:
-                for i in range(self.profile_combo.count()):
-                    if (self.profile_combo.itemText(i)).startswith(select_name):
-                        index = i
-                        break
-            if index >= 0:
-                self.profile_combo.setCurrentIndex(index)
+            self._populate_profile_combo(select_name=select_name)
         finally:
             self._just_loaded = False
+        self._on_profile_selected(self.profile_combo.currentIndex())
+
+    # ---- método de seleção de perfil (todos / material / material+peça) -------
+    def _profile_selection_method(self) -> str:
+        if not hasattr(self, "profile_method_group"):
+            return "all"
+        for method, radio in (
+            ("all", self.profile_method_all_radio),
+            ("material", self.profile_method_material_radio),
+            ("material_size", self.profile_method_size_radio),
+        ):
+            if radio.isChecked():
+                return method
+        return "all"
+
+    def _profile_matches_material(self, profile: Profile, material: str) -> bool:
+        wanted = normalize_material_key(material)
+        if not wanted:
+            return True
+        keys = self._material_key_from_profile(profile)
+        return any(normalize_material_key(key) == wanted for key in keys)
+
+    def _piece_size_short_text(self) -> str:
+        """Descrição curta da peça atual para rótulos/prévia (sem levantar exceção)."""
+        try:
+            spec = self._panel_workpiece()
+        except ValueError:
+            return "peça inválida"
+        gtype = str(self.geom_type_combo.currentData() or "cilindro_solido")
+        label = GEOMETRY_LABELS_PT.get(gtype, gtype)
+        dims: list[str] = []
+        if spec.diametro_mm:
+            dims.append(f"Ø{spec.diametro_mm:g}")
+        if spec.comprimento_mm:
+            dims.append(f"{spec.comprimento_mm:g} mm")
+        size_txt = "×".join(dims) if dims else "dimensões atuais"
+        return f"{label} {size_txt}, {spec.massa_efetiva_kg:.3f} kg, seção {spec.espessura_secao_efetiva_mm:.2f} mm"
+
+    def _profile_size_score(self, profile: Profile) -> tuple[int, int, int]:
+        """Prioridade na seleção por material + peça (maior = mais adequado)."""
+        wp = profile.workpiece
+        policy = profile.scaling_policy
+        has_profile_piece = 1 if wp is not None else 0
+        scaling_active = 1 if (policy is not None and policy.enabled) else 0
+        geometry_match = 0
+        if wp is not None:
+            gtype = str(self.geom_type_combo.currentData() or "cilindro_solido")
+            if wp.geometria == gtype:
+                geometry_match = 1
+        return (has_profile_piece, geometry_match, scaling_active)
+
+    def _profile_selector_label(self, entry: dict[str, Any], method: str) -> str:
+        label = str(entry["label"])
+        if method != "material_size":
+            return label
+        profile: Profile = entry["profile"]
+        notes: list[str] = []
+        if profile.workpiece is not None:
+            wp = profile.workpiece
+            geom_label = GEOMETRY_LABELS_PT.get(wp.geometria, wp.geometria)
+            dims = []
+            if wp.diametro_mm:
+                dims.append(f"Ø{wp.diametro_mm:g}")
+            if wp.comprimento_mm:
+                dims.append(f"{wp.comprimento_mm:g} mm")
+            ref = f"ref. {geom_label} {'×'.join(dims)}" if dims else f"ref. {geom_label}"
+            notes.append(ref)
+        if profile.scaling_policy is not None and profile.scaling_policy.enabled:
+            notes.append("escalonamento ativo")
+        if not notes:
+            notes.append("escala pela peça ao selecionar")
+        return f"{label}  ·  {' · '.join(notes)}"
+
+    def _populate_profile_combo(
+        self,
+        select_name: str | None = None,
+        *,
+        keep_current: bool = True,
+    ) -> None:
+        """Reconstrói o combo de perfis conforme o método de seleção ativo."""
+        if not hasattr(self, "profile_combo"):
+            return
+        method = self._profile_selection_method()
+        entries = list(self._profile_catalog)
+        if method in ("material", "material_size"):
+            material = self._current_material() if hasattr(self, "geom_material_combo") else "SAE_4140"
+            entries = [e for e in entries if self._profile_matches_material(e["profile"], material)]
+        if method == "material_size":
+            entries.sort(key=lambda e: (-self._profile_size_score(e["profile"])[0],
+                                     -self._profile_size_score(e["profile"])[1],
+                                     -self._profile_size_score(e["profile"])[2],
+                                     str(e["name"]).lower()))
+        current_name = None
+        if keep_current:
+            current = self.current_profile() if keep_current and hasattr(self, "profile_combo") else None
+            if current is not None:
+                current_name = current.name
+        wanted = select_name or current_name
+        self._populating_profiles = True
+        self.profile_combo.blockSignals(True)
+        try:
+            self.profile_combo.clear()
+            selected_index = 0
+            if not entries:
+                material = self._current_material() if hasattr(self, "geom_material_combo") else ""
+                self.profile_combo.addItem(f"(nenhum perfil para a liga {material or '—'})", None)
+                self.profile_combo.model().item(0).setEnabled(False) if self.profile_combo.model() is not None else None
+                selected_index = -1
+            else:
+                for idx, entry in enumerate(entries):
+                    self.profile_combo.addItem(self._profile_selector_label(entry, method), entry["data"])
+                    if wanted and str(entry["name"]) == str(wanted):
+                        selected_index = idx
+                self.profile_combo.setCurrentIndex(selected_index)
+        finally:
+            self.profile_combo.blockSignals(False)
+            self._populating_profiles = False
+
+    def _profile_method_summary_html(self, profile: Profile | None) -> str:
+        method = self._profile_selection_method()
+        if method == "all":
+            return ""
+        material = self._current_material() if hasattr(self, "geom_material_combo") else "SAE_4140"
+        if method == "material":
+            count = sum(
+                1 for item in self._profile_catalog
+                if self._profile_matches_material(item["profile"], material)
+            )
+            return (
+                f"<span style='color:#1971c2;'>Seleção por material <b>{material}</b>: "
+                f"{count} perfil(is) compatível(is).</span>"
+            )
+        size_txt = self._piece_size_short_text()
+        mark = "<b>escalonamento ativo</b>" if self.geom_scale_check.isChecked() else "escalonamento desligado"
+        return (
+            f"<span style='color:#1971c2;'>Seleção por material + tamanho da peça: "
+            f"<b>{material}</b>, {size_txt} — {mark}.</span>"
+        )
+
+    def _apply_material_size_scaling(self) -> None:
+        if not hasattr(self, "geom_scale_check"):
+            return
+        if not self.geom_scale_check.isChecked():
+            self._loading_geometry = True
+            try:
+                self.geom_scale_check.setChecked(True)
+            finally:
+                self._loading_geometry = False
+            self._update_geometry_preview()
+
+    @Slot(bool)
+    def _on_profile_method_changed(self, checked: bool = False) -> None:
+        # O sinal toggled dispara duas vezes (radio desmarcado e marcado).
+        if not checked or self._loading_geometry or self._populating_profiles:
+            return
+        if not hasattr(self, "profile_combo") or getattr(self, "_just_loaded", False):
+            return
+        self._populate_profile_combo(keep_current=True)
+        self._on_profile_selected(self.profile_combo.currentIndex())
+
+    def _refresh_profile_selection_for_piece(self) -> None:
+        """Atualiza filtro/rótulos do combo quando liga ou dimensões mudam."""
+        if not hasattr(self, "profile_method_group") or self._populating_profiles:
+            return
+        method = self._profile_selection_method()
+        if method == "all":
+            return
+        material = self._current_material()
+        current = self.current_profile()
+        if current is not None and self._profile_matches_material(current, material):
+            # Mantém a seleção; em material+peça apenas atualiza anotações/rótulos.
+            self._populate_profile_combo(keep_current=True)
+            self._render_profile_summary(current)
+            return
+        self._populate_profile_combo(keep_current=False)
         self._on_profile_selected(self.profile_combo.currentIndex())
 
     def current_profile(self) -> Profile | None:
@@ -1267,6 +1498,13 @@ class MainWindow(QMainWindow):
                     self.geom_cad_preview.clear("CAD do JSON sem bbox — prévia indisponível")
         finally:
             self._loading_geometry = False
+        # No método "material + tamanho da peça" o escalonamento fica sempre ativo.
+        if self._profile_selection_method() == "material_size":
+            self._loading_geometry = True
+            try:
+                self.geom_scale_check.setChecked(True)
+            finally:
+                self._loading_geometry = False
         self._refresh_cad_control_states()
         self._update_geometry_preview(profile)
 
@@ -1851,6 +2089,7 @@ class MainWindow(QMainWindow):
     def _on_geometry_changed(self, *_args: Any) -> None:
         if self._loading_geometry:
             return
+        self._refresh_profile_selection_for_piece()
         self._update_geometry_preview()
 
     def _update_geometry_preview(self, profile: Profile | None = None) -> None:
@@ -1974,6 +2213,9 @@ class MainWindow(QMainWindow):
                 self._loading_geometry = False
             return
         self._load_geometry_from_profile(profile)
+        self._render_profile_summary(profile)
+
+    def _render_profile_summary(self, profile: Profile) -> None:
         parts = [f"<b>{profile.name}</b>"]
         seg_bits = []
         for i, seg in enumerate(profile.segments):
@@ -1985,8 +2227,15 @@ class MainWindow(QMainWindow):
             seg_bits.append(bit)
         parts.append(" → ".join(seg_bits))
         parts.append(f"T<sub>máx</sub> do perfil: {profile.max_temp_c:g} °C")
-        if profile.scaling_policy is not None and profile.scaling_policy.enabled:
+        scaling_on = bool(
+            self.geom_scale_check.isChecked()
+            or (profile.scaling_policy is not None and profile.scaling_policy.enabled)
+        )
+        if scaling_on:
             parts.append("<span style='color:#e8590c;'><b>Escalonamento por geometria/massa ativo</b></span>")
+        method_note = self._profile_method_summary_html(profile)
+        if method_note:
+            parts.append(method_note)
         self.profile_summary.setText("<br>".join(parts))
 
     @Slot()
@@ -2542,6 +2791,8 @@ class MainWindow(QMainWindow):
         self.profile_combo.setEnabled(idle_like)
         self.profile_reload_btn.setEnabled(idle_like)
         self.profile_edit_btn.setEnabled(idle_like)
+        for radio in getattr(self, "_profile_method_radios", []):
+            radio.setEnabled(idle_like)
         for widget in getattr(self, "_geom_widgets", []):
             widget.setEnabled(idle_like)
         for btn in list(getattr(self, "_material_buttons", [])):

@@ -122,7 +122,10 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
   agenda `check_interrupted_session()`.
-- `main_window.py`: painel esquerdo com seções colapsáveis (conexão; perfil; peça com
+- `main_window.py`: painel esquerdo com seções colapsáveis (conexão; perfil com
+  rádios **Todos** / **Por material** / **Material + peça** que filtram o combo pelo
+  material e, no último modo, priorizam perfis adequados à geometria/tamanho e ativam o
+  escalonamento; peça com
   combo de liga editável e atalhos dinâmicos gerados a partir dos materiais dos perfis;
   subgrupo de importação CAD — botões importar/remover ou cancelar, unidade, extrusão
   2D, fator de forma, corpo STEP, indicador de origem, resumo numérico e preview —,

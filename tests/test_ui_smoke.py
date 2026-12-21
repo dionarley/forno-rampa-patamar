@@ -497,6 +497,84 @@ class UiSmokeTests(unittest.TestCase):
         self.assertTrue(any(b.text() == "Inox_304" for b in w._material_buttons))
         self.assertEqual(w._current_material(), "Inox_304")
 
+    def test_profile_selection_radio_methods_filter_by_material_and_piece_size(self) -> None:
+        w = self.window
+        # Padrão: método "Todos" preserva o catálogo completo.
+        self.assertTrue(w.profile_method_all_radio.isChecked())
+        self.assertEqual(w._profile_selection_method(), "all")
+        total = w.profile_combo.count()
+        self.assertGreaterEqual(total, 25)
+        self.assertTrue(w.profile_method_material_radio.isEnabled())
+        self.assertTrue(w.profile_method_size_radio.isEnabled())
+
+        # Método "Por material": filtra pela liga escolhida no painel Peça.
+        w.geom_material_combo.setCurrentText("SAE_1020")
+        self.app.processEvents()
+        w.profile_method_material_radio.click()
+        self.app.processEvents()
+        self.assertEqual(w._profile_selection_method(), "material")
+        texts = [w.profile_combo.itemText(i) for i in range(w.profile_combo.count())]
+        self.assertEqual(len(texts), 3)
+        self.assertTrue(all("SAE 1020" in t for t in texts), texts)
+        self.assertIn("Seleção por material", w.profile_summary.text())
+        self.assertIn("SAE_1020", w.profile_summary.text())
+        self.assertFalse(w.geom_scale_check.isChecked())
+
+        # Trocar a liga atualiza o filtro automaticamente.
+        w.geom_material_combo.setCurrentText("SAE_4140")
+        self.app.processEvents()
+        texts_4140 = [w.profile_combo.itemText(i) for i in range(w.profile_combo.count())]
+        self.assertEqual(len(texts_4140), 6)
+        self.assertTrue(all("SAE 4140" in t for t in texts_4140), texts_4140)
+        self.assertEqual(w.current_profile().material, "SAE 4140")
+
+        # Liga sem perfis: combo mostra aviso e não seleciona perfil inválido.
+        w.geom_material_combo.setCurrentText("Liga_Sem_Perfil")
+        self.app.processEvents()
+        self.assertEqual(w.profile_combo.count(), 1)
+        self.assertIn("nenhum perfil", w.profile_combo.itemText(0).lower())
+        self.assertIsNone(w.current_profile())
+
+        # Método "Material + peça": filtra pela liga, ordena por adequação e
+        # ativa o escalonamento pela geometria/massa da peça.
+        w.geom_material_combo.setCurrentText("SAE_4140")
+        self.app.processEvents()
+        w.geom_diam_spin.setValue(50.0)
+        w.geom_len_spin.setValue(300.0)
+        self.app.processEvents()
+        w.profile_method_size_radio.click()
+        self.app.processEvents()
+        self.assertEqual(w._profile_selection_method(), "material_size")
+        labels = [w.profile_combo.itemText(i) for i in range(w.profile_combo.count())]
+        self.assertEqual(len(labels), 6)
+        self.assertTrue(all("SAE 4140" in t for t in labels), labels)
+        self.assertIn("·", labels[0])
+        self.assertTrue(w.geom_scale_check.isChecked())
+        summary = w.profile_summary.text()
+        self.assertIn("material + tamanho da peça", summary)
+        self.assertIn("escalonamento ativo", summary)
+        self.assertIn("SAE_4140", summary)
+        self.assertIn("Ø50", summary)
+        # Perfil com workpiece explícito correspondente deve ficar priorizado.
+        self.assertIn("escalonado", labels[0])
+        self.assertIn("ref.", labels[0])
+        self.assertIsNotNone(w.current_profile())
+
+        # Alterar dimensões da peça mantém o perfil e recalcula a prévia escalonada.
+        w.geom_diam_spin.setValue(30.0)
+        self.app.processEvents()
+        self.assertIsNotNone(w.current_profile())
+        self.assertIn("Ø30", w.profile_summary.text())
+        self.assertAlmostEqual(w.geom_diam_spin.value(), 30.0)
+        configured, _ = w._configured_profile_and_preview(w.current_profile())
+        self.assertTrue(configured.scaling_policy.enabled)
+
+        # Voltar para "Todos" restaura o catálogo completo e encerra o filtro.
+        w.profile_method_all_radio.click()
+        self.app.processEvents()
+        self.assertEqual(w.profile_combo.count(), total)
+        self.assertNotIn("material + tamanho da peça", w.profile_summary.text())
+
     def test_cad_remove_button_restores_manual_and_clears_pending(self) -> None:
         import ezdxf
         import trimesh

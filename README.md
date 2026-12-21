@@ -70,6 +70,12 @@ para desenvolver e validar o controle antes de ligar o forno real.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
+- **Seleção de perfil por rádio**: no painel **Perfil de tratamento**, escolha o método
+  **Todos** (catálogo completo), **Por material** (filtra pela liga do painel Peça) ou
+  **Material + peça** (filtra pela liga, prioriza perfis com `workpiece`/escalonamento
+  compatíveis com a geometria/tamanho informados e ativa o escalonamento pela peça ao
+  carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
+  referência/escalonamento.
 - **Editor de perfis** em tabela editável (`nome`, `temp_alvo_c`, `taxa_rampa_c_h`,
   `patamar_min`, atraso de patamar, ajuste `fixed`/`geometry`, `resfriamento_controlado`,
   taxa e temperatura final de resfriamento), com validação, prévia da curva teórica,
