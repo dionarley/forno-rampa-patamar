@@ -31,6 +31,9 @@ forno-sim = "forno_app.io.headless_sim:main"
 [tool.setuptools.packages.find]
 include = ["forno_app*"]
 
+[tool.setuptools.package-data]
+forno_app = ["assets/*.png", "assets/*.ico"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

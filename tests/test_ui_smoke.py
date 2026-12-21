@@ -73,6 +73,15 @@ class UiSmokeTests(unittest.TestCase):
         self.window.worker.wait(4000)
         self.tmp.cleanup()
 
+    def test_layout_responsive_and_icon(self) -> None:
+        w = self.window
+        # A janela deve caber em tiles estreitos (ex.: Umbriel em mosaico).
+        self.assertLessEqual(w.minimumSizeHint().width(), 900)
+        w.resize(760, 520)
+        self.app.processEvents()
+        self.assertEqual((w.width(), w.height()), (760, 520))
+        self.assertFalse(w.windowIcon().isNull())
+
     def _short_profile(self):  # type: ignore[no-untyped-def]
         from forno_app.core.profile import Profile, Segment
 

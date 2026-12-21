@@ -157,6 +157,22 @@ uv run forno-app           # ou: uv run python -m forno_app.ui.app
 python3 -m forno_app.ui.app
 ```
 
+### Ícone e atalho no menu do sistema
+
+O ícone-fonte fica em `forno_app/assets/` (PNGs de 32 a 512 px + `.ico`, gerados a
+partir da arte do projeto). Para instalar o atalho `.desktop`, o ícone no tema
+`hicolor` e o lançador `~/.local/bin/forno-rampa-patamar` (que já seleciona Wayland e
+o caminho da `libGL` quando necessário):
+
+```bash
+./packaging/install-desktop.sh
+```
+
+Depois disso o app abre pelo menu de aplicativos (procure por **Forno Rampa/Patamar**)
+e a janela usa o `app_id`/ícone `forno-rampa-patamar` na barra de tarefas e no
+alternador de janelas (Umbriel, GNOME, KDE etc.). Ao atualizar o checkout, rode o
+script de novo apenas se mover a pasta do projeto.
+
 Fluxo típico:
 
 1. **Conexão**: escolha `Simulador (forno virtual)` ou `Serial Modbus RTU`, ajuste

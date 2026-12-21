@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Forno Rampa/Patamar
+Name[pt_BR]=Forno Rampa/Patamar
+GenericName=Controlador de forno elétrico
+Comment=Controlador PID de rampa/patamar para forno elétrico (simulador e Modbus RTU)
+Exec=forno-app
+Icon=forno-rampa-patamar
+Terminal=false
+Categories=Engineering;Science;Utility;
+Keywords=forno;tratamento térmico;têmpera;revenido;alumínio;PID;rampa;patamar;Modbus;
+StartupNotify=true
+StartupWMClass=forno-rampa-patamar

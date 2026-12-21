@@ -42,6 +42,7 @@ from ..io.serial_modbus import SerialModbusBackend
 from ..io.simulator import SimulatedBackend, SimulatedFurnace
 from ..storage.profile_store import ProfileStore
 from ..storage.state_store import StateStore
+from .icon import app_icon
 from .plot import FurnacePlot, format_clock
 from .profile_editor import ProfileEditorWidget
 from .worker import EngineWorker
@@ -91,6 +92,7 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
+        self.setWindowIcon(app_icon())
         self.resize(1280, 820)
         self.setMinimumSize(760, 520)
 

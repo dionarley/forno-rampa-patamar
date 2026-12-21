@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
+    from .icon import app_icon
     from .main_window import APP_TITLE, MainWindow
 
     argv = list(sys.argv if argv is None else argv)
@@ -29,8 +30,11 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("forno-rampa-patamar")
     app.setApplicationDisplayName(APP_TITLE)
     app.setOrganizationName("forno-rampa-patamar")
+    # No Wayland (ex.: Umbriel) o app_id/ícone da janela vêm do .desktop com este nome.
+    app.setDesktopFileName("forno-rampa-patamar")
     QCoreApplication.setApplicationVersion("0.1.0")
     app.setStyle("Fusion")
+    app.setWindowIcon(app_icon())
 
     window = MainWindow()
     window.show()
