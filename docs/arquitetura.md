@@ -80,16 +80,22 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
   agenda `check_interrupted_session()`.
-- `main_window.py`: painel esquerdo (conexão, perfil, peça/geometria e massa com
-  subgrupo de importação CAD — botão, unidade, extrusão 2D, fator de forma, corpo STEP,
-  indicador de origem, resumo numérico e preview —, prévia recalculada/diffs e
-  segmentos ajustados, execução, PID/SSR, override manual, log), barra de telemetria,
-  banner de falha e abas (gráfico ao vivo e editor).
+- `main_window.py`: painel esquerdo com seções colapsáveis (conexão; perfil; peça com
+  combo de liga editável e atalhos dinâmicos gerados a partir dos materiais dos perfis;
+  subgrupo de importação CAD — botões importar/remover ou cancelar, unidade, extrusão
+  2D, fator de forma, corpo STEP, indicador de origem, resumo numérico e preview —,
+  prévia recalculada/diffs e segmentos ajustados; execução; PID/SSR; override manual;
+  log), barra de telemetria, banner de falha e abas (gráfico ao vivo e editor). Ao
+  remover o CAD, os campos manuais anteriores (snapshot) são restaurados; ligas
+  conhecidas atualizam a densidade sugerida, sem sobrescrever valores explícitos do JSON.
 - `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread
   da UI; para 2D sem extrusão emite `inspected` (aguarda o campo de extrusão), senão
   `loaded` com `CadLoadResult` ou `failed` com a mensagem de erro.
 - `cad_preview.py`: `CadPreviewWidget` — desenha os contornos 2D em `QPainter` com
   escala automática e rótulo/dimensões (sem OpenGL).
+- `collapsible.py`: `CollapsibleSection` — cabeçalho clicável que recolhe/expande o
+  conteúdo e persiste o estado em `QSettings` (`sections/<chave>`); usado nos grupos do
+  painel esquerdo e no subgrupo CAD.
 - `plot.py`: `FurnacePlot` em `QPainter` — PV, SP tracejado, duty com preenchimento e
   eixo direito 0–100 %, marcadores de segmento/transição, zoom com roda, pan com
   arraste, duplo clique volta ao acompanhamento ao vivo. Mantém todos os pontos em

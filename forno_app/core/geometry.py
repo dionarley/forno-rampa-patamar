@@ -63,6 +63,34 @@ CAD_SOURCE_LABELS_PT: dict[str, str] = {
     "svg": "SVG",
 }
 
+# Densidades nominais (kg/m³) para as ligas usuais dos perfis.  Usadas apenas
+# como sugestão quando o usuário escolhe uma liga na UI; o campo Densidade
+# continua editável e valores explícitos do perfil/JSON sempre prevalecem.
+_KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
+    "AA2024": 2780.0,
+    "AA6061": 2700.0,
+    "AA7075": 2810.0,
+    "AISID2": 7700.0,
+    "AISIH13": 7800.0,
+    "AISIO1": 7810.0,
+    "SAE1045": 7850.0,
+    "SAE4140": 7850.0,
+    "SAE4340": 7850.0,
+    "SAE5160": 7850.0,
+    "SAE52100": 7810.0,
+}
+MATERIAL_DENSITIES_KG_M3: dict[str, float] = dict(_KNOWN_MATERIAL_DENSITIES_KG_M3)
+
+
+def normalize_material_key(name: str) -> str:
+    """Normaliza uma liga para comparação (ex.: ``SAE 4140`` → ``SAE4140``)."""
+    return "".join(ch for ch in str(name).upper() if ch.isalnum())
+
+
+def known_material_density_kg_m3(name: str) -> float | None:
+    """Densidade nominal conhecida para a liga, ou ``None`` se não mapeada."""
+    return _KNOWN_MATERIAL_DENSITIES_KG_M3.get(normalize_material_key(name))
+
 
 def _finite_positive(value: Any) -> bool:
     try:

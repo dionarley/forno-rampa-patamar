@@ -59,7 +59,14 @@ para desenvolver e validar o controle antes de ligar o forno real.
   96 dpi só para SVG); seção crítica estimada por `fator_forma_secao × volume / área`
   (padrão 2,0) com override manual. Metadados (`source_type`, `source_path`,
   `hash_sha256`, `unidade_entrada`, `extrusao_mm`, métricas e overrides) são gravados
-  no JSON do perfil, reproduzíveis mesmo se o arquivo CAD for movido.
+  no JSON do perfil, reproduzíveis mesmo se o arquivo CAD for movido. O botão
+  **Remover CAD** (ou **Cancelar** durante a leitura) descarta a peça importada e
+  restaura a geometria manual anterior.
+- **Painel de peça mais limpo**: seções laterais colapsáveis (estado expandido/recolhido
+  lembrado em `QSettings`), combo de liga editável preenchido dinamicamente com os
+  materiais de todos os perfis e atalhos clicáveis para cada liga; ao escolher uma liga
+  conhecida (AA 2024/6061/7075, AISI D2/H13/O1, SAE 1045/4140/4340/5160/52100), a
+  densidade nominal é sugerida automaticamente e continua editável.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
@@ -129,6 +136,7 @@ forno-rampa-patamar/
 │       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
 │       ├── cad_preview.py     # prévia 2D de contornos CAD em QPainter
 │       ├── cad_worker.py      # QThread de leitura/inspeção CAD
+│       ├── collapsible.py     # seções colapsáveis dos painéis laterais
 │       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
 ├── profiles/                  # perfis prontos: aços (4140, 1045, 4340, 52100, 5160, D2, H13, O1) e alumínio (6061, 7075, 2024)
 ├── tests/                     # unittest da stdlib + smoke test Qt offscreen (pytest-compatível)
@@ -224,7 +232,9 @@ Fluxo típico:
    `workpiece` do JSON) ou clique em **Importar CAD (STEP/STL/DXF/SVG)** para calcular
    volume, área superficial, bbox, S/V, massa e seção crítica (unidade de entrada e
    extrusão 2D configuráveis no subgrupo CAD; o indicador mostra **calculado via CAD**
-   ou **override manual**). Ative o escalonamento e confira a prévia recalculada com o
+   ou **override manual**; use **Remover CAD** para desfazer uma importação). A liga pode
+   ser escolhida no combo ou nos atalhos das ligas dos perfis. Ative o escalonamento e
+   confira a prévia recalculada com o
    diff e os segmentos marcados como **● AJUSTADO**.
 3. **PID/SSR**: revise `Kp`, `Ki`, `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
    houver peça ativa com perfis de ganho, o motor aplica os ganhos da faixa de carga

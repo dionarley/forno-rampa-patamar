@@ -43,6 +43,8 @@ from ..core.geometry import (
     GEOMETRY_TYPES,
     UNIT_LABELS_PT,
     WorkpieceSpec,
+    known_material_density_kg_m3,
+    normalize_material_key,
 )
 from ..core.load_profiles import resolve_load_tuning
 from ..core.pid import PIDGains
@@ -70,6 +72,7 @@ from ..storage.profile_store import ProfileStore
 from ..storage.state_store import StateStore
 from .cad_preview import CadPreviewWidget
 from .cad_worker import CadLoadWorker
+from .collapsible import CollapsibleSection
 from .icon import app_icon
 from .plot import FurnacePlot, format_clock
 from .profile_editor import ProfileEditorWidget
@@ -148,6 +151,12 @@ class MainWindow(QMainWindow):
         self._cad_loading = False
         self._cad_new_import = False
         self._cad_stale_workers: list[CadLoadWorker] = []
+        # Campos manuais anteriores à importação, restaurados ao remover o CAD.
+        self._manual_piece_snapshot: dict[str, Any] | None = None
+
+        # Ligas dos perfis e atalhos dinâmicos do painel de peça.
+        self._material_profiles: dict[str, list[str]] = {}
+        self._material_buttons: list[QPushButton] = []
 
         self._build_ui()
         self._build_worker()
@@ -184,8 +193,14 @@ class MainWindow(QMainWindow):
         left_scroll.setWidget(left_panel)
 
         # ---- Grupo: conexão ---------------------------------------------------
-        conn_box = QGroupBox("Conexão / hardware")
-        conn_layout = QGridLayout(conn_box)
+        conn_layout = QGridLayout()
+        self.section_connection = CollapsibleSection(
+            "Conexão / hardware",
+            layout=conn_layout,
+            settings=self._settings,
+            settings_key="connection",
+        )
+        conn_box = self.section_connection
         self.backend_combo = QComboBox()
         self._configure_compact_combo(self.backend_combo)
         self.backend_combo.addItem("Simulador (forno virtual)", "sim")
@@ -230,8 +245,14 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(conn_box)
 
         # ---- Grupo: perfil ----------------------------------------------------
-        profile_box = QGroupBox("Perfil de tratamento")
-        profile_layout = QGridLayout(profile_box)
+        profile_layout = QGridLayout()
+        self.section_profile = CollapsibleSection(
+            "Perfil de tratamento",
+            layout=profile_layout,
+            settings=self._settings,
+            settings_key="profile",
+        )
+        profile_box = self.section_profile
         self.profile_combo = QComboBox()
         self._configure_compact_combo(self.profile_combo, 10)
         self.profile_combo.currentIndexChanged.connect(self._on_profile_selected)
@@ -249,9 +270,37 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(profile_box)
 
         # ---- Grupo: peça / geometria e massa ----------------------------------
-        geom_box = QGroupBox("Peça: geometria, massa e escalonamento")
-        geom_layout = QGridLayout(geom_box)
-        self.geom_material_edit = QLineEdit("SAE_4140")
+        geom_layout = QGridLayout()
+        self.section_workpiece = CollapsibleSection(
+            "Peça: geometria, massa e escalonamento",
+            layout=geom_layout,
+            settings=self._settings,
+            settings_key="workpiece",
+        )
+        geom_box = self.section_workpiece
+        self.geom_material_combo = QComboBox()
+        self.geom_material_combo.setEditable(True)
+        self.geom_material_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.geom_material_combo.addItem("SAE_4140")
+        self.geom_material_combo.setToolTip(
+            "Liga da peça. As opções são carregadas dos perfis disponíveis; "
+            "também é possível digitar uma liga personalizada."
+        )
+        self._configure_compact_combo(self.geom_material_combo, 10)
+        # Alias para compatibilidade com código que consultava o campo de texto.
+        self.geom_material_edit = self.geom_material_combo.lineEdit()
+        self.geom_material_shortcuts_host = QWidget()
+        self.geom_material_shortcuts_layout = QVBoxLayout(self.geom_material_shortcuts_host)
+        self.geom_material_shortcuts_layout.setContentsMargins(0, 0, 0, 0)
+        self.geom_material_shortcuts_layout.setSpacing(3)
+        self.geom_material_shortcuts_caption = QLabel("Ligas dos perfis (clique para selecionar):")
+        self.geom_material_shortcuts_caption.setStyleSheet("color: #868e96; font-size: 10px;")
+        self.geom_material_shortcuts_layout.addWidget(self.geom_material_shortcuts_caption)
+        self.geom_material_buttons_grid = QGridLayout()
+        self.geom_material_buttons_grid.setContentsMargins(0, 0, 0, 0)
+        self.geom_material_buttons_grid.setHorizontalSpacing(4)
+        self.geom_material_buttons_grid.setVerticalSpacing(3)
+        self.geom_material_shortcuts_layout.addLayout(self.geom_material_buttons_grid)
         self.geom_type_combo = QComboBox()
         self._configure_compact_combo(self.geom_type_combo, 10)
         for key in GEOMETRY_TYPES:
@@ -316,12 +365,29 @@ class MainWindow(QMainWindow):
         self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
 
         # ---- subgrupo CAD (STL/STEP/DXF/SVG) ----------------------------------
-        cad_box = QGroupBox("Importar CAD (STL/STEP/DXF/SVG)")
-        cad_layout = QGridLayout(cad_box)
+        cad_layout = QGridLayout()
+        self.section_cad = CollapsibleSection(
+            "CAD da peça (STL/STEP/DXF/SVG)",
+            layout=cad_layout,
+            settings=self._settings,
+            settings_key="cad",
+        )
+        cad_box = self.section_cad
         self.geom_cad_import_btn = QPushButton("Importar CAD (STEP/STL/DXF/SVG)")
         self.geom_cad_import_btn.setToolTip(
             "Escolha um arquivo .step/.stp, .stl, .dxf ou .svg. O processamento roda em segundo plano."
         )
+        self.geom_cad_remove_btn = QPushButton("Remover CAD")
+        self.geom_cad_remove_btn.setToolTip(
+            "Remove a peça CAD carregada (ou cancela a importação em andamento) e volta à geometria manual."
+        )
+        self.geom_cad_remove_btn.setVisible(False)
+        self.geom_cad_remove_btn.clicked.connect(self._on_cad_remove_clicked)
+        cad_buttons = QHBoxLayout()
+        cad_buttons.setContentsMargins(0, 0, 0, 0)
+        cad_buttons.setSpacing(4)
+        cad_buttons.addWidget(self.geom_cad_import_btn, 1)
+        cad_buttons.addWidget(self.geom_cad_remove_btn, 0)
         self.geom_cad_file_label = QLabel("Nenhum arquivo CAD importado")
         self.geom_cad_file_label.setWordWrap(True)
         self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
@@ -368,7 +434,7 @@ class MainWindow(QMainWindow):
         self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
         self.geom_cad_preview = CadPreviewWidget()
 
-        cad_layout.addWidget(self.geom_cad_import_btn, 0, 0, 1, 2)
+        cad_layout.addLayout(cad_buttons, 0, 0, 1, 2)
         cad_layout.addWidget(self.geom_cad_file_label, 1, 0, 1, 2)
         cad_layout.addWidget(QLabel("Unidade de entrada:"), 2, 0)
         cad_layout.addWidget(self.geom_cad_unit_combo, 2, 1)
@@ -386,40 +452,41 @@ class MainWindow(QMainWindow):
         self.geom_cad_body_combo.setVisible(False)
 
         geom_layout.addWidget(QLabel("Liga:"), 0, 0)
-        geom_layout.addWidget(self.geom_material_edit, 0, 1)
-        geom_layout.addWidget(QLabel("Geometria:"), 1, 0)
-        geom_layout.addWidget(self.geom_type_combo, 1, 1)
-        geom_layout.addWidget(QLabel("Diâmetro / lado A:"), 2, 0)
-        geom_layout.addWidget(self.geom_diam_spin, 2, 1)
-        geom_layout.addWidget(QLabel("Diâmetro interno (tubo):"), 3, 0)
-        geom_layout.addWidget(self.geom_diam_int_spin, 3, 1)
-        geom_layout.addWidget(QLabel("Comprimento / lado B:"), 4, 0)
-        geom_layout.addWidget(self.geom_len_spin, 4, 1)
-        geom_layout.addWidget(QLabel("Largura (bloco, 0=diâm.):"), 5, 0)
-        geom_layout.addWidget(self.geom_width_spin, 5, 1)
-        geom_layout.addWidget(QLabel("Altura (bloco, 0=diâm.):"), 6, 0)
-        geom_layout.addWidget(self.geom_height_spin, 6, 1)
-        geom_layout.addWidget(QLabel("Volume (custom):"), 7, 0)
-        geom_layout.addWidget(self.geom_volume_spin, 7, 1)
-        geom_layout.addWidget(QLabel("Espessura seção (0=auto):"), 8, 0)
-        geom_layout.addWidget(self.geom_thick_spin, 8, 1)
-        geom_layout.addWidget(QLabel("Densidade:"), 9, 0)
-        geom_layout.addWidget(self.geom_density_spin, 9, 1)
-        geom_layout.addWidget(QLabel("Massa (0=calculada):"), 10, 0)
-        geom_layout.addWidget(self.geom_mass_spin, 10, 1)
-        geom_layout.addWidget(QLabel("Patamar base:"), 11, 0)
-        geom_layout.addWidget(self.geom_soak_base_spin, 11, 1)
-        geom_layout.addWidget(QLabel("Adicional por pol.:"), 12, 0)
-        geom_layout.addWidget(self.geom_soak_per_in_spin, 12, 1)
-        geom_layout.addWidget(QLabel("Atraso por pol.:"), 13, 0)
-        geom_layout.addWidget(self.geom_delay_per_in_spin, 13, 1)
-        geom_layout.addWidget(cad_box, 14, 0, 1, 2)
-        geom_layout.addWidget(self.geom_scale_check, 15, 0, 1, 2)
-        geom_layout.addWidget(self.geom_info_label, 16, 0, 1, 2)
-        geom_layout.addWidget(self.geom_preview_label, 17, 0, 1, 2)
+        geom_layout.addWidget(self.geom_material_combo, 0, 1)
+        geom_layout.addWidget(self.geom_material_shortcuts_host, 1, 0, 1, 2)
+        geom_layout.addWidget(QLabel("Geometria:"), 2, 0)
+        geom_layout.addWidget(self.geom_type_combo, 2, 1)
+        geom_layout.addWidget(QLabel("Diâmetro / lado A:"), 3, 0)
+        geom_layout.addWidget(self.geom_diam_spin, 3, 1)
+        geom_layout.addWidget(QLabel("Diâmetro interno (tubo):"), 4, 0)
+        geom_layout.addWidget(self.geom_diam_int_spin, 4, 1)
+        geom_layout.addWidget(QLabel("Comprimento / lado B:"), 5, 0)
+        geom_layout.addWidget(self.geom_len_spin, 5, 1)
+        geom_layout.addWidget(QLabel("Largura (bloco, 0=diâm.):"), 6, 0)
+        geom_layout.addWidget(self.geom_width_spin, 6, 1)
+        geom_layout.addWidget(QLabel("Altura (bloco, 0=diâm.):"), 7, 0)
+        geom_layout.addWidget(self.geom_height_spin, 7, 1)
+        geom_layout.addWidget(QLabel("Volume (custom):"), 8, 0)
+        geom_layout.addWidget(self.geom_volume_spin, 8, 1)
+        geom_layout.addWidget(QLabel("Espessura seção (0=auto):"), 9, 0)
+        geom_layout.addWidget(self.geom_thick_spin, 9, 1)
+        geom_layout.addWidget(QLabel("Densidade:"), 10, 0)
+        geom_layout.addWidget(self.geom_density_spin, 10, 1)
+        geom_layout.addWidget(QLabel("Massa (0=calculada):"), 11, 0)
+        geom_layout.addWidget(self.geom_mass_spin, 11, 1)
+        geom_layout.addWidget(QLabel("Patamar base:"), 12, 0)
+        geom_layout.addWidget(self.geom_soak_base_spin, 12, 1)
+        geom_layout.addWidget(QLabel("Adicional por pol.:"), 13, 0)
+        geom_layout.addWidget(self.geom_soak_per_in_spin, 13, 1)
+        geom_layout.addWidget(QLabel("Atraso por pol.:"), 14, 0)
+        geom_layout.addWidget(self.geom_delay_per_in_spin, 14, 1)
+        geom_layout.addWidget(cad_box, 15, 0, 1, 2)
+        geom_layout.addWidget(self.geom_scale_check, 16, 0, 1, 2)
+        geom_layout.addWidget(self.geom_info_label, 17, 0, 1, 2)
+        geom_layout.addWidget(self.geom_preview_label, 18, 0, 1, 2)
         left_layout.addWidget(geom_box)
         self._geom_widgets = [
-            self.geom_material_edit,
+            self.geom_material_combo,
             self.geom_type_combo,
             self.geom_diam_spin,
             self.geom_diam_int_spin,
@@ -451,7 +518,13 @@ class MainWindow(QMainWindow):
             self.geom_delay_per_in_spin,
         ):
             widget.valueChanged.connect(self._on_geometry_changed)
-        self.geom_material_edit.textChanged.connect(self._on_geometry_changed)
+        self.geom_material_combo.currentTextChanged.connect(self._on_geometry_changed)
+        self.geom_material_combo.currentTextChanged.connect(self._sync_material_buttons)
+        self.geom_material_combo.activated.connect(self._on_material_activated)
+        if self.geom_material_combo.lineEdit() is not None:
+            self.geom_material_combo.lineEdit().editingFinished.connect(
+                self._on_material_editing_finished
+            )
         self.geom_type_combo.currentIndexChanged.connect(self._on_geometry_changed)
         self.geom_scale_check.toggled.connect(self._on_geometry_changed)
 
@@ -469,8 +542,14 @@ class MainWindow(QMainWindow):
         self.geom_cad_body_combo.currentIndexChanged.connect(self._on_cad_body_changed)
 
         # ---- Grupo: execução --------------------------------------------------
-        run_box = QGroupBox("Execução")
-        run_layout = QGridLayout(run_box)
+        run_layout = QGridLayout()
+        self.section_run = CollapsibleSection(
+            "Execução",
+            layout=run_layout,
+            settings=self._settings,
+            settings_key="run",
+        )
+        run_box = self.section_run
         self.state_label = QLabel("Aguardando")
         self.state_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.state_label.setMinimumHeight(34)
@@ -500,8 +579,15 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(run_box)
 
         # ---- Grupo: PID / SSR -------------------------------------------------
-        pid_box = QGroupBox("PID e janela SSR")
-        pid_layout = QGridLayout(pid_box)
+        pid_layout = QGridLayout()
+        self.section_pid = CollapsibleSection(
+            "PID e janela SSR",
+            layout=pid_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="pid",
+        )
+        pid_box = self.section_pid
         self.kp_spin = self._make_gain_spin(0.0, 100.0, 0.05, 3, PIDGains().kp)
         self.ki_spin = self._make_gain_spin(0.0, 5.0, 0.001, 4, PIDGains().ki)
         self.kd_spin = self._make_gain_spin(0.0, 3000.0, 5.0, 2, PIDGains().kd)
@@ -531,8 +617,15 @@ class MainWindow(QMainWindow):
             widget.valueChanged.connect(self._on_geometry_changed)
 
         # ---- Grupo: override manual ------------------------------------------
-        manual_box = QGroupBox("Override manual de duty (somente IDLE)")
-        manual_layout = QGridLayout(manual_box)
+        manual_layout = QGridLayout()
+        self.section_manual = CollapsibleSection(
+            "Override manual de duty (somente IDLE)",
+            layout=manual_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="manual",
+        )
+        manual_box = self.section_manual
         self.manual_check = QCheckBox("Habilitar override manual")
         self.manual_check.toggled.connect(self._on_manual_toggled)
         self.manual_slider = QSlider(Qt.Orientation.Horizontal)
@@ -555,8 +648,15 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(manual_box)
 
         # ---- Grupo: log -------------------------------------------------------
-        log_box = QGroupBox("Log CSV e recuperação")
-        log_layout = QGridLayout(log_box)
+        log_layout = QGridLayout()
+        self.section_log = CollapsibleSection(
+            "Log CSV e recuperação",
+            layout=log_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="log",
+        )
+        log_box = self.section_log
         self.log_dir_edit = QLineEdit(str(self.logs_dir))
         self.log_dir_edit.setMinimumWidth(80)
         self.log_dir_edit.editingFinished.connect(self._on_log_dir_edited)
@@ -714,21 +814,27 @@ class MainWindow(QMainWindow):
             elif isinstance(current, Profile):
                 select_name = current.name
         self._just_loaded = True
+        material_map: dict[str, list[str]] = {}
         try:
             self.profile_combo.clear()
             files = self.profile_store.list_files()
+            loaded_profiles: list[Profile] = []
             for path in files:
                 try:
                     profile = self.profile_store.load(path)
                 except ValueError:
                     continue
+                loaded_profiles.append(profile)
                 self.profile_combo.addItem(f"{profile.name}  ({path.name})", path)
+                self._collect_profile_materials(profile, material_map)
             # Reinsere perfil restaurado, se houver e não estiver no diretório
             restored = getattr(self, "_restored_profile", None)
             if restored is not None:
-                names = [self.profile_store.load(p).name for p in files if p.exists()]
+                names = [p.name for p in loaded_profiles]
                 if restored.name not in names:
                     self.profile_combo.addItem(f"{restored.name}  (restaurado)", restored)
+                self._collect_profile_materials(restored, material_map)
+            self._update_material_options(material_map)
             index = self.profile_combo.findText(select_name or "")
             if index < 0 and select_name:
                 for i in range(self.profile_combo.count()):
@@ -754,6 +860,199 @@ class MainWindow(QMainWindow):
         return None
 
     # ---- peça: geometria/massa, CAD e prévia escalonada ------------------------
+    @staticmethod
+    def _material_key_from_profile(profile: Profile) -> list[str]:
+        """Ligas associadas a um perfil (peça CAD/manual e campo ``material``)."""
+        keys: list[str] = []
+        if profile.workpiece is not None and profile.workpiece.material_liga.strip():
+            keys.append(profile.workpiece.material_liga.strip())
+        if profile.material and profile.material.strip():
+            spaced = profile.material.strip().replace(" ", "_")
+            if spaced not in keys:
+                keys.append(spaced)
+        return keys
+
+    def _collect_profile_materials(self, profile: Profile, material_map: dict[str, list[str]]) -> None:
+        for key in self._material_key_from_profile(profile):
+            names = material_map.setdefault(key, [])
+            if profile.name not in names:
+                names.append(profile.name)
+
+    def _update_material_options(self, material_map: dict[str, list[str]]) -> None:
+        """Recarrega as opções de liga e os botões atalho a partir dos perfis."""
+        if not hasattr(self, "geom_material_combo"):
+            return
+        self._material_profiles = {k: list(v) for k, v in material_map.items()}
+        current = self.geom_material_combo.currentText().strip() or "SAE_4140"
+        materials = set(material_map)
+        materials.add("SAE_4140")
+        materials.add(current)
+        ordered = sorted(materials)
+        self.geom_material_combo.blockSignals(True)
+        try:
+            self.geom_material_combo.clear()
+            self.geom_material_combo.addItems(ordered)
+            idx = self.geom_material_combo.findText(current)
+            if idx >= 0:
+                self.geom_material_combo.setCurrentIndex(idx)
+            else:
+                self.geom_material_combo.setCurrentText(current)
+        finally:
+            self.geom_material_combo.blockSignals(False)
+        self._rebuild_material_buttons(ordered)
+
+    def _rebuild_material_buttons(self, materials: list[str]) -> None:
+        if not hasattr(self, "geom_material_buttons_grid"):
+            return
+        layout = self.geom_material_buttons_grid
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self._material_buttons = []
+        columns = 3
+        for index, material in enumerate(materials):
+            btn = QPushButton(material)
+            btn.setCheckable(True)
+            btn.setMinimumWidth(0)
+            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            btn.setStyleSheet(
+                "QPushButton {"
+                " padding: 2px 4px; font-size: 11px; border: 1px solid #ced4da;"
+                " border-radius: 9px; background-color: #f8f9fa; color: #343a40;"
+                "}"
+                "QPushButton:hover { background-color: #e7f5ff; }"
+                "QPushButton:checked { background-color: #1971c2; color: white;"
+                " border-color: #1971c2; font-weight: bold; }"
+                "QPushButton:disabled { color: #adb5bd; background-color: #f1f3f5; }"
+            )
+            profile_names = self._material_profiles.get(material) or []
+            tip = f"Selecionar a liga {material}"
+            if profile_names:
+                tip += "\nPerfis: " + ", ".join(profile_names[:8])
+                if len(profile_names) > 8:
+                    tip += f" (+{len(profile_names) - 8})"
+            btn.setToolTip(tip)
+            btn.clicked.connect(lambda _checked=False, m=material: self._on_material_shortcut(m))
+            layout.addWidget(btn, index // columns, index % columns)
+            self._material_buttons.append(btn)
+        for col in range(columns):
+            layout.setColumnStretch(col, 1)
+        idle_like = self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
+        for btn in self._material_buttons:
+            btn.setEnabled(idle_like)
+        self._sync_material_buttons()
+
+    def _sync_material_buttons(self, *_args: Any) -> None:
+        if not hasattr(self, "geom_material_combo"):
+            return
+        current = normalize_material_key(self._current_material())
+        for btn in getattr(self, "_material_buttons", []):
+            try:
+                btn.setChecked(normalize_material_key(btn.text()) == current)
+            except RuntimeError:
+                pass
+
+    def _current_material(self) -> str:
+        if hasattr(self, "geom_material_combo"):
+            text = self.geom_material_combo.currentText().strip()
+            if text:
+                return text
+        return "SAE_4140"
+
+    def _set_material(self, material: str, *, add_if_missing: bool = True) -> None:
+        if not hasattr(self, "geom_material_combo"):
+            return
+        text = (material or "SAE_4140").strip() or "SAE_4140"
+        if add_if_missing and self.geom_material_combo.findText(text) < 0:
+            self.geom_material_combo.addItem(text)
+        self.geom_material_combo.setCurrentText(text)
+        self._sync_material_buttons()
+
+    def _apply_known_material_density(self, material: str) -> None:
+        density = known_material_density_kg_m3(material)
+        if density is None:
+            return
+        if abs(float(self.geom_density_spin.value()) - density) > 0.5:
+            self.geom_density_spin.setValue(float(density))
+            self.statusBar().showMessage(
+                f"Liga {material}: densidade ajustada para {density:g} kg/m³.", 4000
+            )
+
+    @Slot()
+    def _on_material_editing_finished(self) -> None:
+        if self._loading_geometry:
+            return
+        material = self._current_material()
+        self._apply_known_material_density(material)
+        self._sync_material_buttons()
+
+    @Slot(int)
+    def _on_material_activated(self, _index: int) -> None:
+        if self._loading_geometry:
+            return
+        material = self._current_material()
+        self._apply_known_material_density(material)
+        self._sync_material_buttons()
+
+    def _on_material_shortcut(self, material: str) -> None:
+        if self._current_state not in (FurnaceState.IDLE.value, FurnaceState.DONE.value):
+            self._sync_material_buttons()
+            return
+        if self._loading_geometry:
+            return
+        self._set_material(material)
+        self._apply_known_material_density(material)
+        self._sync_material_buttons()
+        self._update_geometry_preview()
+
+    def _capture_manual_piece_snapshot(self) -> dict[str, Any]:
+        return {
+            "geometria": str(self.geom_type_combo.currentData() or "cilindro_solido"),
+            "diametro_mm": float(self.geom_diam_spin.value()),
+            "diametro_interno_mm": float(self.geom_diam_int_spin.value()),
+            "comprimento_mm": float(self.geom_len_spin.value()),
+            "largura_mm": float(self.geom_width_spin.value()),
+            "altura_mm": float(self.geom_height_spin.value()),
+            "volume_mm3": float(self.geom_volume_spin.value()),
+            "espessura_secao_mm": float(self.geom_thick_spin.value()),
+            "massa_kg": float(self.geom_mass_spin.value()),
+        }
+
+    def _restore_manual_piece_snapshot(self, snapshot: dict[str, Any]) -> None:
+        geom = str(snapshot.get("geometria") or "cilindro_solido")
+        idx = self.geom_type_combo.findData(geom)
+        self.geom_type_combo.setCurrentIndex(idx if idx >= 0 else 0)
+        self.geom_diam_spin.setValue(float(snapshot.get("diametro_mm") or 0.0))
+        self.geom_diam_int_spin.setValue(float(snapshot.get("diametro_interno_mm") or 0.0))
+        self.geom_len_spin.setValue(float(snapshot.get("comprimento_mm") or 0.0))
+        self.geom_width_spin.setValue(float(snapshot.get("largura_mm") or 0.0))
+        self.geom_height_spin.setValue(float(snapshot.get("altura_mm") or 0.0))
+        self.geom_volume_spin.setValue(float(snapshot.get("volume_mm3") or 0.0))
+        self.geom_thick_spin.setValue(float(snapshot.get("espessura_secao_mm") or 0.0))
+        self.geom_mass_spin.setValue(float(snapshot.get("massa_kg") or 0.0))
+
+    def _clear_cad_panel_widgets(self) -> None:
+        self._set_cad_unit_combo("mm")
+        self.geom_cad_ext_spin.setValue(0.0)
+        self.geom_cad_factor_spin.setValue(DEFAULT_SHAPE_FACTOR)
+        self.geom_cad_body_combo.blockSignals(True)
+        self.geom_cad_body_combo.clear()
+        self.geom_cad_body_combo.addItem("Somar todos os corpos", None)
+        self.geom_cad_body_combo.setCurrentIndex(0)
+        self.geom_cad_body_combo.blockSignals(False)
+        self._set_cad_body_row_visible(False)
+        self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_file_label.setText("Nenhum arquivo CAD importado")
+        self.geom_cad_file_label.setToolTip("")
+        self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_summary_label.setText(
+            "Importe um arquivo STL/STEP/DXF/SVG para calcular volume, área superficial, "
+            "bbox, massa, S/V e seção crítica."
+        )
+        self.geom_cad_preview.clear("Sem arquivo CAD carregado")
+
     def _set_cad_body_row_visible(self, visible: bool) -> None:
         self._cad_body_row_visible = bool(visible)
         self.geom_cad_body_label.setVisible(bool(visible))
@@ -831,51 +1130,70 @@ class MainWindow(QMainWindow):
             self._cad_new_import = False
             self._cad_inspection = None
             self._cad_pending_inspection = None
-            wp = profile.workpiece
+            self._manual_piece_snapshot = None
+            profile_wp = profile.workpiece
+            material_from_profile = (
+                profile.material.strip().replace(" ", "_") if profile.material else ""
+            )
             policy = profile.scaling_policy if profile.scaling_policy is not None else ScalingPolicy()
-            if wp is None:
-                wp = WorkpieceSpec()
-            liga = wp.material_liga or (profile.material.replace(" ", "_") if profile.material else "SAE_4140")
-            self.geom_material_edit.setText(liga)
-            idx = self.geom_type_combo.findData(wp.geometria)
-            self.geom_type_combo.setCurrentIndex(idx if idx >= 0 else 0)
-            self.geom_diam_spin.setValue(float(wp.diametro_mm or 0.0))
-            self.geom_diam_int_spin.setValue(float(wp.diametro_interno_mm or 0.0))
-            self.geom_len_spin.setValue(float(wp.comprimento_mm or 0.0))
-            self.geom_width_spin.setValue(float(wp.largura_mm or 0.0))
-            self.geom_height_spin.setValue(float(wp.altura_mm or 0.0))
-            self.geom_volume_spin.setValue(float(wp.volume_mm3 or 0.0))
-            self.geom_thick_spin.setValue(float(wp.espessura_secao_mm or 0.0))
-            self.geom_density_spin.setValue(float(wp.densidade_kg_m3 or 7850.0))
-            self.geom_mass_spin.setValue(float(wp.massa_kg) if wp.massa_override else 0.0)
+            was_custom_geometry = str(self.geom_type_combo.currentData() or "") == "custom"
+            if profile_wp is not None:
+                wp = profile_wp
+                liga = wp.material_liga or material_from_profile or "SAE_4140"
+                density = float(wp.densidade_kg_m3 or 7850.0)
+                self._set_material(liga)
+                idx = self.geom_type_combo.findData(wp.geometria)
+                self.geom_type_combo.setCurrentIndex(idx if idx >= 0 else 0)
+                self.geom_diam_spin.setValue(float(wp.diametro_mm or 0.0))
+                self.geom_diam_int_spin.setValue(float(wp.diametro_interno_mm or 0.0))
+                self.geom_len_spin.setValue(float(wp.comprimento_mm or 0.0))
+                self.geom_width_spin.setValue(float(wp.largura_mm or 0.0))
+                self.geom_height_spin.setValue(float(wp.altura_mm or 0.0))
+                self.geom_volume_spin.setValue(float(wp.volume_mm3 or 0.0))
+                self.geom_thick_spin.setValue(float(wp.espessura_secao_mm or 0.0))
+                self.geom_density_spin.setValue(density)
+                self.geom_mass_spin.setValue(float(wp.massa_kg) if wp.massa_override else 0.0)
+                self.geom_scale_check.setChecked(bool(policy.enabled))
+            else:
+                # Sem workpiece no JSON: a liga vem do perfil e a geometria manual
+                # configurada no painel é preservada (não é zerada).
+                liga = material_from_profile or self._current_material() or "SAE_4140"
+                self._set_material(liga)
+                self.geom_density_spin.setValue(known_material_density_kg_m3(liga) or 7850.0)
+                if was_custom_geometry:
+                    idx = self.geom_type_combo.findData("cilindro_solido")
+                    self.geom_type_combo.setCurrentIndex(idx if idx >= 0 else 0)
+                    if self.geom_diam_spin.value() <= 0.0:
+                        self.geom_diam_spin.setValue(25.0)
+                    if self.geom_len_spin.value() <= 0.0:
+                        self.geom_len_spin.setValue(100.0)
+                    self.geom_volume_spin.setValue(0.0)
+                    self.geom_thick_spin.setValue(0.0)
+                    self.geom_mass_spin.setValue(0.0)
+                self.geom_scale_check.setChecked(False)
             self.geom_soak_base_spin.setValue(float(policy.soak_base_min))
             self.geom_soak_per_in_spin.setValue(float(policy.soak_min_per_in))
             self.geom_delay_per_in_spin.setValue(float(policy.soak_delay_per_in_min))
-            self.geom_scale_check.setChecked(bool(policy.enabled and profile.workpiece is not None))
 
             # ---- controles CAD ----------------------------------------------------
-            cad_spec = wp if wp.is_cad else None
+            cad_spec = profile_wp if profile_wp is not None and profile_wp.is_cad else None
             self._cad_spec_template = copy.deepcopy(cad_spec) if cad_spec is not None else None
             self._cad_notes = (
                 ["métricas calculadas persistidas no perfil (arquivo CAD não é relido ao abrir)"]
                 if cad_spec is not None
                 else []
             )
-            self._set_cad_unit_combo(wp.unidade_entrada if wp.unidade_entrada in CAD_UNITS else "mm")
-            self.geom_cad_ext_spin.setValue(float(cad_spec.extrusao_mm or 0.0) if cad_spec is not None else 0.0)
-            try:
-                fator = float(wp.fator_forma_secao)
-            except (TypeError, ValueError):
-                fator = DEFAULT_SHAPE_FACTOR
-            if not (math.isfinite(fator) and fator > 0.0):
-                fator = DEFAULT_SHAPE_FACTOR
-            self.geom_cad_factor_spin.setValue(fator)
-            self.geom_cad_body_combo.blockSignals(True)
-            self.geom_cad_body_combo.clear()
-            self.geom_cad_body_combo.addItem("Somar todos os corpos", None)
-            self.geom_cad_body_combo.setCurrentIndex(0)
-            self.geom_cad_body_combo.blockSignals(False)
+            self._clear_cad_panel_widgets()
             if cad_spec is not None:
+                self._set_cad_unit_combo(wp.unidade_entrada if wp.unidade_entrada in CAD_UNITS else "mm")
+                self.geom_cad_ext_spin.setValue(float(cad_spec.extrusao_mm or 0.0))
+                try:
+                    fator = float(wp.fator_forma_secao)
+                except (TypeError, ValueError):
+                    fator = DEFAULT_SHAPE_FACTOR
+                if not (math.isfinite(fator) and fator > 0.0):
+                    fator = DEFAULT_SHAPE_FACTOR
+                self.geom_cad_factor_spin.setValue(fator)
                 self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
                 self.geom_cad_file_label.setText(self._format_cad_file_label(cad_spec))
                 self.geom_cad_file_label.setToolTip(cad_spec.source_path or "")
@@ -891,29 +1209,45 @@ class MainWindow(QMainWindow):
                     )
                 else:
                     self.geom_cad_preview.clear("CAD do JSON sem bbox — prévia indisponível")
-            else:
-                self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
-                self.geom_cad_file_label.setText("Nenhum arquivo CAD importado")
-                self.geom_cad_file_label.setToolTip("")
-                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
-                self.geom_cad_summary_label.setText(
-                    "Importe um arquivo STL/STEP/DXF/SVG para calcular volume, área superficial, "
-                    "bbox, massa, S/V e seção crítica."
-                )
-                self.geom_cad_preview.clear("Sem arquivo CAD carregado")
         finally:
             self._loading_geometry = False
         self._refresh_cad_control_states()
         self._update_geometry_preview(profile)
 
+    def _has_cad_piece(self) -> bool:
+        return any(
+            item is not None
+            for item in (
+                self._cad_inspection,
+                self._cad_spec_template,
+                self._cad_pending_inspection,
+            )
+        )
+
     def _refresh_cad_control_states(self) -> None:
         """Habilita/desabilita controles CAD conforme origem, carregamento e estado."""
         if not hasattr(self, "geom_cad_import_btn"):
             return
+        idle_like = self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
+        has_cad = self._has_cad_piece()
+        self.geom_cad_remove_btn.setVisible(bool(has_cad or self._cad_loading))
         if self._cad_loading:
+            for widget in self._geom_cad_widgets:
+                widget.setEnabled(False)
+            self.geom_cad_remove_btn.setText("Cancelar")
+            self.geom_cad_remove_btn.setToolTip("Cancelar a importação CAD em andamento.")
+            self.geom_cad_remove_btn.setEnabled(idle_like)
             return
-        if self._current_state not in (FurnaceState.IDLE.value, FurnaceState.DONE.value):
+        if not idle_like:
+            for widget in self._geom_cad_widgets:
+                widget.setEnabled(False)
+            self.geom_cad_remove_btn.setEnabled(False)
             return
+        self.geom_cad_remove_btn.setText("Remover CAD")
+        self.geom_cad_remove_btn.setToolTip(
+            "Remove a peça CAD carregada e volta à geometria manual (os campos anteriores são restaurados)."
+        )
+        self.geom_cad_remove_btn.setEnabled(has_cad)
         insp = self._cad_inspection
         template = self._cad_spec_template
         pending = self._cad_pending_inspection
@@ -947,12 +1281,37 @@ class MainWindow(QMainWindow):
         if loading:
             for widget in self._geom_cad_widgets:
                 widget.setEnabled(False)
+            self.geom_cad_remove_btn.setVisible(True)
+            self.geom_cad_remove_btn.setText("Cancelar")
+            self.geom_cad_remove_btn.setToolTip("Cancelar a importação CAD em andamento.")
+            self.geom_cad_remove_btn.setEnabled(
+                self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
+            )
             name = Path(path).name if path else "arquivo"
             self.geom_cad_file_label.setStyleSheet("color: #1971c2; font-size: 11px;")
             self.geom_cad_file_label.setText(f"Carregando {name}… (processamento em segundo plano)")
         else:
-            self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+            self._restore_cad_file_label()
             self._refresh_cad_control_states()
+
+    def _restore_cad_file_label(self) -> None:
+        """Restaura o rótulo do arquivo CAD aplicado (após falha/cancelamento)."""
+        self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+        template = self._cad_spec_template
+        insp = self._cad_pending_inspection or self._cad_inspection
+        if template is not None:
+            self.geom_cad_file_label.setText(self._format_cad_file_label(template))
+            self.geom_cad_file_label.setToolTip(template.source_path or "")
+        elif insp is not None:
+            self.geom_cad_file_label.setText(
+                self._format_cad_label(
+                    insp.source_type, insp.source_path, insp.hash_sha256, insp.unit
+                )
+            )
+            self.geom_cad_file_label.setToolTip(insp.source_path or "")
+        else:
+            self.geom_cad_file_label.setText("Nenhum arquivo CAD importado")
+            self.geom_cad_file_label.setToolTip("")
 
     def _cad_signal_is_current(self) -> bool:
         worker = self.sender()
@@ -978,6 +1337,9 @@ class MainWindow(QMainWindow):
         except CadLoadError as exc:
             self._on_cad_failed(str(exc))
             return
+        if new_import and not self._has_cad_piece():
+            # Guarda a geometria manual atual para restaurar em "Remover CAD".
+            self._manual_piece_snapshot = self._capture_manual_piece_snapshot()
         self._cad_load_seq += 1
         seq = self._cad_load_seq
         self._cad_new_import = bool(new_import)
@@ -988,7 +1350,7 @@ class MainWindow(QMainWindow):
             extrusion_mm=extrusion_mm,
             body_index=body_index,
             densidade_kg_m3=float(self.geom_density_spin.value()),
-            material_liga=self.geom_material_edit.text().strip() or "SAE_4140",
+            material_liga=self._current_material(),
             fator_forma_secao=float(self.geom_cad_factor_spin.value()),
             secao_override_mm=thick if thick > 0.0 else None,
             request_id=seq,
@@ -1151,6 +1513,64 @@ class MainWindow(QMainWindow):
         )
 
     @Slot()
+    def _on_cad_remove_clicked(self) -> None:
+        if self._cad_loading:
+            # Cancelar importação/releitura em andamento sem tocar no CAD aplicado.
+            self._abandon_cad_worker()
+            self._cad_new_import = False
+            self._set_cad_loading(False)
+            self._revert_cad_unit_combo()
+            self._refresh_cad_control_states()
+            self.statusBar().showMessage("Importação CAD cancelada.", 4000)
+            return
+        if not self._has_cad_piece():
+            return
+        if not self._confirm(
+            "Remover peça CAD",
+            "Remover a peça importada (CAD)?\n\n"
+            "As métricas CAD serão descartadas e o painel volta à geometria manual. "
+            "O arquivo CAD original não é alterado.",
+        ):
+            return
+        self._remove_cad_piece()
+
+    def _remove_cad_piece(self) -> None:
+        """Descarta a peça CAD e restaura a geometria manual anterior."""
+        self._abandon_cad_worker()
+        was_cad_geometry = str(self.geom_type_combo.currentData() or "") == "custom"
+        self._cad_inspection = None
+        self._cad_spec_template = None
+        self._cad_pending_inspection = None
+        self._cad_notes = []
+        self._cad_new_import = False
+        self._cad_loading = False
+        self._loading_geometry = True
+        try:
+            if was_cad_geometry:
+                if self._manual_piece_snapshot is not None:
+                    self._restore_manual_piece_snapshot(self._manual_piece_snapshot)
+                else:
+                    idx = self.geom_type_combo.findData("cilindro_solido")
+                    self.geom_type_combo.setCurrentIndex(idx if idx >= 0 else 0)
+                    if self.geom_diam_spin.value() <= 0.0:
+                        self.geom_diam_spin.setValue(25.0)
+                    if self.geom_len_spin.value() <= 0.0:
+                        self.geom_len_spin.setValue(100.0)
+                    self.geom_volume_spin.setValue(0.0)
+                    self.geom_thick_spin.setValue(0.0)
+                    self.geom_mass_spin.setValue(0.0)
+            self._manual_piece_snapshot = None
+            self._clear_cad_panel_widgets()
+            self._set_origin_label(None)
+        finally:
+            self._loading_geometry = False
+        self._refresh_cad_control_states()
+        self._update_geometry_preview()
+        self.statusBar().showMessage(
+            "Peça CAD removida; painel restaurado para geometria manual.", 5000
+        )
+
+    @Slot()
     def _on_import_cad_clicked(self) -> None:
         if self._cad_loading:
             return
@@ -1291,7 +1711,7 @@ class MainWindow(QMainWindow):
                 extrusion_mm=ext if inspection.is_2d else None,
                 body_index=body_index,
                 densidade_kg_m3=float(self.geom_density_spin.value()),
-                material_liga=self.geom_material_edit.text().strip() or "SAE_4140",
+                material_liga=self._current_material(),
                 fator_forma_secao=float(self.geom_cad_factor_spin.value()),
                 secao_override_mm=thick if thick > 0.0 else None,
             )
@@ -1312,7 +1732,7 @@ class MainWindow(QMainWindow):
         template = self._cad_spec_template
         if template is not None and template.is_cad and geom == "custom":
             spec = WorkpieceSpec(
-                material_liga=self.geom_material_edit.text().strip(),
+                material_liga=self._current_material(),
                 geometria="custom",
                 diametro_mm=float(self.geom_diam_spin.value()),
                 diametro_interno_mm=di if di > 0.0 else None,
@@ -1336,7 +1756,7 @@ class MainWindow(QMainWindow):
             )
         else:
             spec = WorkpieceSpec(
-                material_liga=self.geom_material_edit.text().strip(),
+                material_liga=self._current_material(),
                 geometria=geom,
                 diametro_mm=float(self.geom_diam_spin.value()),
                 diametro_interno_mm=di if di > 0.0 else None,
@@ -1380,6 +1800,7 @@ class MainWindow(QMainWindow):
     def _update_geometry_preview(self, profile: Profile | None = None) -> None:
         if not hasattr(self, "geom_preview_label"):
             return
+        self._sync_material_buttons()
         if profile is None:
             profile = self.current_profile()
         if profile is None:
@@ -1868,10 +2289,14 @@ class MainWindow(QMainWindow):
         self.profile_edit_btn.setEnabled(idle_like)
         for widget in getattr(self, "_geom_widgets", []):
             widget.setEnabled(idle_like)
+        for btn in list(getattr(self, "_material_buttons", [])):
+            try:
+                btn.setEnabled(idle_like)
+            except RuntimeError:
+                pass
         for widget in getattr(self, "_geom_cad_widgets", []):
             widget.setEnabled(idle_like)
-        if idle_like:
-            self._refresh_cad_control_states()
+        self._refresh_cad_control_states()
 
         manual_ok = connected and state == FurnaceState.IDLE.value
         self.manual_check.setEnabled(manual_ok)

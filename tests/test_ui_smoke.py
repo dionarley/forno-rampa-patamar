@@ -228,6 +228,10 @@ class UiSmokeTests(unittest.TestCase):
 
         w = self.window
         tmp = Path(self.tmp.name)
+        # Fixa a liga para o cálculo de massa esperado (o perfil inicial é AA 2024).
+        w.geom_material_combo.setCurrentText("SAE_4140")
+        w._apply_known_material_density("SAE_4140")
+        self.assertAlmostEqual(w.geom_density_spin.value(), 7850.0, places=3)
 
         # --- STL fechado (cubo 10×20×30 mm) via worker assíncrono ---------------
         import trimesh
@@ -345,6 +349,212 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(payload["hash_sha256"], file_sha256(dxf_path))
         self.assertEqual(payload["unidade_entrada"], "in")
         self.assertEqual(payload["extrusao_mm"], 5.0)
+
+    def test_material_options_from_profiles_and_dynamic_shortcuts(self) -> None:
+        from forno_app.core.profile import Profile, Segment
+        from forno_app.storage.profile_store import ProfileStore
+
+        w = self.window
+        # Todas as ligas dos perfis do repositório aparecem no combo e nos atalhos.
+        materials = [w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())]
+        expected = [
+            "AA_2024", "AA_6061", "AA_7075",
+            "AISI_D2", "AISI_H13", "AISI_O1",
+            "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160", "SAE_52100",
+        ]
+        for name in expected:
+            self.assertIn(name, materials)
+        self.assertEqual(sorted(materials), sorted(b.text() for b in w._material_buttons))
+
+        # O perfil selecionado no início (AA 2024) define liga e densidade no painel.
+        initial_profile = w.current_profile()
+        self.assertIsNotNone(initial_profile)
+        self.assertIsNone(initial_profile.workpiece)
+        self.assertEqual(w._current_material(), initial_profile.material.replace(" ", "_"))
+        self.assertAlmostEqual(w.geom_density_spin.value(), 2780.0, places=3)
+
+        # Atalho dinâmico seleciona a liga e ajusta a densidade nominal conhecida.
+        w.geom_type_combo.setCurrentIndex(w.geom_type_combo.findData("cilindro_solido"))
+        w.geom_diam_spin.setValue(25.0)
+        w.geom_len_spin.setValue(100.0)
+        btn = next(b for b in w._material_buttons if b.text() == "AA_6061")
+        btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_material(), "AA_6061")
+        self.assertTrue(btn.isChecked())
+        self.assertFalse(any(b.isChecked() for b in w._material_buttons if b is not btn))
+        self.assertAlmostEqual(w.geom_density_spin.value(), 2700.0, places=3)
+        spec = w._panel_workpiece()
+        self.assertEqual(spec.material_liga, "AA_6061")
+        # Cilindro Ø25 × 100 mm em AA 6061 (2,7 g/cm³): V = 49,087 cm³ → 0,1325 kg.
+        expected_mass = math.pi * (1.25 ** 2) * 10.0 * 2.7 / 1000.0
+        self.assertAlmostEqual(spec.massa_efetiva_kg, expected_mass, places=5)
+
+        # Combo editável também aceita liga personalizada sem sobrescrever densidade.
+        w.geom_material_combo.setCurrentText("Liga_Exotica")
+        self.app.processEvents()
+        self.assertEqual(w._panel_workpiece().material_liga, "Liga_Exotica")
+        self.assertAlmostEqual(w.geom_density_spin.value(), 2700.0, places=3)
+
+        # Novo perfil salvo em pasta temporária -> nova opção/atalho aparece ao recarregar.
+        store = ProfileStore(Path(self.tmp.name) / "profiles_dyn")
+        new_profile = Profile(
+            name="Inox 304 dinâmico",
+            material="Inox 304",
+            max_temp_c=900.0,
+            segments=[
+                Segment(name="Austenitização", target_c=850.0, ramp_rate_c_h=300.0, soak_min=30.0)
+            ],
+        )
+        store.save(new_profile)
+        w.profile_store = store
+        w._load_profiles(select_name=new_profile.name)
+        self.app.processEvents()
+        self.assertGreaterEqual(w.geom_material_combo.findText("Inox_304"), 0)
+        self.assertTrue(any(b.text() == "Inox_304" for b in w._material_buttons))
+        self.assertEqual(w._current_material(), "Inox_304")
+
+    def test_cad_remove_button_restores_manual_and_clears_pending(self) -> None:
+        import ezdxf
+        import trimesh
+
+        from forno_app.core.profile import Profile, Segment
+        from forno_app.core.profile_scaler import ScalingPolicy
+
+        w = self.window
+        tmp = Path(self.tmp.name)
+
+        # Estado manual que deve ser restaurado ao remover o CAD importado por engano.
+        w.geom_type_combo.setCurrentIndex(w.geom_type_combo.findData("cilindro_solido"))
+        w.geom_diam_spin.setValue(42.0)
+        w.geom_len_spin.setValue(123.0)
+        w.geom_thick_spin.setValue(3.0)
+        w.geom_mass_spin.setValue(0.0)
+
+        stl_path = tmp / "cubo.stl"
+        trimesh.creation.box(extents=(10.0, 20.0, 30.0)).export(str(stl_path))
+        w._start_cad_load(stl_path, unit="mm", new_import=True)
+        self.assertTrue(w.geom_cad_remove_btn.isVisible())
+        self.assertEqual(w.geom_cad_remove_btn.text(), "Cancelar")
+        self.assertTrue(
+            _wait(self.app, lambda: (not w._cad_loading) and w._cad_spec_template is not None, 8.0)
+        )
+        self.assertEqual(w.geom_cad_remove_btn.text(), "Remover CAD")
+        self.assertTrue(w.geom_cad_remove_btn.isEnabled())
+        cad_spec = w._panel_workpiece()
+        self.assertEqual(cad_spec.source_type, "stl")
+
+        w.geom_cad_remove_btn.click()
+        self.app.processEvents()
+        self.assertIsNone(w._cad_spec_template)
+        self.assertIsNone(w._cad_inspection)
+        self.assertFalse(w.geom_cad_remove_btn.isVisible())
+        self.assertEqual(w.geom_type_combo.currentData(), "cilindro_solido")
+        self.assertEqual(w.geom_diam_spin.value(), 42.0)
+        self.assertEqual(w.geom_len_spin.value(), 123.0)
+        self.assertEqual(w.geom_thick_spin.value(), 3.0)
+        self.assertTrue(w.geom_volume_spin.isEnabled())
+        self.assertFalse(w.geom_cad_ext_spin.isEnabled())
+        self.assertIn("entrada manual", w.geom_cad_origin_label.text())
+        self.assertEqual(w.geom_cad_file_label.text(), "Nenhum arquivo CAD importado")
+        self.assertIsNone(w.geom_cad_preview.preview())
+        restored = w._panel_workpiece()
+        self.assertFalse(restored.is_cad)
+        self.assertEqual(restored.source_type, "manual")
+        self.assertEqual(restored.geometria, "cilindro_solido")
+
+        # Estado pendente 2D (sem extrusão) também pode ser removido.
+        dxf_path = tmp / "anel.dxf"
+        doc = ezdxf.new("R2010")
+        msp = doc.modelspace()
+        msp.add_circle((0.0, 0.0), 20.0)
+        msp.add_circle((0.0, 0.0), 10.0)
+        doc.saveas(str(dxf_path))
+        w._start_cad_load(dxf_path, unit="mm", new_import=True)
+        self.assertTrue(
+            _wait(
+                self.app,
+                lambda: (not w._cad_loading) and w._cad_pending_inspection is not None,
+                8.0,
+            )
+        )
+        self.assertTrue(w.geom_cad_remove_btn.isVisible())
+        self.assertEqual(w.geom_cad_remove_btn.text(), "Remover CAD")
+        w.geom_cad_remove_btn.click()
+        self.app.processEvents()
+        self.assertIsNone(w._cad_pending_inspection)
+        self.assertIsNone(w._cad_inspection)
+        self.assertFalse(w.geom_cad_remove_btn.isVisible())
+        self.assertFalse(w.geom_cad_ext_spin.isEnabled())
+        self.assertEqual(w._panel_workpiece().source_type, "manual")
+
+        # Peça CAD carregada de um JSON de perfil: remover volta a uma peça manual válida.
+        profile = Profile(
+            name="Perfil com STL persistido",
+            material="SAE 4140",
+            max_temp_c=850.0,
+            segments=[
+                Segment(name="Austenitização", target_c=850.0, ramp_rate_c_h=300.0, soak_min=30.0)
+            ],
+            workpiece=cad_spec,
+            scaling_policy=ScalingPolicy(enabled=True),
+        )
+        w.profile_combo.addItem(profile.name, profile)
+        w.profile_combo.setCurrentIndex(w.profile_combo.count() - 1)
+        self.app.processEvents()
+        self.assertIsNotNone(w._cad_spec_template)
+        self.assertTrue(w.geom_cad_remove_btn.isVisible())
+        self.assertEqual(w.geom_type_combo.currentData(), "custom")
+        w.geom_cad_remove_btn.click()
+        self.app.processEvents()
+        self.assertIsNone(w._cad_spec_template)
+        self.assertEqual(w.geom_type_combo.currentData(), "cilindro_solido")
+        fallback = w._panel_workpiece()
+        self.assertFalse(fallback.is_cad)
+        self.assertGreater(fallback.diametro_mm, 0.0)
+        self.assertGreater(fallback.comprimento_mm, 0.0)
+
+    def test_side_sections_collapsible_and_remember_state(self) -> None:
+        w = self.window
+        for attr in (
+            "section_connection",
+            "section_profile",
+            "section_workpiece",
+            "section_run",
+            "section_pid",
+            "section_manual",
+            "section_log",
+            "section_cad",
+        ):
+            self.assertTrue(hasattr(w, attr), attr)
+        # Seções avançadas começam recolhidas; conexão/perfil/peça começam abertas.
+        self.assertTrue(w.section_connection.is_expanded())
+        self.assertFalse(w.section_pid.is_expanded())
+        self.assertFalse(w.section_manual.is_expanded())
+        self.assertFalse(w.section_log.is_expanded())
+        self.assertTrue(w.section_workpiece.is_expanded())
+        self.assertTrue(w.section_cad.is_expanded())
+        self.assertTrue(w.section_connection.content.isVisible())
+
+        w.section_connection.toggle_button.click()
+        self.app.processEvents()
+        self.assertFalse(w.section_connection.is_expanded())
+        self.assertFalse(w.section_connection.content.isVisible())
+        self.assertIsNotNone(w._settings.value("sections/connection", None))
+        w.section_connection.toggle_button.click()
+        self.app.processEvents()
+        self.assertTrue(w.section_connection.is_expanded())
+        self.assertTrue(w.section_connection.content.isVisible())
+
+        # Controles continuam existindo/funcionando ao expandir seção recolhida.
+        w.section_log.toggle()
+        self.app.processEvents()
+        self.assertTrue(w.section_log.is_expanded())
+        self.assertTrue(w.section_log.content.isVisible())
+        self.assertTrue(w.log_dir_edit.isVisible())
+        w.section_log.toggle()
+        self.app.processEvents()
+        self.assertFalse(w.section_log.is_expanded())
 
     def test_profile_editor_loads_and_validates_saved_profile(self) -> None:
         from forno_app.core.profile import Profile
