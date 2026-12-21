@@ -1,0 +1,166 @@
+{
+  "profile_id": "eurotherm_epack",
+  "display_name": "Eurotherm Epack / E+PLC (2 loops) — Modbus-RTU",
+  "family": "pid_controller",
+  "driver": "modbus_rtu",
+  "register_map_version": "eurotherm-epack-1.0",
+  "role": "FULL_LOOP",
+  "supported_roles": [
+    "FULL_LOOP",
+    "SUPERVISED_DUTY",
+    "READ_ONLY_MONITOR"
+  ],
+  "write_rate_limit_hz": 1.0,
+  "defaults": {
+    "port": "/dev/ttyUSB0",
+    "baudrate": 9600,
+    "parity": "N",
+    "stopbits": 1,
+    "bytesize": 8,
+    "slave_id": 1,
+    "timeout_s": 0.5,
+    "retries": 2
+  },
+  "capabilities": {
+    "max_channels": 2,
+    "thermocouple_types": [
+      "K",
+      "N",
+      "J",
+      "S",
+      "R"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -50.0,
+      1250.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [
+      "pv_aux"
+    ],
+    "supports_duty": true,
+    "supports_setpoint": true,
+    "supports_ramp_programs": true,
+    "supports_alarm_limits": true,
+    "supports_mode_switch": true,
+    "pid_in_driver": true,
+    "local_watchdog_timeout_s": null
+  },
+  "registers": {
+    "pv": {
+      "address": 0,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    },
+    "sp": {
+      "address": 1,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "out": {
+      "address": 2,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": 0.0,
+      "max": 100.0
+    },
+    "pv_aux": {
+      "address": 3,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    },
+    "mode": {
+      "address": 4,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "values": {
+        "auto": 0,
+        "manual": 1
+      }
+    },
+    "alarm_high": {
+      "address": 5,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "alarm_low": {
+      "address": 6,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "status": {
+      "address": 7,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1,
+      "values": {
+        "0": "OK",
+        "1": "SENSOR_OPEN",
+        "2": "SENSOR_SHORT",
+        "3": "OVERTEMP",
+        "4": "FAULT"
+      }
+    },
+    "version": {
+      "address": 8,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    }
+  },
+  "limitations": [
+    "Eurotherm Epack/E+PLC em Modbus-RTU (RS-485) com segundo loop/canal em pv_aux.",
+    "Confirme paridade/stopbits, escala (0.1 °C) e mapa de registradores conforme o firmware.",
+    "Perfis de rampa/patamar executados no controlador (FULL_LOOP); escrita limitada a 1 Hz."
+  ]
+}

@@ -95,9 +95,27 @@ para desenvolver e validar o controle antes de ligar o forno real.
     efetivos), sem alterar as 8 colunas obrigatórias do CSV;
   - snapshot atômico de sessão para oferecer restauração de perfil/ganhos após queda
     (o forno nunca religa sozinho).
-- **Backends de E/S** desacoplados: `SimulatedBackend` (forno virtual de 1ª ou 2ª ordem,
-  com atraso de transporte, ruído e injeção de falhas) e `SerialModbusBackend` (Modbus
-  RTU sobre serial para MCU/ESP32).
+- **Camada de drivers de hardware** (`forno_app/io/drivers/` + perfis declarativos em
+  `forno_app/io/profiles/*.json`): interface comum `FurnaceDriver` para **simulação e
+  replay HIL** (`simulated_furnace`, `hil_replay`), **microcontroladores** (ESP32,
+  ESP32-S3, RP2040, RP2350, AVR ATmega328P e STM32 via Serial/USB-CDC ou TCP, protocolo
+  JSON por linha) e **controladoras PID dedicadas** (Modbus-RTU genérico/clones
+  REX-C100-MYPIN, Novus N1040, Autonics TK4S, Omron E5CC e Modbus-TCP para Watlow
+  EZ-ZONE PM / Eurotherm EPC3000). Os mapas de registradores (endereço, função,
+  tipo/escala, endianness, sentinelas de falha, timeout, retries, `write_rate_limit_s`)
+  são dados nos JSON — sem `if/else` por modelo. Papéis `FULL_LOOP` (PID no
+  controlador; a UI supervisiona, registra e envia SP), `SUPERVISED_DUTY` (a UI gera
+  SP/rampa/duty e o MCU aplica watchdog local que zera o SSR sem heartbeat) e
+  `READ_ONLY_MONITOR`; escrita de duty bloqueada em `FULL_LOOP`, qualquer escrita
+  bloqueada em `READ_ONLY_MONITOR`, confirmação explícita (`confirm=True`) para
+  AUTO/MANUAL e limites de alarme, backoff exponencial em retries, fila única por
+  porta, contadores de CRC/framing/timeout e validação de termopar (`K/S/R/N/J`) e
+  faixa antes de iniciar. A seção **Conexão** da UI oferece família → modelo/perfil,
+  papel, porta/baud/paridade/slave-ID ou host/porta TCP, **Testar comunicação** (lê PV,
+  ID/versão e canais) e exibe limitações do perfil. Ao conectar, é gravado
+  `hardware_session.json` (`driver_id`, `transport`, `register_map_version`, `role`,
+  `config_hash`, capacidades) e os metadados do ciclo incluem o driver. O backend
+  legado `SimulatedBackend`/`SerialModbusBackend` permanece compatível.
 - **Núcleo embarcado C++** complementar em `firmware/lib/nucleo/` (interpretador de
   perfil PRF, executador, PID e supervisão de segurança), pensado para porta Modbus RTU
   watchdog no MCU.
@@ -120,9 +138,11 @@ forno-rampa-patamar/
 │   │   ├── safety.py          # SafetyMonitor, FaultCode, SafetyConfig
 │   │   └── engine.py          # ControlEngine: orquestra runner + PID + SSR + segurança
 │   ├── io/                    # abstração de hardware e leitura de arquivos
-│   │   ├── backend.py         # HardwareBackend (contrato)
+│   │   ├── backend.py         # HardwareBackend (contrato legado)
+│   │   ├── drivers/           # FurnaceDriver, MCU JSON, Modbus RTU/TCP, simulação/HIL
+│   │   ├── profiles/          # 14 perfis declarativos de driver (JSON)
 │   │   ├── simulator.py       # SimulatedFurnace + SimulatedBackend
-│   │   ├── serial_modbus.py   # Modbus RTU (CRC16, funções 0x04/0x06)
+│   │   ├── serial_modbus.py   # Modbus RTU legado (CRC16, funções 0x04/0x06)
 │   │   ├── cad_loader.py      # STL/STEP/DXF/SVG → métricas normalizadas + preview
 │   │   └── headless_sim.py    # CLI de simulação offline (sem Qt)
 │   ├── storage/
@@ -222,10 +242,16 @@ script de novo apenas se mover a pasta do projeto.
 
 Fluxo típico:
 
-1. **Conexão**: escolha `Simulador (forno virtual)` ou `Serial Modbus RTU`, ajuste
-   porta/baud/slave e clique **Conectar**. No simulador é possível acelerar o tempo
-   simulado (1×, 10×, 30×, 60×) — o worker subdivide o passo para manter PID e
-   segurança na mesma resolução de 1 s.
+1. **Conexão**: escolha a **família** (`Simulação / bancada`,
+   `Microcontrolador (MCU)` ou `Controladora PID dedicada`), o **modelo/perfil**, o
+   **papel** (`FULL_LOOP`, `SUPERVISED_DUTY` ou `READ_ONLY_MONITOR`) e, conforme o
+   enlace, porta/baud/paridade/slave-ID ou host/porta TCP. Use **Testar comunicação**
+   para ler PV, ID/versão e canais sem conectar o ciclo; o painel mostra as capacidades
+   e limitações do perfil (canais, termopar, watchdog, payload máximo etc.). Clique
+   **Conectar**: a UI cria o driver a partir do JSON, grava `hardware_session.json` e
+   passa a operar pelo adaptador `DriverBackend`. Em simulação/replay é possível
+   acelerar o tempo simulado (1×, 10×, 30×, 60×) — o worker subdivide o passo para
+   manter PID e segurança na mesma resolução de 1 s.
 2. **Perfil**: selecione um perfil em `profiles/`, edite na aba **Editor de perfis**
    (valide e veja a **Prévia da curva**) ou importe/exporte JSON. No painel **Peça:
    geometria, massa e escalonamento** informe liga/geometria/dimensões (ou use o
@@ -394,7 +420,7 @@ resfriamento em água** (o forno não executa o *quench*); o envelhecimento arti
 ## Documentação
 
 - [`docs/arquitetura.md`](docs/arquitetura.md) — camadas, máquina de estados, PID,
-  SSR, worker/UI, simulação e recuperação.
+  SSR, worker/UI, drivers de hardware, simulação e recuperação.
 - [`docs/esquemas.md`](docs/esquemas.md) — schema JSON de perfil, CSV de telemetria,
   protocolo Modbus RTU e snapshot de sessão.
 - [`docs/seguranca.md`](docs/seguranca.md) — matriz de falhas, corte físico

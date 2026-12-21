@@ -1,0 +1,44 @@
+{
+  "profile_id": "simulated_furnace",
+  "display_name": "Simulador de forno (modelo térmico offline)",
+  "family": "simulation",
+  "driver": "simulated_furnace",
+  "register_map_version": "sim-1.0",
+  "role": "SUPERVISED_DUTY",
+  "supported_roles": [
+    "SUPERVISED_DUTY",
+    "FULL_LOOP",
+    "READ_ONLY_MONITOR"
+  ],
+  "defaults": {
+    "timeout_s": 0.5,
+    "retries": 0
+  },
+  "capabilities": {
+    "max_channels": 2,
+    "thermocouple_types": [
+      "K",
+      "N",
+      "J",
+      "S",
+      "R"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -50.0,
+      1250.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [
+      "pv_aux"
+    ],
+    "supports_duty": true,
+    "supports_setpoint": true,
+    "supports_ramp_programs": false,
+    "local_watchdog_timeout_s": null
+  },
+  "limitations": [
+    "Modelo térmico offline (2ª ordem com atraso de transporte); não representa o forno real.",
+    "Permite acelerar o tempo simulado na UI; canal pv_aux representa a câmara/aquecedor."
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "profile_id": "stm32",
+  "display_name": "STM32 — firmware JSON (UART/USB-CDC/CAN, painel isolado)",
+  "family": "mcu",
+  "driver": "serial_json",
+  "register_map_version": "mcu-json-1.0",
+  "role": "SUPERVISED_DUTY",
+  "supported_roles": [
+    "SUPERVISED_DUTY",
+    "FULL_LOOP",
+    "READ_ONLY_MONITOR"
+  ],
+  "defaults": {
+    "port": "/dev/ttyACM0",
+    "baudrate": 115200,
+    "parity": "N",
+    "stopbits": 1,
+    "bytesize": 8,
+    "timeout_s": 0.4,
+    "retries": 1
+  },
+  "capabilities": {
+    "family": "mcu",
+    "transport": "serial",
+    "max_channels": 3,
+    "thermocouple_types": [
+      "K",
+      "N",
+      "J",
+      "S",
+      "R"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -50.0,
+      1250.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [
+      "pv_aux",
+      "pv_aux_2"
+    ],
+    "supports_duty": true,
+    "supports_setpoint": true,
+    "supports_ramp_programs": false,
+    "supports_alarm_limits": true,
+    "supports_mode_switch": true,
+    "pid_in_driver": false,
+    "local_watchdog_timeout_s": 1.5,
+    "max_payload_bytes": 512,
+    "can_gateway": true,
+    "write_rate_limit_hz": 10.0
+  },
+  "json": {
+    "terminator": "\n",
+    "request_id_field": true,
+    "read": {
+      "cmd": "read",
+      "channels_field": "channels",
+      "fault_field": "fault",
+      "channel_map": {
+        "pv_control": "tc0",
+        "pv_aux": "tc1",
+        "pv_aux_2": "tc2"
+      }
+    },
+    "set_output": {
+      "cmd": "duty",
+      "value_field": "duty_pct"
+    },
+    "set_setpoint": {
+      "cmd": "sp",
+      "value_field": "sp_c"
+    },
+    "heartbeat": {
+      "cmd": "ping"
+    },
+    "status": {
+      "cmd": "status",
+      "firmware_field": "firmware",
+      "device_id_field": "device_id",
+      "fault_field": "fault"
+    },
+    "mode": {
+      "cmd": "mode",
+      "value_field": "mode",
+      "values": {
+        "auto": 0,
+        "manual": 1
+      }
+    },
+    "set_alarm_high": {
+      "cmd": "alarm",
+      "value_field": "high_c"
+    },
+    "set_alarm_low": {
+      "cmd": "alarm",
+      "value_field": "low_c"
+    }
+  },
+  "limitations": [
+    "UART/USB-CDC neste perfil; CAN via gateway isolado e Modbus-RTU para painéis com isolamento galvânico no firmware.",
+    "Watchdog local zera o SSR se o heartbeat expirar em 1,5 s."
+  ]
+}

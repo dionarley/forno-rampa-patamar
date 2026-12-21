@@ -83,6 +83,89 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual((w.width(), w.height()), (760, 520))
         self.assertFalse(w.windowIcon().isNull())
 
+    def test_hardware_selector_profiles_test_comm_and_limitations(self) -> None:
+        w = self.window
+        # Padrão: simulação com forno virtual selecionado.
+        self.assertEqual(w.hardware_family_combo.currentData(), "simulation")
+        self.assertEqual(w.hardware_profile_combo.currentData(), "simulated_furnace")
+        self.assertTrue(w.test_comm_btn.isEnabled())
+        self.assertTrue(w.port_edit.isEnabled() is False)
+        self.assertTrue(w.host_edit.isEnabled() is False)
+        self.assertIn("Modelo térmico offline", w.hardware_info_label.text())
+
+        # Testar comunicação lê PV/ID/versão sem conectar o ciclo.
+        w.test_comm_btn.click()
+        self.app.processEvents()
+        status = w.conn_status_label.text()
+        self.assertIn("OK", status)
+        self.assertIn("PV", status)
+        self.assertIn("simulated-furnace", status)
+        self.assertIn("sim-1.0", status)
+        self.assertFalse(w._connected)
+
+        # Família MCU: modelo, porta, baud/paridade e limitações do perfil.
+        idx = w.hardware_family_combo.findData("mcu")
+        self.assertGreaterEqual(idx, 0)
+        w.hardware_family_combo.setCurrentIndex(idx)
+        self.app.processEvents()
+        self.assertEqual(w.hardware_profile_combo.currentData(), "esp32")
+        self.assertEqual(w.port_edit.text(), "/dev/ttyACM0")
+        self.assertEqual(w.baud_combo.currentData(), 115200)
+        self.assertTrue(w.port_edit.isEnabled())
+        self.assertTrue(w.baud_combo.isEnabled())
+        self.assertTrue(w.parity_combo.isEnabled())
+        self.assertFalse(w.host_edit.isEnabled())
+        self.assertFalse(w.time_scale_combo.isEnabled())
+        info = w.hardware_info_label.text()
+        self.assertIn("4", info)
+        self.assertIn("watchdog local 2 s", info)
+        self.assertIn("MAX31855", info)
+
+        i_avr = w.hardware_profile_combo.findData("avr_atmega328p")
+        self.assertGreaterEqual(i_avr, 0)
+        w.hardware_profile_combo.setCurrentIndex(i_avr)
+        self.app.processEvents()
+        self.assertEqual(w.baud_combo.currentData(), 9600)
+        self.assertEqual(w.parity_combo.currentData(), "N")
+        avr_info = w.hardware_info_label.text()
+        self.assertIn("96", avr_info)
+        self.assertIn("1", avr_info)  # 1 canal
+        self.assertIn("RAM", avr_info)
+
+        # Família controladora PID: perfil genérico Modbus por padrão.
+        idx = w.hardware_family_combo.findData("pid_controller")
+        self.assertGreaterEqual(idx, 0)
+        w.hardware_family_combo.setCurrentIndex(idx)
+        self.app.processEvents()
+        self.assertEqual(w.hardware_profile_combo.currentData(), "modbus_generic")
+        self.assertEqual(w.hardware_role_combo.currentData(), "FULL_LOOP")
+        pid_info = w.hardware_info_label.text()
+        self.assertIn("EEPROM", pid_info)
+        self.assertIn("FULL_LOOP", pid_info)
+        self.assertTrue(w.port_edit.isEnabled())
+        self.assertTrue(w.slave_spin.isEnabled())
+
+        # Watlow (Modbus-TCP): campos de host/porta TCP habilitados.
+        i_watlow = w.hardware_profile_combo.findData("watlow_ezzone_pm")
+        self.assertGreaterEqual(i_watlow, 0)
+        w.hardware_profile_combo.setCurrentIndex(i_watlow)
+        self.app.processEvents()
+        self.assertFalse(w.port_edit.isEnabled())
+        self.assertTrue(w.host_edit.isEnabled())
+        self.assertTrue(w.tcp_port_spin.isEnabled())
+        self.assertEqual(w.host_edit.text(), "192.168.1.50")
+        self.assertEqual(w.tcp_port_spin.value(), 502)
+        watlow_info = w.hardware_info_label.text()
+        self.assertIn("pv_aux", watlow_info)
+        self.assertIn("dois loops", watlow_info)
+
+        # Volta para simulação: padrão restaurado e teste de comunicação segue ok.
+        idx = w.hardware_family_combo.findData("simulation")
+        w.hardware_family_combo.setCurrentIndex(idx)
+        self.app.processEvents()
+        self.assertEqual(w.hardware_profile_combo.currentData(), "simulated_furnace")
+        self.assertTrue(w.time_scale_combo.isEnabled())
+
     def _short_profile(self):  # type: ignore[no-untyped-def]
         from forno_app.core.profile import Profile, Segment
 

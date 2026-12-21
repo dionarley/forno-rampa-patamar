@@ -1,0 +1,154 @@
+{
+  "profile_id": "novus_n1040",
+  "display_name": "Novus N1040/N1100/N2000 — Modbus-RTU",
+  "family": "pid_controller",
+  "driver": "modbus_rtu",
+  "register_map_version": "novus-n1040-1.0",
+  "role": "FULL_LOOP",
+  "supported_roles": [
+    "FULL_LOOP",
+    "SUPERVISED_DUTY",
+    "READ_ONLY_MONITOR"
+  ],
+  "write_rate_limit_hz": 1.0,
+  "defaults": {
+    "port": "/dev/ttyUSB0",
+    "baudrate": 9600,
+    "parity": "N",
+    "stopbits": 1,
+    "bytesize": 8,
+    "slave_id": 1,
+    "timeout_s": 0.5,
+    "retries": 2
+  },
+  "capabilities": {
+    "max_channels": 1,
+    "thermocouple_types": [
+      "K",
+      "N",
+      "J",
+      "S",
+      "R"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -50.0,
+      1250.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [],
+    "supports_duty": true,
+    "supports_setpoint": true,
+    "supports_ramp_programs": false,
+    "supports_alarm_limits": true,
+    "supports_mode_switch": true,
+    "pid_in_driver": true,
+    "local_watchdog_timeout_s": null
+  },
+  "registers": {
+    "pv": {
+      "address": 0,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    },
+    "sp": {
+      "address": 1,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "out": {
+      "address": 2,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": 0.0,
+      "max": 100.0
+    },
+    "mode": {
+      "address": 3,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "values": {
+        "auto": 0,
+        "manual": 1
+      }
+    },
+    "alarm_high": {
+      "address": 4,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "alarm_low": {
+      "address": 5,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "status": {
+      "address": 6,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1,
+      "values": {
+        "0": "OK",
+        "1": "SENSOR_OPEN",
+        "2": "SENSOR_SHORT",
+        "3": "OVERTEMP",
+        "4": "FAULT"
+      }
+    },
+    "version": {
+      "address": 7,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    }
+  },
+  "limitations": [
+    "Mapa de exemplo da linha Novus (N1040/N1100/N2000): confirme escala (0.1 °C), endereços e versão do firmware no manual.",
+    "Em FULL_LOOP o controlador executa o PID; o Qt envia SP e registra telemetria.",
+    "Escrita limitada a 1 Hz para proteger a EEPROM."
+  ]
+}

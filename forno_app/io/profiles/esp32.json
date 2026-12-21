@@ -1,0 +1,107 @@
+{
+  "profile_id": "esp32",
+  "display_name": "ESP32 — firmware JSON (PID/PWM/SSR, MAX31855/56)",
+  "family": "mcu",
+  "driver": "serial_json",
+  "register_map_version": "mcu-json-1.0",
+  "role": "SUPERVISED_DUTY",
+  "supported_roles": [
+    "SUPERVISED_DUTY",
+    "FULL_LOOP",
+    "READ_ONLY_MONITOR"
+  ],
+  "defaults": {
+    "port": "/dev/ttyACM0",
+    "baudrate": 115200,
+    "parity": "N",
+    "stopbits": 1,
+    "bytesize": 8,
+    "timeout_s": 0.4,
+    "retries": 1
+  },
+  "capabilities": {
+    "family": "mcu",
+    "transport": "serial",
+    "max_channels": 4,
+    "thermocouple_types": [
+      "K",
+      "N",
+      "J",
+      "S",
+      "R"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -50.0,
+      1250.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [
+      "pv_aux",
+      "pv_aux_2",
+      "pv_load"
+    ],
+    "supports_duty": true,
+    "supports_setpoint": true,
+    "supports_ramp_programs": false,
+    "supports_alarm_limits": true,
+    "supports_mode_switch": true,
+    "pid_in_driver": false,
+    "local_watchdog_timeout_s": 2.0,
+    "max_payload_bytes": 512,
+    "write_rate_limit_hz": 10.0
+  },
+  "json": {
+    "terminator": "\n",
+    "request_id_field": true,
+    "read": {
+      "cmd": "read",
+      "channels_field": "channels",
+      "fault_field": "fault",
+      "channel_map": {
+        "pv_control": "tc0",
+        "pv_aux": "tc1",
+        "pv_aux_2": "tc2",
+        "pv_load": "tc3"
+      }
+    },
+    "set_output": {
+      "cmd": "duty",
+      "value_field": "duty_pct"
+    },
+    "set_setpoint": {
+      "cmd": "sp",
+      "value_field": "sp_c"
+    },
+    "heartbeat": {
+      "cmd": "ping"
+    },
+    "status": {
+      "cmd": "status",
+      "firmware_field": "firmware",
+      "device_id_field": "device_id",
+      "fault_field": "fault"
+    },
+    "mode": {
+      "cmd": "mode",
+      "value_field": "mode",
+      "values": {
+        "auto": 0,
+        "manual": 1
+      }
+    },
+    "set_alarm_high": {
+      "cmd": "alarm",
+      "value_field": "high_c"
+    },
+    "set_alarm_low": {
+      "cmd": "alarm",
+      "value_field": "low_c"
+    }
+  },
+  "limitations": [
+    "Watchdog local do ESP32 zera o SSR (PWM/SSR) se o heartbeat (ping) expirar em 2 s.",
+    "Múltiplos canais SPI MAX31855/MAX31856: tc0..tc3; termopar configurável no firmware.",
+    "USB-CDC em /dev/ttyACM0; confirme a porta e o baudrate do firmware."
+  ]
+}

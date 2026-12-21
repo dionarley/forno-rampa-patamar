@@ -23,7 +23,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
                               │   └───────┬──────────────┬───────┘                │
                               │           │ SensorReading│ heater_on              │
                               │           ▼              ▼                        │
-                              │   forno_app/io: SerialModbusBackend | SimulatedBackend
+                              │   forno_app/io: DriverBackend(FurnaceDriver)       │
+                              │     MCU JSON | Modbus RTU/TCP | Simulação/HIL       │
+                              │     (perfis em io/profiles/*.json)                  │
                               │           │                                       │
                               │   forno_app/storage: CsvLogger, StateStore        │
                               └───────────────────────────────────────────────────┘
@@ -65,6 +67,46 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   `CadMissingDependencyError` quando ausente. Normaliza unidades (`mm`, `cm`, `in`,
   `px` só SVG), gera hash SHA-256 e preview 2D leve. `workpiece_from_inspection()`
   permite recalcular a peça (extrusão, corpo, fator) sem reler o arquivo.
+
+- `drivers/`: interface comum `FurnaceDriver` (`connect`/`disconnect`,
+  `read_channels`, `set_output`, `read_status`, `capabilities`) e exceções
+  (`DriverError`, `DriverTimeoutError`, `DriverProtocolError`, `DriverChannelError`,
+  `DriverWriteBlockedError`, `DriverConfirmationRequired`, `DriverReadOnlyError`,
+  `DriverWriteThrottled`).
+  - `base.py`: `DriverRole` (`FULL_LOOP`, `SUPERVISED_DUTY`, `READ_ONLY_MONITOR`),
+    `DriverCapabilities`, `DriverStatus` e `validate_thermocouple_reading()` (tipos
+    `K/S/R/N/J` com faixas físicas; leitura aberta/curta ou fora da faixa levanta
+    `DriverChannelError`).
+  - `profiles.py`: carrega/valida `forno_app/io/profiles/*.json`
+    (`profile_id`, `family`, `driver`, `transport`, `register_map_version`, `defaults`,
+    `registers`, `limitations`) e negocia capacidades por papel; `create_driver()` é a
+    fábrica usada pela UI e pelos testes.
+  - `transports.py`: `PyserialTransport`, `TcpLineTransport`, registry de porta única
+    (`PortGuard`, lock por porta) e `WriteRateLimiter` (throttle de escrita para EEPROM,
+    com modo crítico que aguarda o intervalo).
+  - `modbus_rtu.py`: `ModbusRTUDriver` genérico dirigido pelo mapa JSON
+    (funções 0x03/0x04/0x06/0x10, CRC16, endianness/byte order, escala/offset, int16/
+    uint16/int32/uint32, sentinelas de sensor aberto/curto), retries com backoff
+    exponencial, contadores de timeout/CRC/framing/retry, rate limit e bloqueio de
+    duty em `FULL_LOOP`.
+  - `modbus_tcp.py`: `ModbusTCPDriver` + `TcpSocketTransport` (MBAP com transaction ID,
+    validação de comprimento/unidade/TX ID).
+  - `mcu.py`: `McuDriver` sobre linhas JSON (`{"id":…,"cmd":"read"|"duty"|"sp"|"ping"|
+    "mode"|"alarm"|"status","…"}`), com `max_channels`/`max_payload_bytes` (AVR = 96 B,
+    1 canal), watchdog local e heartbeat (`duty` + `ping`).
+  - `simulation.py`: `SimulatedFurnaceDriver` (modelo térmico offline, 2 canais) e
+    `HilReplayDriver` (replay determinístico de CSV com `elapsed_s`/`pv_c`/`pv_aux_c`
+    opcional, `speed` e `loop`).
+  - `adapter.py`: `DriverBackend` adapta `FurnaceDriver` ao contrato legado
+    `HardwareBackend` (inclui `tick`, `validate_channels`, `test_communication`,
+    `session_record` e `capabilities`), expõe `full_loop` e envia SP em `FULL_LOOP`
+    versus duty/on-off em `SUPERVISED_DUTY`.
+  - Perfis em `io/profiles/`: `simulated_furnace`, `hil_replay`, `esp32`, `esp32_s3`,
+    `rp2040`, `rp2350`, `avr_atmega328p`, `stm32`, `modbus_generic`, `novus_n1040`,
+    `autonics_tk4s`, `omron_e5cc`, `watlow_ezzone_pm` (TCP) e `eurotherm_epack`.
+
+- `serial_modbus.py` e `simulator.py` continuam disponíveis como backends legados;
+  o fluxo novo da UI usa `DriverBackend` sobre o driver selecionado.
 
 ### `storage/`
 
@@ -212,10 +254,16 @@ Condições monitoradas:
 - `EngineWorker.run()` acorda a cada `CONTROL_PERIOD_S = 0,25 s` (ou antes, ao chegar
   comando), processa a fila, executa um passo de E/S + controle, grava a linha no CSV
   e emite o sinal. Exceções em comandos viram `errorOccurred` e nunca derrubam o laço.
-- **Backend serial**: `read_temperature()` → `engine.step()` → `write_heater()` (com
-  eco Modbus e retry; timeout/CRC/eco inválido → leitura `comm` → `FAULT`). A escrita
-  do SSR também alimenta o watchdog do MCU. Se a escrita falhar, o worker força um
-  passo com falha `comm` para garantir `FAULT` e nova tentativa de comando desligado.
+- **Drivers/backend**: antes de iniciar o ciclo o worker chama
+  `validate_channels()`/`validate_thermopar()` do adaptador (termopar, faixa e canais);
+  em cada passo faz `read_temperature()` → `engine.step()` → `_apply_output()`. Em
+  `FULL_LOOP` a saída é o SP (`write_setpoint`), em `SUPERVISED_DUTY` é duty médio
+  (`write_duty`) ou on/off (`write_heater`). Timeout/CRC/framing/eco inválido viram
+  `BackendError` → leitura `comm` → `FAULT` (duty 0 %); falha na escrita também força
+  um passo `comm` e nova tentativa de saída desligada. A escrita do duty alimenta o
+  watchdog local do MCU (heartbeat). Ao conectar, `_write_hardware_session()` grava
+  atomicamente `hardware_session.json` ao lado de `session_state.json`; os metadados
+  do ciclo (`.meta.json`) incluem o registro `driver`.
 - **Backend simulado**: em `time_scale > 1`, o passo simulado total
   (`0,25 s × escala`) é subdividido em subpassos de até 1 s simulado, cada um com
   `backend.tick`, leitura, `engine.step` e `write_duty` — PID e segurança mantêm a

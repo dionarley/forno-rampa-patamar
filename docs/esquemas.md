@@ -233,6 +233,81 @@ inteiro).
 
 ---
 
+## 3b. Drivers declarativos e JSON de sessão de hardware
+
+Os perfis de driver ficam em `forno_app/io/profiles/*.json` e descrevem cada enlace
+sem código específico por modelo:
+
+```json
+{
+  "profile_id": "novus_n1040",
+  "display_name": "Novus N1040/N1100/N2000 — Modbus-RTU",
+  "family": "pid_controller",
+  "driver": "modbus_rtu",
+  "register_map_version": "novus-n1040-1.0",
+  "role": "FULL_LOOP",
+  "supported_roles": ["FULL_LOOP", "SUPERVISED_DUTY", "READ_ONLY_MONITOR"],
+  "write_rate_limit_hz": 1.0,
+  "defaults": {
+    "port": "/dev/ttyUSB0", "baudrate": 9600, "parity": "N",
+    "stopbits": 1, "bytesize": 8, "slave_id": 1,
+    "timeout_s": 0.5, "retries": 2
+  },
+  "capabilities": {
+    "max_channels": 1, "thermocouple_types": ["K", "N", "J", "S", "R"],
+    "range_c": [-50.0, 1250.0], "control_channel": "pv_control",
+    "aux_channels": [], "pid_in_driver": true
+  },
+  "registers": {
+    "pv":  { "address": 0, "function": 3, "data_type": "int16", "scale": 0.1, "access": 1 },
+    "sp":  { "address": 1, "function": 3, "data_type": "int16", "scale": 0.1, "access": 3 },
+    "out": { "address": 2, "function": 3, "data_type": "uint16", "scale": 1.0, "access": 3 }
+  },
+  "limitations": ["Escrita limitada a 1 Hz para proteger a EEPROM."]
+}
+```
+
+Campos de registro: `address`, `function` (3/4 leitura; 6/16 escrita), `data_type`
+(`int16`, `uint16`, `int32`, `uint32`), `scale`, `offset`, `endianness` e
+`byte_order` (`big`/`little`), `access` (1 = somente leitura, 3 = leitura/escrita),
+`min`/`max`, `values` (mapa de estados, ex.: `mode` auto/manual), `write_rate_limit_s`
+e sentinelas `fault_open_value`/`fault_short_value`. Perfis MCU usam o bloco `json`
+(`read`, `set_output`, `set_setpoint`, `heartbeat`, `status`, `mode`,
+`set_alarm_high`/`set_alarm_low`), com `capabilities.local_watchdog_timeout_s` e
+`max_payload_bytes` (AVR: 96 B). Enlaces TCP indicam `defaults.host`/`tcp_port` ou
+`transport: {"type": "modbus_tcp", "host": ..., "port": ...}`.
+O papel (`FULL_LOOP`, `SUPERVISED_DUTY`, `READ_ONLY_MONITOR`) é escolhido na conexão
+e altera as capacidades negociadas. A UI oferece família → modelo, porta/baud/
+paridade/slave-ID (serial) ou host/porta TCP, e `Testar comunicação` lê PV, ID/versão
+e canais.
+
+Ao conectar com sucesso, o worker grava atomicamente (`.tmp` + `fsync` +
+`os.replace`) `hardware_session.json` ao lado de `session_state.json`:
+
+```json
+{
+  "schema_version": 1,
+  "timestamp_iso": "2026-12-21T10:00:00-03:00",
+  "driver_id": "novus_n1040",
+  "transport": "serial",
+  "register_map_version": "novus-n1040-1.0",
+  "role": "FULL_LOOP",
+  "config_hash": "<sha256 da configuração efetiva>",
+  "device_id": "/dev/ttyUSB0@9600",
+  "firmware_version": "…",
+  "session": { "driver_id": "…", "role": "…", "config_hash": "…" },
+  "capabilities": { "control_channel": "pv_control", "aux_channels": [], "thermocouple_types": ["K", "…"], "pid_in_driver": true, "max_payload_bytes": null, "local_watchdog_timeout_s": null }
+}
+```
+
+### Exemplo de replay HIL (`hil_replay`)
+
+CSV com cabeçalho `elapsed_s,pv_c` e colunas opcionais `pv_aux_c`, `fault_code`
+(ver `examples/hil_replay_exemplo.csv`). O replay é determinístico: cada
+`read_channels()` retorna a linha correspondente ao tempo de bancada e `advance(dt)`
+anda com `dt × speed`; `loop=true` recomeça do início, `loop=false` permanece na
+última linha.
+
 ## 4. Snapshot de sessão (`session_state.json`)
 
 Local padrão: `$XDG_DATA_HOME/forno-rampa-patamar/session_state.json` (ou

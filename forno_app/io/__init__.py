@@ -1,4 +1,14 @@
 from .backend import HardwareBackend, BackendError
+from .drivers import (
+    DriverBackend,
+    DriverCapabilities,
+    DriverConfigError,
+    DriverProfile,
+    DriverRole,
+    FurnaceDriver,
+    create_driver,
+    load_profiles as load_driver_profiles,
+)
 from .cad_loader import (
     CAD_EXTENSIONS_LABEL,
     CAD_FILE_FILTER,
@@ -23,6 +33,14 @@ from .serial_modbus import SerialModbusBackend
 __all__ = [
     "HardwareBackend",
     "BackendError",
+    "DriverBackend",
+    "DriverCapabilities",
+    "DriverConfigError",
+    "DriverProfile",
+    "DriverRole",
+    "FurnaceDriver",
+    "create_driver",
+    "load_driver_profiles",
     "SimulatedFurnace",
     "SimulatedBackend",
     "SerialModbusBackend",

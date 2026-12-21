@@ -1,0 +1,84 @@
+{
+  "profile_id": "avr_atmega328p",
+  "display_name": "ATmega328P (Arduino Uno/Nano) — UART/Modbus-RTU leve",
+  "family": "mcu",
+  "driver": "serial_json",
+  "register_map_version": "mcu-json-1.0",
+  "role": "SUPERVISED_DUTY",
+  "supported_roles": [
+    "SUPERVISED_DUTY",
+    "FULL_LOOP",
+    "READ_ONLY_MONITOR"
+  ],
+  "defaults": {
+    "port": "/dev/ttyUSB0",
+    "baudrate": 9600,
+    "parity": "N",
+    "stopbits": 1,
+    "bytesize": 8,
+    "timeout_s": 0.8,
+    "retries": 2
+  },
+  "capabilities": {
+    "family": "mcu",
+    "transport": "serial",
+    "max_channels": 1,
+    "thermocouple_types": [
+      "K",
+      "J"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -50.0,
+      1000.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [],
+    "supports_duty": true,
+    "supports_setpoint": true,
+    "supports_ramp_programs": false,
+    "supports_alarm_limits": false,
+    "supports_mode_switch": false,
+    "pid_in_driver": false,
+    "local_watchdog_timeout_s": 3.0,
+    "max_payload_bytes": 96,
+    "write_rate_limit_hz": 2.0
+  },
+  "json": {
+    "terminator": "\n",
+    "request_id_field": true,
+    "read": {
+      "cmd": "read",
+      "channels_field": "channels",
+      "fault_field": "fault",
+      "channel_map": {
+        "pv_control": "tc0"
+      }
+    },
+    "set_output": {
+      "cmd": "duty",
+      "value_field": "duty_pct"
+    },
+    "set_setpoint": {
+      "cmd": "sp",
+      "value_field": "sp_c"
+    },
+    "heartbeat": {
+      "cmd": "ping"
+    },
+    "status": {
+      "cmd": "status",
+      "firmware_field": "firmware",
+      "device_id_field": "device_id",
+      "fault_field": "fault"
+    },
+    "mode": {},
+    "set_alarm_high": {},
+    "set_alarm_low": {}
+  },
+  "limitations": [
+    "RAM limitada do ATmega328P: payload máximo de 96 bytes e 1 canal de temperatura (sem canais auxiliares).",
+    "UART 9600 8N1 (ou Modbus-RTU leve no firmware); watchdog local zera o SSR em 3 s sem heartbeat.",
+    "Sem alarmes/modo remotos mapeados neste perfil."
+  ]
+}

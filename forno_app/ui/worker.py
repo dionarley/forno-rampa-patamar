@@ -12,10 +12,13 @@ sendo avaliados com a mesma resolução do modo 1x.
 
 from __future__ import annotations
 
+import json
 import math
+import os
 import queue
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +58,7 @@ class EngineWorker(QThread):
         self._engine = ControlEngine(config)
         self._log_dir = Path(log_dir)
         self._state_store = StateStore(state_store_path)
+        self._session_path = Path(state_store_path).with_name("hardware_session.json")
         self._commands: "queue.Queue[tuple[str, Any]]" = queue.Queue()
         self._stop_event = threading.Event()
         self._wake_event = threading.Event()
@@ -249,7 +253,46 @@ class EngineWorker(QThread):
             self._backend = None
             self.backendStatus.emit(False, f"Falha ao conectar: {exc}")
             return
+        self._write_hardware_session()
         self.backendStatus.emit(True, f"Conectado ({backend.name})")
+
+    def _write_hardware_session(self) -> None:
+        """Persiste o JSON de sessão do hardware (reprodutibilidade)."""
+        backend = self._backend
+        if backend is None:
+            return
+        try:
+            if hasattr(backend, "session_record"):
+                record = dict(backend.session_record())
+            else:
+                record = {
+                    "driver_id": getattr(backend, "name", type(backend).__name__),
+                    "transport": "legacy",
+                    "register_map_version": "",
+                    "role": "SUPERVISED_DUTY",
+                }
+            caps = backend.capabilities() if hasattr(backend, "capabilities") else None
+            payload = {
+                "schema_version": 1,
+                "timestamp_iso": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+                "driver_id": record.get("driver_id", ""),
+                "transport": record.get("transport", ""),
+                "register_map_version": record.get("register_map_version", ""),
+                "role": record.get("role", ""),
+                "config_hash": record.get("config_hash", ""),
+                "device_id": record.get("device_id", ""),
+                "firmware_version": record.get("firmware_version", ""),
+                "session": record,
+                "capabilities": caps.to_dict() if caps is not None and hasattr(caps, "to_dict") else None,
+            }
+            tmp = Path(str(self._session_path) + ".tmp")
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, ensure_ascii=False, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, self._session_path)
+        except (OSError, TypeError, ValueError):
+            pass
 
     def _close_backend(self) -> None:
         if self._backend is not None:
@@ -267,6 +310,14 @@ class EngineWorker(QThread):
         if self._backend is None or not getattr(self._backend, "connected", False):
             self.errorOccurred.emit("backend desconectado: conecte o hardware (ou simulador) antes de iniciar")
             return
+        # Valida tipo de termopar, faixa do driver e presença dos canais antes de iniciar.
+        validate = getattr(self._backend, "validate_channels", None)
+        if callable(validate):
+            try:
+                validate()
+            except Exception as exc:
+                self.errorOccurred.emit(f"validação de canais/termopar falhou: {exc}")
+                return
         try:
             reading = self._backend.read_temperature()
         except Exception as exc:
@@ -291,7 +342,14 @@ class EngineWorker(QThread):
         if self._logger is None:
             return
         try:
-            self._logger.write_metadata(self._engine.cycle_metadata())
+            metadata = self._engine.cycle_metadata()
+            backend = self._backend
+            if backend is not None and hasattr(backend, "session_record"):
+                try:
+                    metadata["driver"] = dict(backend.session_record())
+                except Exception:
+                    pass
+            self._logger.write_metadata(metadata)
         except (OSError, ValueError, TypeError):
             pass
 
@@ -321,6 +379,16 @@ class EngineWorker(QThread):
         else:
             self._clear_snapshot()
 
+    def _apply_output(self, backend: HardwareBackend, sample: TelemetrySample) -> None:
+        """Envia a saída respeitando o papel do driver (FULL_LOOP vs duty)."""
+        if getattr(backend, "full_loop", False):
+            backend.write_setpoint(sample.sp_c)  # type: ignore[attr-defined]
+            return
+        if getattr(backend, "supports_average_duty", False):
+            backend.write_duty(sample.duty_pct)  # type: ignore[attr-defined]
+        else:
+            backend.write_heater(sample.heater_on)
+
     # ---- passo de controle ---------------------------------------------------
     def _control_step(self, dt_s: float) -> TelemetrySample | None:
         """Executa um passo de E/S + controle. Retorna None se não há backend."""
@@ -340,10 +408,7 @@ class EngineWorker(QThread):
                 comm_error = str(exc)
             sample = engine.step(reading, dt_s)
             try:
-                if getattr(backend, "supports_average_duty", False):
-                    backend.write_duty(sample.duty_pct)
-                else:
-                    backend.write_heater(sample.heater_on)
+                self._apply_output(backend, sample)
             except Exception as exc:
                 sample = engine.step(SensorReading(temp_c=math.nan, fault="comm"), 0.0)
                 comm_error = f"falha ao comandar SSR: {exc}"
@@ -358,8 +423,8 @@ class EngineWorker(QThread):
                 comm_error = str(exc)
             sample = engine.step(reading, dt_s)
             try:
-                # Em FAULT o passo acima já devolve heater_on=False (fail-safe).
-                backend.write_heater(sample.heater_on)
+                # Em FAULT o passo acima já devolve duty/heater desligado (fail-safe).
+                self._apply_output(backend, sample)
             except Exception as exc:
                 # Falha ao comandar o SSR -> registra perda de comunicação e força FAULT.
                 sample = engine.step(SensorReading(temp_c=math.nan, fault="comm"), 0.0)

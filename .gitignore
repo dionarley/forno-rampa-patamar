@@ -9,6 +9,7 @@ dist/
 logs/
 *.csv
 !tests/data/*.csv
+!examples/*.csv
 .idea/
 .vscode/
 *.swp

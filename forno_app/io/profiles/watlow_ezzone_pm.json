@@ -1,0 +1,167 @@
+{
+  "profile_id": "watlow_ezzone_pm",
+  "display_name": "Watlow EZ-ZONE PM (2 loops) — Modbus-TCP",
+  "family": "pid_controller",
+  "driver": "modbus_tcp",
+  "register_map_version": "watlow-ez-pm-1.0",
+  "role": "FULL_LOOP",
+  "supported_roles": [
+    "FULL_LOOP",
+    "SUPERVISED_DUTY",
+    "READ_ONLY_MONITOR"
+  ],
+  "write_rate_limit_hz": 1.0,
+  "defaults": {
+    "host": "192.168.1.50",
+    "tcp_port": 502,
+    "slave_id": 1,
+    "timeout_s": 1.0,
+    "retries": 1
+  },
+  "capabilities": {
+    "max_channels": 2,
+    "thermocouple_types": [
+      "K",
+      "N",
+      "J"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -50.0,
+      1250.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [
+      "pv_aux"
+    ],
+    "supports_duty": true,
+    "supports_setpoint": true,
+    "supports_ramp_programs": true,
+    "supports_alarm_limits": true,
+    "supports_mode_switch": true,
+    "pid_in_driver": true,
+    "local_watchdog_timeout_s": null,
+    "transport": "tcp"
+  },
+  "registers": {
+    "pv": {
+      "address": 0,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    },
+    "sp": {
+      "address": 1,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "out": {
+      "address": 2,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 0.1,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": 0.0,
+      "max": 100.0
+    },
+    "pv_aux": {
+      "address": 3,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    },
+    "mode": {
+      "address": 4,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "values": {
+        "auto": 0,
+        "manual": 1
+      }
+    },
+    "alarm_high": {
+      "address": 5,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "alarm_low": {
+      "address": 6,
+      "function": 3,
+      "data_type": "int16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": -50.0,
+      "max": 1250.0
+    },
+    "status": {
+      "address": 7,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1,
+      "values": {
+        "0": "OK",
+        "1": "SENSOR_OPEN",
+        "2": "SENSOR_SHORT",
+        "3": "OVERTEMP",
+        "4": "FAULT"
+      }
+    },
+    "version": {
+      "address": 8,
+      "function": 3,
+      "data_type": "uint16",
+      "scale": 1.0,
+      "offset": 0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    }
+  },
+  "limitations": [
+    "Watlow EZ-ZONE PM em Modbus-TCP (MBAP, porta 502) com dois loops: PV1 (controle) e PV2 (pv_aux).",
+    "Perfis industriais de rampa/patamar executados no controlador (FULL_LOOP); o Qt envia SP e registra telemetria.",
+    "Endereços ilustrativos: ajuste o mapa conforme o manual do modelo/canal (escala °C × 1)."
+  ],
+  "transport": {
+    "type": "modbus_tcp",
+    "host": "192.168.1.50",
+    "port": 502
+  }
+}

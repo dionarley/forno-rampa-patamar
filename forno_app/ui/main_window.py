@@ -66,8 +66,16 @@ from ..io.cad_loader import (
     inspect_cad,
     workpiece_from_inspection,
 )
-from ..io.serial_modbus import SerialModbusBackend
-from ..io.simulator import SimulatedBackend, SimulatedFurnace
+from ..io.drivers import (
+    FAMILY_LABELS_PT,
+    ROLE_LABELS_PT,
+    DriverBackend,
+    DriverConfigError,
+    DriverProfile,
+    DriverRole,
+    create_driver,
+    load_profiles as load_driver_profiles,
+)
 from ..storage.profile_store import ProfileStore
 from ..storage.state_store import StateStore
 from .cad_preview import CadPreviewWidget
@@ -201,11 +209,25 @@ class MainWindow(QMainWindow):
             settings_key="connection",
         )
         conn_box = self.section_connection
-        self.backend_combo = QComboBox()
-        self._configure_compact_combo(self.backend_combo)
-        self.backend_combo.addItem("Simulador (forno virtual)", "sim")
-        self.backend_combo.addItem("Serial Modbus RTU (MCU/ESP32)", "serial")
-        self.backend_combo.currentIndexChanged.connect(self._on_backend_kind_changed)
+        self._driver_profiles: dict[str, DriverProfile] = {}
+
+        # Seletor de hardware em dois níveis: família (MCU / controladora PID /
+        # simulação) e modelo ou perfil de registradores declarativo.
+        self.hardware_family_combo = QComboBox()
+        self._configure_compact_combo(self.hardware_family_combo, 10)
+        for family in ("simulation", "mcu", "pid_controller"):
+            self.hardware_family_combo.addItem(FAMILY_LABELS_PT.get(family, family), family)
+        self.hardware_family_combo.currentIndexChanged.connect(self._on_hardware_family_changed)
+        # Compatibilidade com código/testes antigos que consultam backend_combo.
+        self.backend_combo = self.hardware_family_combo
+
+        self.hardware_profile_combo = QComboBox()
+        self._configure_compact_combo(self.hardware_profile_combo, 10)
+        self.hardware_profile_combo.currentIndexChanged.connect(self._on_hardware_profile_changed)
+
+        self.hardware_role_combo = QComboBox()
+        self._configure_compact_combo(self.hardware_role_combo, 10)
+        self.hardware_role_combo.currentIndexChanged.connect(self._on_hardware_role_changed)
 
         self.port_edit = QLineEdit("/dev/ttyUSB0")
         self.port_edit.setMinimumWidth(80)
@@ -213,10 +235,20 @@ class MainWindow(QMainWindow):
         self._configure_compact_combo(self.baud_combo, 6)
         for baud in (9600, 19200, 38400, 57600, 115200):
             self.baud_combo.addItem(str(baud), baud)
+        self.parity_combo = QComboBox()
+        self._configure_compact_combo(self.parity_combo, 4)
+        for label, value in (("N (nenhuma)", "N"), ("E (par)", "E"), ("O (ímpar)", "O")):
+            self.parity_combo.addItem(label, value)
         self.slave_spin = QSpinBox()
         self.slave_spin.setRange(1, 247)
         self.slave_spin.setValue(1)
         self.slave_spin.setMinimumWidth(56)
+        self.host_edit = QLineEdit("127.0.0.1")
+        self.host_edit.setMinimumWidth(80)
+        self.tcp_port_spin = QSpinBox()
+        self.tcp_port_spin.setRange(1, 65535)
+        self.tcp_port_spin.setValue(502)
+        self.tcp_port_spin.setMinimumWidth(70)
 
         self.time_scale_combo = QComboBox()
         self._configure_compact_combo(self.time_scale_combo)
@@ -224,24 +256,48 @@ class MainWindow(QMainWindow):
             self.time_scale_combo.addItem(label, scale)
         self.time_scale_combo.currentIndexChanged.connect(self._on_time_scale_changed)
 
-        conn_layout.addWidget(QLabel("Backend:"), 0, 0)
-        conn_layout.addWidget(self.backend_combo, 0, 1, 1, 3)
-        conn_layout.addWidget(QLabel("Porta:"), 1, 0)
-        conn_layout.addWidget(self.port_edit, 1, 1, 1, 3)
-        conn_layout.addWidget(QLabel("Baud:"), 2, 0)
-        conn_layout.addWidget(self.baud_combo, 2, 1)
-        conn_layout.addWidget(QLabel("Slave:"), 2, 2)
-        conn_layout.addWidget(self.slave_spin, 2, 3)
-        conn_layout.addWidget(QLabel("Tempo simulado:"), 3, 0, 1, 4)
-        conn_layout.addWidget(self.time_scale_combo, 4, 0, 1, 4)
+        conn_layout.addWidget(QLabel("Família:"), 0, 0)
+        conn_layout.addWidget(self.hardware_family_combo, 0, 1, 1, 3)
+        conn_layout.addWidget(QLabel("Modelo:"), 1, 0)
+        conn_layout.addWidget(self.hardware_profile_combo, 1, 1, 1, 3)
+        conn_layout.addWidget(QLabel("Papel:"), 2, 0)
+        conn_layout.addWidget(self.hardware_role_combo, 2, 1, 1, 3)
+        conn_layout.addWidget(QLabel("Porta:"), 3, 0)
+        conn_layout.addWidget(self.port_edit, 3, 1, 1, 3)
+        conn_layout.addWidget(QLabel("Baud:"), 4, 0)
+        conn_layout.addWidget(self.baud_combo, 4, 1)
+        conn_layout.addWidget(QLabel("Paridade:"), 4, 2)
+        conn_layout.addWidget(self.parity_combo, 4, 3)
+        conn_layout.addWidget(QLabel("Slave/ID:"), 5, 0)
+        conn_layout.addWidget(self.slave_spin, 5, 1)
+        conn_layout.addWidget(QLabel("Host:"), 6, 0)
+        conn_layout.addWidget(self.host_edit, 6, 1)
+        conn_layout.addWidget(QLabel("Porta TCP:"), 6, 2)
+        conn_layout.addWidget(self.tcp_port_spin, 6, 3)
+        conn_layout.addWidget(QLabel("Tempo simulado:"), 7, 0, 1, 4)
+        conn_layout.addWidget(self.time_scale_combo, 8, 0, 1, 4)
 
+        conn_buttons = QHBoxLayout()
         self.connect_btn = QPushButton("Conectar")
         self.connect_btn.clicked.connect(self._on_connect_clicked)
-        conn_layout.addWidget(self.connect_btn, 5, 0, 1, 4)
+        self.test_comm_btn = QPushButton("Testar comunicação")
+        self.test_comm_btn.clicked.connect(self._on_test_comm_clicked)
+        conn_buttons.addWidget(self.connect_btn)
+        conn_buttons.addWidget(self.test_comm_btn)
+        conn_layout.addLayout(conn_buttons, 9, 0, 1, 4)
+
         self.conn_status_label = QLabel("Desconectado")
         self.conn_status_label.setWordWrap(True)
         self.conn_status_label.setStyleSheet("color: #868e96;")
-        conn_layout.addWidget(self.conn_status_label, 6, 0, 1, 4)
+        conn_layout.addWidget(self.conn_status_label, 10, 0, 1, 4)
+
+        self.hardware_info_label = QLabel("")
+        self.hardware_info_label.setWordWrap(True)
+        self.hardware_info_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.hardware_info_label.setStyleSheet("color: #6c757d; font-size: 8pt;")
+        conn_layout.addWidget(self.hardware_info_label, 11, 0, 1, 4)
+
+        self._populate_hardware_profiles()
         left_layout.addWidget(conn_box)
 
         # ---- Grupo: perfil ----------------------------------------------------
@@ -1946,39 +2002,248 @@ class MainWindow(QMainWindow):
         self._load_profiles(select_name=profile.name)
         self.statusBar().showMessage(f"Perfil salvo: {profile.name}", 5000)
 
-    # ---- conexão ---------------------------------------------------------------
-    def _on_backend_kind_changed(self, _index: int) -> None:
-        is_sim = self.backend_combo.currentData() == "sim"
-        self.port_edit.setEnabled(not is_sim)
-        self.baud_combo.setEnabled(not is_sim)
-        self.slave_spin.setEnabled(not is_sim)
-        self.time_scale_combo.setEnabled(is_sim)
+    # ---- conexão / drivers -----------------------------------------------------
+    def _current_driver_profile(self) -> DriverProfile | None:
+        profile_id = self.hardware_profile_combo.currentData()
+        if not profile_id:
+            return None
+        return self._driver_profiles.get(str(profile_id))
+
+    def _populate_hardware_profiles(self, select_profile_id: str | None = None) -> None:
+        family = self.hardware_family_combo.currentData()
+        try:
+            self._driver_profiles = load_driver_profiles()
+        except Exception:
+            self._driver_profiles = {}
+        defaults = {"simulation": "simulated_furnace", "mcu": "esp32", "pid_controller": "modbus_generic"}
+        wanted = select_profile_id or defaults.get(str(family), "")
+        profiles = sorted(
+            (p for p in self._driver_profiles.values() if p.family == family),
+            key=lambda p: p.display_name.lower(),
+        )
+        self.hardware_profile_combo.blockSignals(True)
+        self.hardware_profile_combo.clear()
+        selected_index = 0
+        for idx, prof in enumerate(profiles):
+            self.hardware_profile_combo.addItem(prof.display_name, prof.profile_id)
+            if prof.profile_id == wanted:
+                selected_index = idx
+        if profiles:
+            self.hardware_profile_combo.setCurrentIndex(selected_index)
+        self.hardware_profile_combo.blockSignals(False)
+        self._on_hardware_profile_changed(self.hardware_profile_combo.currentIndex())
+
+    @Slot(int)
+    def _on_hardware_family_changed(self, _index: int) -> None:
+        if getattr(self, "_connected", False):
+            return
+        self._populate_hardware_profiles()
+
+    @Slot(int)
+    def _on_hardware_profile_changed(self, _index: int = 0) -> None:
+        prof = self._current_driver_profile()
+        if prof is None:
+            return
+        defaults = prof.defaults
+        # Papéis suportados pelo perfil (FULL_LOOP / SUPERVISED_DUTY / READ_ONLY_MONITOR).
+        self.hardware_role_combo.blockSignals(True)
+        self.hardware_role_combo.clear()
+        for role in prof.supported_roles:
+            self.hardware_role_combo.addItem(ROLE_LABELS_PT.get(role, role), role)
+        idx = self.hardware_role_combo.findData(prof.default_role)
+        if idx >= 0:
+            self.hardware_role_combo.setCurrentIndex(idx)
+        self.hardware_role_combo.blockSignals(False)
+        if getattr(self, "_connected", False):
+            self._refresh_hardware_field_states()
+            return
+        if "port" in defaults and prof.transport == "serial":
+            self.port_edit.setText(str(defaults.get("port")))
+        if defaults.get("baudrate") is not None:
+            bidx = self.baud_combo.findData(int(defaults["baudrate"]))
+            if bidx >= 0:
+                self.baud_combo.setCurrentIndex(bidx)
+        parity = str(defaults.get("parity", "N")).upper()
+        pidx = self.parity_combo.findData(parity)
+        if pidx >= 0:
+            self.parity_combo.setCurrentIndex(pidx)
+        if defaults.get("slave_id") is not None:
+            self.slave_spin.setValue(int(defaults["slave_id"]))
+        host = prof.tcp_host or defaults.get("host")
+        if host:
+            self.host_edit.setText(str(host))
+        tcp_port = prof.tcp_port
+        if tcp_port:
+            self.tcp_port_spin.setValue(int(tcp_port))
+        self._refresh_hardware_field_states()
+        self._update_hardware_info_label()
+
+    @Slot(int)
+    def _on_hardware_role_changed(self, _index: int) -> None:
+        self._update_hardware_info_label()
+
+    def _selected_role(self) -> str:
+        prof = self._current_driver_profile()
+        role = self.hardware_role_combo.currentData()
+        if role:
+            return str(role)
+        return prof.default_role if prof is not None else DriverRole.SUPERVISED_DUTY.value
+
+    def _update_hardware_info_label(self) -> None:
+        prof = self._current_driver_profile()
+        if prof is None:
+            self.hardware_info_label.setText("")
+            return
+        role = self._selected_role()
+        caps = prof.capabilities(role=role)
+        lines = [
+            f"{FAMILY_LABELS_PT.get(prof.family, prof.family)} · driver {prof.driver} · mapa {prof.register_map_version}",
+            f"Canais: {caps.max_channels} — {caps.control_channel} + "
+            f"{', '.join(caps.aux_channels) if caps.aux_channels else 'nenhum auxiliar'} | "
+            f"termopar {'/'.join(caps.thermocouple_types)} [{caps.range_min_c:g}, {caps.range_max_c:g}] °C",
+        ]
+        extras = []
+        if caps.supports_duty:
+            extras.append("duty")
+        if caps.supports_setpoint:
+            extras.append("SP")
+        if caps.pid_in_driver:
+            extras.append("PID no controlador")
+        if caps.local_watchdog_timeout_s:
+            extras.append(f"watchdog local {caps.local_watchdog_timeout_s:g} s")
+        if caps.max_payload_bytes:
+            extras.append(f"payload ≤ {caps.max_payload_bytes} B")
+        if extras:
+            lines.append("Recursos: " + " · ".join(extras))
+        for lim in prof.limitations:
+            lines.append(f"• {lim}")
+        self.hardware_info_label.setText("\n".join(lines))
+
+    def _refresh_hardware_field_states(self) -> None:
+        prof = self._current_driver_profile()
+        connected = bool(getattr(self, "_connected", False))
+        if prof is None:
+            for w in (self.hardware_family_combo, self.hardware_profile_combo, self.hardware_role_combo,
+                      self.port_edit, self.baud_combo, self.parity_combo, self.slave_spin,
+                      self.host_edit, self.tcp_port_spin, self.time_scale_combo, self.connect_btn,
+                      self.test_comm_btn):
+                w.setEnabled(False)
+            return
+        serial_link = prof.transport == "serial"
+        tcp_link = prof.transport == "tcp"
+        sim_link = prof.transport in ("simulation", "replay")
+        self.hardware_family_combo.setEnabled(not connected)
+        self.hardware_profile_combo.setEnabled(not connected)
+        self.hardware_role_combo.setEnabled(not connected)
+        self.port_edit.setEnabled(not connected and serial_link)
+        self.baud_combo.setEnabled(not connected and serial_link)
+        self.parity_combo.setEnabled(not connected and serial_link)
+        self.slave_spin.setEnabled(not connected and (serial_link or tcp_link) and prof.driver in ("modbus_rtu", "modbus_tcp"))
+        self.host_edit.setEnabled(not connected and tcp_link)
+        self.tcp_port_spin.setEnabled(not connected and tcp_link)
+        self.time_scale_combo.setEnabled(not connected and sim_link)
+        self.connect_btn.setEnabled(True)
+        self.test_comm_btn.setEnabled(not connected)
+
+    def _selected_profile_is_simulation(self) -> bool:
+        prof = self._current_driver_profile()
+        return bool(prof is not None and prof.transport in ("simulation", "replay"))
+
+    def _build_selected_backend(self) -> DriverBackend:
+        prof = self._current_driver_profile()
+        if prof is None:
+            raise ValueError("Nenhum modelo/controladora selecionado.")
+        role = self._selected_role()
+        defaults = prof.defaults
+        kwargs: dict[str, Any] = {"role": role}
+        if prof.transport == "serial":
+            port = self.port_edit.text().strip()
+            if not port:
+                raise ValueError("Informe a porta serial (ex.: /dev/ttyUSB0 ou /dev/ttyACM0).")
+            kwargs.update(
+                port=port,
+                baudrate=int(self.baud_combo.currentData()),
+                parity=str(self.parity_combo.currentData()),
+                timeout_s=float(defaults.get("timeout_s", 0.5)),
+                retries=int(defaults.get("retries", 1)),
+            )
+            if prof.driver in ("modbus_rtu",):
+                kwargs["slave_id"] = int(self.slave_spin.value())
+        elif prof.transport == "tcp":
+            host = self.host_edit.text().strip()
+            if not host:
+                raise ValueError("Informe o host/IP do controlador (TCP).")
+            kwargs.update(
+                host=host,
+                tcp_port=int(self.tcp_port_spin.value()),
+                timeout_s=float(defaults.get("timeout_s", 0.5)),
+                retries=int(defaults.get("retries", 1)),
+            )
+            if prof.driver == "modbus_tcp":
+                kwargs["slave_id"] = int(self.slave_spin.value())
+        driver = create_driver(prof, **kwargs)
+        return DriverBackend(driver)
+
+    @Slot()
+    def _on_backend_kind_changed(self, _index: int = 0) -> None:
+        """Compatibilidade: atualiza os campos habilitados para o hardware atual."""
+        self._refresh_hardware_field_states()
+
+    @Slot()
+    def _on_test_comm_clicked(self) -> None:
+        if self._connected:
+            return
+        try:
+            backend = self._build_selected_backend()
+        except (ValueError, DriverConfigError) as exc:
+            QMessageBox.warning(self, "Testar comunicação", str(exc))
+            return
+        self.test_comm_btn.setEnabled(False)
+        try:
+            backend.open()
+            try:
+                info = backend.test_communication()
+            finally:
+                backend.close()
+        except Exception as exc:
+            self.conn_status_label.setStyleSheet("color: #c92a2a;")
+            self.conn_status_label.setText(f"Teste de comunicação falhou: {exc}")
+            self._refresh_hardware_field_states()
+            return
+        pv = info.get("pv_c")
+        parts = []
+        if info.get("ok") and pv is not None:
+            parts.append(f"OK — PV {float(pv):.1f} °C")
+        else:
+            parts.append(f"Atenção — {info.get('fault') or 'leitura inválida'}")
+        parts.append(f"ID {info.get('device_id') or '—'}")
+        if info.get("firmware_version"):
+            parts.append(f"FW {info['firmware_version']}")
+        channels = info.get("channels") or {}
+        if len(channels) > 1:
+            ch_txt = ", ".join(
+                f"{name}={val.get('temp_c'):.1f} °C" if isinstance(val.get("temp_c"), (int, float)) else f"{name}=falha"
+                for name, val in channels.items()
+            )
+            parts.append(f"Canais: {ch_txt}")
+        self.conn_status_label.setStyleSheet(
+            "color: #2b8a3e; font-weight: bold;" if info.get("ok") else "color: #e8590c; font-weight: bold;"
+        )
+        self.conn_status_label.setText(" | ".join(parts))
+        self._refresh_hardware_field_states()
 
     @Slot()
     def _on_connect_clicked(self) -> None:
         if self._connected:
             self.worker.disconnect_backend()
             return
-        kind = self.backend_combo.currentData()
-        if kind == "sim":
-            backend = SimulatedBackend(SimulatedFurnace())
-        else:
-            port = self.port_edit.text().strip()
-            if not port:
-                QMessageBox.warning(self, "Conexão", "Informe a porta serial (ex.: /dev/ttyUSB0).")
-                return
-            try:
-                backend = SerialModbusBackend(
-                    port=port,
-                    baudrate=int(self.baud_combo.currentData()),
-                    slave_id=int(self.slave_spin.value()),
-                    timeout_s=0.2,
-                    retries=1,
-                )
-            except ValueError as exc:
-                QMessageBox.warning(self, "Conexão", str(exc))
-                return
+        try:
+            backend = self._build_selected_backend()
+        except (ValueError, DriverConfigError) as exc:
+            QMessageBox.warning(self, "Conexão", str(exc))
+            return
         self.connect_btn.setEnabled(False)
+        self.test_comm_btn.setEnabled(False)
         self.conn_status_label.setStyleSheet("color: #868e96;")
         self.conn_status_label.setText("Conectando...")
         self.worker.connect_backend(backend)
@@ -1986,23 +2251,13 @@ class MainWindow(QMainWindow):
     @Slot(bool, str)
     def _on_backend_status(self, connected: bool, message: str) -> None:
         self._connected = connected
-        self.connect_btn.setEnabled(True)
         self.connect_btn.setText("Desconectar" if connected else "Conectar")
         if connected:
             self.conn_status_label.setStyleSheet("color: #2b8a3e; font-weight: bold;")
         else:
             self.conn_status_label.setStyleSheet("color: #c92a2a;" if "Falha" in message or "perdida" in message else "color: #868e96;")
         self.conn_status_label.setText(message)
-        for w in (self.backend_combo, self.port_edit, self.baud_combo, self.slave_spin):
-            w.setEnabled(not connected)
-        if connected:
-            self.port_edit.setEnabled(False)
-            self.baud_combo.setEnabled(False)
-            self.slave_spin.setEnabled(False)
-            is_sim = self.backend_combo.currentData() == "sim"
-            self.time_scale_combo.setEnabled(is_sim)
-        else:
-            self._on_backend_kind_changed(self.backend_combo.currentIndex())
+        self._refresh_hardware_field_states()
         self._refresh_controls()
 
     @Slot()
@@ -2042,7 +2297,7 @@ class MainWindow(QMainWindow):
         if self.manual_check.isChecked():
             self.manual_check.setChecked(False)
         extra = ""
-        if self.backend_combo.currentData() == "sim":
+        if self._selected_profile_is_simulation():
             extra = f"\nAceleração da simulação: {self.time_scale_combo.currentText()}."
         adjust_lines = preview.changed_lines_pt()
         adjust_text = ""

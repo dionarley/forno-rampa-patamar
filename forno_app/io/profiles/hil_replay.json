@@ -1,0 +1,47 @@
+{
+  "profile_id": "hil_replay",
+  "display_name": "Replay HIL de CSV de bancada",
+  "family": "simulation",
+  "driver": "hil_replay",
+  "register_map_version": "hil-1.0",
+  "role": "SUPERVISED_DUTY",
+  "supported_roles": [
+    "SUPERVISED_DUTY",
+    "READ_ONLY_MONITOR"
+  ],
+  "replay": {
+    "csv_path": "../../../examples/hil_replay_exemplo.csv",
+    "speed": 1.0,
+    "loop": false,
+    "columns": {
+      "elapsed_s": "elapsed_s",
+      "pv_c": "pv_c",
+      "state": "state",
+      "fault_code": "fault_code",
+      "pv_aux_c": "pv_aux_c"
+    }
+  },
+  "capabilities": {
+    "max_channels": 2,
+    "thermocouple_types": [
+      "K",
+      "N",
+      "J"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -50.0,
+      1250.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [
+      "pv_aux"
+    ],
+    "supports_duty": true,
+    "supports_setpoint": false
+  },
+  "limitations": [
+    "Replay determinístico de CSV: o comando de saída é apenas registrado (não realimenta o forno).",
+    "Colunas obrigatórias: elapsed_s e pv_c; pv_aux_c é opcional."
+  ]
+}
