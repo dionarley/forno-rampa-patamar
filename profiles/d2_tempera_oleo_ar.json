@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "name": "AISI D2 — Têmpera (óleo/ar)",
+  "description": "Têmpera de aço ferramenta AISI D2: pré-aquecimentos a 150 °C/h até 650 °C (20 min) e até 850 °C (20 min), austenitização a 150 °C/h até 1020 °C (40 min). ATENÇÃO: retirar a peça ao fim do patamar e resfriar em óleo morno (~50–70 °C) ou ar forçado; revenir em seguida (recomendado 2 ciclos de revenido).",
+  "material": "AISI D2",
+  "max_temp_c": 1150.0,
+  "segments": [
+    {
+      "name": "Pré-aquecimento 1",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Pré-aquecimento 2",
+      "target_c": 850.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização",
+      "target_c": 1020.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 40.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

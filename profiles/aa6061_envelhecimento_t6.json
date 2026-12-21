@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "AA 6061 — Envelhecimento T6",
+  "description": "Envelhecimento artificial de AA 6061 solubilizado e resfriado em água: 150 °C/h até 175 °C, patamar de 480 min (8 h) e resfriamento natural até 60 °C. Resulta em AA 6061-T6.",
+  "material": "AA 6061",
+  "max_temp_c": 300.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de envelhecimento",
+      "target_c": 175.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 480.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

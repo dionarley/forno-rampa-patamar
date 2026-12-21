@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "SAE 4340 — Revenido 450 °C",
+  "description": "Revenido de SAE 4340 temperado: 250 °C/h até 450 °C, patamar de 60 min e resfriamento natural até 80 °C. Faixa típica 200–600 °C: ajustar conforme dureza/tenacidade alvo (ex.: ~450 °C para alta resistência; ~550 °C para maior tenacidade).",
+  "material": "SAE 4340",
+  "max_temp_c": 650.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 450.0,
+      "ramp_rate_c_h": 250.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

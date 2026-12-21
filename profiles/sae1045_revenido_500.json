@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "SAE 1045 — Revenido 500 °C",
+  "description": "Revenido de SAE 1045 temperado: 250 °C/h até 500 °C, patamar de 60 min e resfriamento natural até 80 °C. Faixa típica 400–600 °C: ajustar conforme dureza e tenacidade alvo (conferir curvas de revenido do aço); repetir o revenido se necessário.",
+  "material": "SAE 1045",
+  "max_temp_c": 650.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 500.0,
+      "ramp_rate_c_h": 250.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

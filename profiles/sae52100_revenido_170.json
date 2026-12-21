@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "SAE 52100 — Revenido 170 °C",
+  "description": "Revenido de SAE 52100 temperado: 150 °C/h até 170 °C, patamar de 120 min e resfriamento natural até 60 °C. Mantém alta dureza (faixa ~60–64 HRC); para maior tenacidade usar 200–300 °C, aceitando menor dureza (conferir especificação).",
+  "material": "SAE 52100",
+  "max_temp_c": 300.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 170.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

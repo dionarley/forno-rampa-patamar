@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "AA 7075 — Solubilização (T6)",
+  "description": "Solubilização de alumínio AA 7075 (Al-Zn-Mg-Cu): 200 °C/h até 485 °C, patamar de 120 min. ATENÇÃO: NÃO exceder ~500 °C; retirar a peça imediatamente ao fim do patamar e resfriar em água à temperatura ambiente; envelhecer em seguida (perfil AA 7075 — Envelhecimento T6).",
+  "material": "AA 7075",
+  "max_temp_c": 600.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de solubilização",
+      "target_c": 485.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

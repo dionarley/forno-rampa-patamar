@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "SAE 4340 — Têmpera (óleo)",
+  "description": "Têmpera de SAE 4340 (aço liga de alta resistência): pré-aquecimento a 150 °C/h até 650 °C (20 min), austenitização a 200 °C/h até 850 °C (45 min). ATENÇÃO: retirar a peça imediatamente ao fim do patamar e resfriar em óleo agitado; temperar logo em seguida (ver perfil de revenido).",
+  "material": "SAE 4340",
+  "max_temp_c": 1000.0,
+  "segments": [
+    {
+      "name": "Pré-aquecimento",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização",
+      "target_c": 850.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 45.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

@@ -91,8 +91,8 @@ forno-rampa-patamar/
 │       ├── profile_editor.py  # editor de perfis + prévia da curva
 │       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
 │       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
-├── profiles/                  # perfis prontos SAE 4140 (JSON)
-├── tests/                     # unittest da stdlib (38 testes)
+├── profiles/                  # perfis prontos: aços (4140, 1045, 4340, 52100, 5160, D2, H13, O1) e alumínio (6061, 7075, 2024)
+├── tests/                     # unittest da stdlib + smoke test Qt offscreen (40 testes)
 ├── docs/
 │   ├── arquitetura.md         # camadas, máquina de estados, controle, worker
 │   ├── esquemas.md            # JSON de perfil, CSV, Modbus, snapshot
@@ -204,7 +204,13 @@ serial com serial falsa.
 
 ---
 
-## Perfis SAE 4140 incluídos
+## Perfis incluídos
+
+Todos os perfis abaixo validam no schema (`schema_version = 1`) e terminam em `DONE`
+na simulação headless. São **pontos de partida**: ajuste taxas, patamares e
+temperaturas conforme a norma, a seção da peça, o meio de resfriamento e o forno real.
+
+### Aços — SAE 4140
 
 | Arquivo | Perfil | Rampa | Patamar | Resfriamento |
 |---|---|---|---|---|
@@ -214,9 +220,46 @@ serial com serial falsa.
 | `sae4140_revenido_550.json` | Revenido 550 °C | 300 °C/h até 550 °C | 60 min | natural até 80 °C |
 | `sae4140_alivio_tensoes.json` | Alívio de tensões | 200 °C/h até 620 °C | 60 min | natural até 100 °C |
 
-Os perfis são **ponto de partida**; ajuste taxas/patamares conforme a norma, a seção
-da peça e o forno real. A têmpera em óleo exige retirada manual da peça ao fim do
-patamar (o forno não executa o mergulho).
+### Aços — têmpera e revenido (carbono, liga e ferramenta)
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `sae1045_tempera_agua.json` | SAE 1045 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 830 °C | 20 + 30 min | retirar e resfriar em água (óleo em seções > ~25 mm) |
+| `sae1045_revenido_500.json` | SAE 1045 — Revenido 500 °C | 250 °C/h até 500 °C | 60 min | natural até 80 °C |
+| `sae4340_tempera_oleo.json` | SAE 4340 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 850 °C | 20 + 45 min | retirar e resfriar em óleo |
+| `sae4340_revenido_450.json` | SAE 4340 — Revenido 450 °C | 250 °C/h até 450 °C | 60 min | natural até 80 °C |
+| `sae52100_tempera_oleo.json` | SAE 52100 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 840 °C | 20 + 30 min | retirar e resfriar em óleo |
+| `sae52100_revenido_170.json` | SAE 52100 — Revenido 170 °C | 150 °C/h até 170 °C | 120 min | natural até 60 °C |
+| `sae5160_tempera_oleo.json` | SAE 5160 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 840 °C | 20 + 30 min | retirar e resfriar em óleo |
+| `sae5160_revenido_450.json` | SAE 5160 — Revenido 450 °C | 250 °C/h até 450 °C | 60 min | natural até 80 °C |
+| `d2_tempera_oleo_ar.json` | AISI D2 — Têmpera (óleo/ar) | 150 °C/h até 650, 850 e 1020 °C | 20 + 20 + 40 min | retirar e resfriar em óleo morno/ar forçado |
+| `d2_revenido_200.json` | AISI D2 — Revenido 200 °C | 200 °C/h até 200 °C | 120 min (repetir 2×) | natural até 60 °C |
+| `h13_tempera_ar.json` | AISI H13 — Têmpera (ar/óleo) | 150 °C/h até 650, 850 e 1010 °C | 20 + 20 + 40 min | retirar e resfriar em ar forçado/óleo morno |
+| `h13_revenido_550.json` | AISI H13 — Revenido 550 °C | 200 °C/h até 550 °C | 120 min (repetir 2×) | natural até 80 °C |
+| `o1_tempera_oleo.json` | AISI O1 — Têmpera (óleo) | 150 °C/h até 650 °C; 180 °C/h até 800 °C | 20 + 20 min | retirar e resfriar em óleo |
+| `o1_revenido_180.json` | AISI O1 — Revenido 180 °C | 150 °C/h até 180 °C | 120 min | natural até 60 °C |
+
+### Alumínio — solubilização e envelhecimento
+
+Nas ligas de alumínio, a solubilização termina com **retirada imediata da peça e
+resfriamento em água** (o forno não executa o *quench*); o envelhecimento artificial
+é uma segunda carga no forno.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `aa6061_solubilizacao.json` | AA 6061 — Solubilização (T6) | 200 °C/h até 530 °C | 120 min | retirar e resfriar em água |
+| `aa6061_envelhecimento_t6.json` | AA 6061 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C |
+| `aa7075_solubilizacao.json` | AA 7075 — Solubilização (T6) | 200 °C/h até 485 °C | 120 min | retirar e resfriar em água (não exceder ~500 °C) |
+| `aa7075_envelhecimento_t6.json` | AA 7075 — Envelhecimento T6 | 150 °C/h até 120 °C | 1440 min (24 h) | natural até 60 °C |
+| `aa2024_solubilizacao.json` | AA 2024 — Solubilização | 200 °C/h até 493 °C | 120 min | retirar e resfriar em água (não exceder ~500 °C) |
+| `aa2024_envelhecimento_t6.json` | AA 2024 — Envelhecimento T6 | 150 °C/h até 190 °C | 720 min (12 h) | natural até 60 °C |
+
+> ⚠️ **Segurança na têmpera e na solubilização**: óleo quente, água e peças a
+> 500–1020 °C representam risco de queimadura e incêndio. Use EPI adequado
+> (luvas, avental, protetor facial), recipientes e extintores apropriados, e
+> mantenha o óleo de têmpera longe de umidade e dentro da faixa de uso. Após o
+> resfriamento, seque as peças de alumínio antes de voltar ao forno para o
+> envelhecimento (umidade dentro do forno é perigosa).
 
 ---
 

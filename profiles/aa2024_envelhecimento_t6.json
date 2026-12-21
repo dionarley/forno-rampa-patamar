@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "AA 2024 — Envelhecimento T6",
+  "description": "Envelhecimento artificial de AA 2024 solubilizado e resfriado em água: 150 °C/h até 190 °C, patamar de 720 min (12 h) e resfriamento natural até 60 °C. Resulta em AA 2024-T6.",
+  "material": "AA 2024",
+  "max_temp_c": 300.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de envelhecimento",
+      "target_c": 190.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 720.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

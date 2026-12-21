@@ -209,5 +209,22 @@ class RunnerTests(unittest.TestCase):
         self.assertAlmostEqual(out.remaining_s, 135.0, places=6)
 
 
+class ShippedProfilesTests(unittest.TestCase):
+    def test_all_shipped_profiles_validate_and_have_unique_names(self):
+        from pathlib import Path
+
+        profiles_dir = Path(__file__).resolve().parents[1] / "profiles"
+        paths = sorted(profiles_dir.glob("*.json"))
+        self.assertGreaterEqual(len(paths), 5)
+        names = set()
+        for path in paths:
+            with self.subTest(profile=path.name):
+                profile = Profile.from_json(path.read_text(encoding="utf-8"))
+                self.assertEqual(profile.validate(), [])
+                profile.validated()
+                self.assertNotIn(profile.name, names, f"nome duplicado: {profile.name}")
+                names.add(profile.name)
+
+
 if __name__ == "__main__":
     unittest.main()

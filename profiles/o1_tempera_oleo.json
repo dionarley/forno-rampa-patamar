@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "AISI O1 — Têmpera (óleo)",
+  "description": "Têmpera de aço ferramenta AISI O1: pré-aquecimento a 150 °C/h até 650 °C (20 min), austenitização a 180 °C/h até 800 °C (20 min). ATENÇÃO: retirar a peça imediatamente ao fim do patamar e resfriar em óleo agitado; revenir em seguida (150–250 °C).",
+  "material": "AISI O1",
+  "max_temp_c": 900.0,
+  "segments": [
+    {
+      "name": "Pré-aquecimento",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização",
+      "target_c": 800.0,
+      "ramp_rate_c_h": 180.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

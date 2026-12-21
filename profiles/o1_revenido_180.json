@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "AISI O1 — Revenido 180 °C",
+  "description": "Revenido de AISI O1 temperado: 150 °C/h até 180 °C, patamar de 120 min e resfriamento natural até 60 °C. Faixa típica 150–250 °C (dureza ~60–63 HRC); repetir se necessário.",
+  "material": "AISI O1",
+  "max_temp_c": 300.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 180.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

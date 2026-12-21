@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "SAE 52100 — Têmpera (óleo)",
+  "description": "Têmpera de SAE 52100 (aço de rolamentos): pré-aquecimento a 150 °C/h até 650 °C (20 min), austenitização a 200 °C/h até 840 °C (30 min). ATENÇÃO: retirar a peça imediatamente ao fim do patamar e resfriar em óleo agitado; revenir logo em seguida (150–200 °C por 2 h).",
+  "material": "SAE 52100",
+  "max_temp_c": 1000.0,
+  "segments": [
+    {
+      "name": "Pré-aquecimento",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização",
+      "target_c": 840.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 30.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "AISI D2 — Revenido 200 °C",
+  "description": "Revenido de AISI D2 temperado: 200 °C/h até 200 °C, patamar de 120 min e resfriamento natural até 60 °C. Repetir o ciclo (2×) para aliviar tensões; faixa típica 180–250 °C (dureza ~58–62 HRC, conferir especificação).",
+  "material": "AISI D2",
+  "max_temp_c": 320.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 200.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

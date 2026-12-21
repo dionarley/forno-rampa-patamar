@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "AA 6061 — Solubilização (T6)",
+  "description": "Solubilização de alumínio AA 6061 (Al-Mg-Si): 200 °C/h até 530 °C, patamar de 120 min. ATENÇÃO: retirar a peça imediatamente ao fim do patamar e resfriar rapidamente em água à temperatura ambiente; em seguida fazer o envelhecimento artificial (perfil AA 6061 — Envelhecimento T6).",
+  "material": "AA 6061",
+  "max_temp_c": 600.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de solubilização",
+      "target_c": 530.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}
