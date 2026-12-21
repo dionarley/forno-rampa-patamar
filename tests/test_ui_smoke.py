@@ -42,10 +42,19 @@ def _wait(app, condition, timeout: float = 10.0, step: float = 0.02) -> bool:  #
 class UiSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        from PySide6.QtCore import QSettings
+
+        # Não grava as preferências de layout no config do usuário.
+        cls._settings_dir = tempfile.TemporaryDirectory()
+        QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, cls._settings_dir.name)
         cls.app = QApplication.instance() or QApplication([])
         from forno_app.ui.main_window import MainWindow
 
         cls.MainWindow = MainWindow
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._settings_dir.cleanup()
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, Slot
+from PySide6.QtCore import QSettings, Qt, Slot
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QSpinBox,
     QSplitter,
@@ -90,7 +91,8 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(APP_TITLE)
-        self.resize(1360, 860)
+        self.resize(1280, 820)
+        self.setMinimumSize(760, 520)
 
         self.root = project_root()
         self.profiles_dir = self.root / "profiles"
@@ -98,6 +100,7 @@ class MainWindow(QMainWindow):
         self.state_path = data_dir() / "session_state.json"
         self.profile_store = ProfileStore(self.profiles_dir)
         self.state_store = StateStore(self.state_path)
+        self._settings = QSettings("forno-rampa-patamar", "forno-app")
 
         self._connected = False
         self._current_state = FurnaceState.IDLE.value
@@ -121,67 +124,74 @@ class MainWindow(QMainWindow):
         root_layout.setContentsMargins(8, 8, 8, 8)
         root_layout.setSpacing(8)
 
-        splitter = QSplitter(Qt.Orientation.Horizontal, self)
-        root_layout.addWidget(splitter)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(6)
+        root_layout.addWidget(self.splitter)
 
         # ----- painel esquerdo (rolável) -------------------------------------
         left_scroll = QScrollArea(self)
         left_scroll.setWidgetResizable(True)
         left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        left_scroll.setMinimumWidth(360)
-        left_scroll.setMaximumWidth(430)
+        left_scroll.setMinimumWidth(330)
+        left_scroll.setMaximumWidth(480)
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
         left_layout.setContentsMargins(4, 4, 4, 4)
         left_layout.setSpacing(6)
         left_scroll.setWidget(left_panel)
-        splitter.addWidget(left_scroll)
 
         # ---- Grupo: conexão ---------------------------------------------------
         conn_box = QGroupBox("Conexão / hardware")
         conn_layout = QGridLayout(conn_box)
         self.backend_combo = QComboBox()
+        self._configure_compact_combo(self.backend_combo)
         self.backend_combo.addItem("Simulador (forno virtual)", "sim")
         self.backend_combo.addItem("Serial Modbus RTU (MCU/ESP32)", "serial")
         self.backend_combo.currentIndexChanged.connect(self._on_backend_kind_changed)
 
         self.port_edit = QLineEdit("/dev/ttyUSB0")
+        self.port_edit.setMinimumWidth(80)
         self.baud_combo = QComboBox()
+        self._configure_compact_combo(self.baud_combo, 6)
         for baud in (9600, 19200, 38400, 57600, 115200):
             self.baud_combo.addItem(str(baud), baud)
         self.slave_spin = QSpinBox()
         self.slave_spin.setRange(1, 247)
         self.slave_spin.setValue(1)
+        self.slave_spin.setMinimumWidth(56)
 
         self.time_scale_combo = QComboBox()
+        self._configure_compact_combo(self.time_scale_combo)
         for label, scale in (("1× (tempo real)", 1.0), ("10×", 10.0), ("30×", 30.0), ("60× (acelerado)", 60.0)):
             self.time_scale_combo.addItem(label, scale)
         self.time_scale_combo.currentIndexChanged.connect(self._on_time_scale_changed)
 
         conn_layout.addWidget(QLabel("Backend:"), 0, 0)
-        conn_layout.addWidget(self.backend_combo, 0, 1, 1, 2)
+        conn_layout.addWidget(self.backend_combo, 0, 1, 1, 3)
         conn_layout.addWidget(QLabel("Porta:"), 1, 0)
-        conn_layout.addWidget(self.port_edit, 1, 1, 1, 2)
+        conn_layout.addWidget(self.port_edit, 1, 1, 1, 3)
         conn_layout.addWidget(QLabel("Baud:"), 2, 0)
         conn_layout.addWidget(self.baud_combo, 2, 1)
         conn_layout.addWidget(QLabel("Slave:"), 2, 2)
         conn_layout.addWidget(self.slave_spin, 2, 3)
-        conn_layout.addWidget(QLabel("Tempo simulado:"), 3, 0)
-        conn_layout.addWidget(self.time_scale_combo, 3, 1, 1, 3)
+        conn_layout.addWidget(QLabel("Tempo simulado:"), 3, 0, 1, 4)
+        conn_layout.addWidget(self.time_scale_combo, 4, 0, 1, 4)
 
         self.connect_btn = QPushButton("Conectar")
         self.connect_btn.clicked.connect(self._on_connect_clicked)
-        conn_layout.addWidget(self.connect_btn, 4, 0, 1, 4)
+        conn_layout.addWidget(self.connect_btn, 5, 0, 1, 4)
         self.conn_status_label = QLabel("Desconectado")
         self.conn_status_label.setWordWrap(True)
         self.conn_status_label.setStyleSheet("color: #868e96;")
-        conn_layout.addWidget(self.conn_status_label, 5, 0, 1, 4)
+        conn_layout.addWidget(self.conn_status_label, 6, 0, 1, 4)
         left_layout.addWidget(conn_box)
 
         # ---- Grupo: perfil ----------------------------------------------------
         profile_box = QGroupBox("Perfil de tratamento")
         profile_layout = QGridLayout(profile_box)
         self.profile_combo = QComboBox()
+        self._configure_compact_combo(self.profile_combo, 10)
         self.profile_combo.currentIndexChanged.connect(self._on_profile_selected)
         self.profile_reload_btn = QPushButton("Recarregar")
         self.profile_reload_btn.clicked.connect(lambda: self._load_profiles())
@@ -284,6 +294,7 @@ class MainWindow(QMainWindow):
         log_box = QGroupBox("Log CSV e recuperação")
         log_layout = QGridLayout(log_box)
         self.log_dir_edit = QLineEdit(str(self.logs_dir))
+        self.log_dir_edit.setMinimumWidth(80)
         self.log_dir_edit.editingFinished.connect(self._on_log_dir_edited)
         self.log_browse_btn = QPushButton("Alterar...")
         self.log_browse_btn.clicked.connect(self._on_browse_log_dir)
@@ -299,14 +310,14 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(log_box)
 
         left_layout.addStretch(1)
-        splitter.addWidget(left_scroll)
+        self.splitter.addWidget(left_scroll)
 
         # ----- painel direito --------------------------------------------------
         right = QWidget()
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(6)
-        splitter.addWidget(right)
+        self.splitter.addWidget(right)
 
         # Banner de falha (oculto quando não há falha)
         self.fault_banner = QLabel("")
@@ -320,8 +331,8 @@ class MainWindow(QMainWindow):
         # Barra de telemetria
         telem_box = QGroupBox("Telemetria")
         telem_layout = QGridLayout(telem_box)
-        telem_layout.setHorizontalSpacing(18)
-        telem_layout.setVerticalSpacing(2)
+        telem_layout.setHorizontalSpacing(12)
+        telem_layout.setVerticalSpacing(3)
         self.telem_labels: dict[str, QLabel] = {}
         specs = [
             ("pv", "PV (temperatura)"),
@@ -334,16 +345,23 @@ class MainWindow(QMainWindow):
             ("fault", "Falha"),
         ]
         self._telem_value_labels: dict[str, QLabel] = {}
-        for col, (key, title) in enumerate(specs):
+        # Duas fileiras de 4 colunas: cabe em janelas estreitas (tiling) sem
+        # forçar largura mínima grande na janela.
+        columns = 4
+        for i, (key, title) in enumerate(specs):
+            row = (i // columns) * 2
+            col = i % columns
             cap = QLabel(title)
             cap.setStyleSheet("color: #868e96; font-size: 11px;")
             val = QLabel("—")
             vfont = QFont(val.font())
             vfont.setBold(True)
-            vfont.setPointSize(vfont.pointSize() + 2)
+            vfont.setPointSize(vfont.pointSize() + 1)
             val.setFont(vfont)
-            telem_layout.addWidget(cap, 0, col)
-            telem_layout.addWidget(val, 1, col)
+            val.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            val.setMinimumWidth(40)
+            telem_layout.addWidget(cap, row, col)
+            telem_layout.addWidget(val, row + 1, col)
             self._telem_value_labels[key] = val
             telem_layout.setColumnStretch(col, 1)
         right_layout.addWidget(telem_box)
@@ -371,13 +389,27 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(editor_scroll, "Editor de perfis")
         right_layout.addWidget(self.tabs, 1)
 
-        splitter.setStretchFactor(0, 0)
-        splitter.setStretchFactor(1, 1)
-        splitter.setSizes([400, 940])
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setSizes([375, 885])
+        saved_splitter = self._settings.value("layout/splitter")
+        if saved_splitter is not None:
+            try:
+                self.splitter.restoreState(saved_splitter)
+            except (TypeError, ValueError):
+                pass
 
         self.setStatusBar(QStatusBar(self))
         self._quit_shortcut = QShortcut(QKeySequence("Ctrl+Q"), self)
         self._quit_shortcut.activated.connect(self.close)
+
+    @staticmethod
+    def _configure_compact_combo(combo: QComboBox, min_chars: int = 8) -> None:
+        """Evita que itens longos (ex.: nome do perfil) forcem largura mínima."""
+        combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        combo.setMinimumContentsLength(min_chars)
+        combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        combo.setMinimumWidth(80)
 
     def _make_gain_spin(self, low: float, high: float, step: float, decimals: int, value: float) -> QDoubleSpinBox:
         spin = QDoubleSpinBox()
@@ -724,7 +756,8 @@ class MainWindow(QMainWindow):
         fg, bg = STATE_COLORS.get(state, ("#212529", "#dee2e6"))
         self.state_label.setText(label)
         self.state_label.setStyleSheet(f"background-color: {bg}; color: {fg}; border-radius: 4px; padding: 2px;")
-        self._telem_value_labels["state"].setText(f"{label} ({state})")
+        self._telem_value_labels["state"].setText(label)
+        self._telem_value_labels["state"].setToolTip(f"{label} ({state})")
         self._telem_value_labels["state"].setStyleSheet(
             f"color: {STATE_TEXT_COLORS.get(state, '#212529')};"
         )
@@ -911,4 +944,9 @@ class MainWindow(QMainWindow):
         if not self.worker.wait(4000):
             self.worker.terminate()
             self.worker.wait(1000)
+        try:
+            self._settings.setValue("layout/splitter", self.splitter.saveState())
+            self._settings.sync()
+        except Exception:
+            pass
         event.accept()

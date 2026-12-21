@@ -51,7 +51,7 @@ class FurnacePlot(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setMinimumSize(560, 320)
+        self.setMinimumSize(320, 220)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setToolTip("Roda: zoom  •  Arraste: deslocar  •  Duplo clique: acompanhar ao vivo")
         self._t: list[float] = []
@@ -171,7 +171,11 @@ class FurnacePlot(QWidget):
             painter.setPen(QPen(self.COLOR_AXIS))
             painter.drawRect(plot)
             msg = "Sem dados ao vivo — conecte o backend e inicie um perfil"
-            painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, msg)
+            painter.drawText(
+                plot.adjusted(12, 12, -12, -12),
+                int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
+                msg,
+            )
             painter.end()
             return
 

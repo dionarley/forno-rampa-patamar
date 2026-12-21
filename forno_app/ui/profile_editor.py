@@ -62,7 +62,7 @@ def _parse_number(text: str) -> float:
 class PreviewPlot(QWidget):
     def __init__(self, profile: Profile, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setMinimumSize(620, 300)
+        self.setMinimumSize(360, 240)
         self._profile = profile
         self._points = profile.preview_curve(start_temp_c=25.0, dt_s=15.0)
 
@@ -242,17 +242,17 @@ class ProfileEditorWidget(QWidget):
         self.unit_combo.currentIndexChanged.connect(self._on_unit_changed)
 
         grid.addWidget(QLabel("Nome:"), 0, 0)
-        grid.addWidget(self.name_edit, 0, 1, 1, 3)
-        grid.addWidget(QLabel("Material:"), 0, 4)
-        grid.addWidget(self.material_edit, 0, 5)
-        grid.addWidget(QLabel("Descrição:"), 1, 0)
-        grid.addWidget(self.desc_edit, 1, 1, 1, 3)
-        grid.addWidget(QLabel("Temperatura máx. do perfil:"), 1, 4)
-        grid.addWidget(self.max_temp_spin, 1, 5)
-        grid.addWidget(QLabel("Unidade das taxas:"), 2, 0)
-        grid.addWidget(self.unit_combo, 2, 1)
-        grid.setColumnStretch(1, 2)
-        grid.setColumnStretch(3, 2)
+        grid.addWidget(self.name_edit, 0, 1, 1, 2)
+        grid.addWidget(QLabel("Material:"), 1, 0)
+        grid.addWidget(self.material_edit, 1, 1, 1, 2)
+        grid.addWidget(QLabel("Descrição:"), 2, 0)
+        grid.addWidget(self.desc_edit, 2, 1, 1, 2)
+        grid.addWidget(QLabel("Temp. máx. do perfil:"), 3, 0)
+        grid.addWidget(self.max_temp_spin, 3, 1)
+        grid.addWidget(QLabel("Unidade das taxas:"), 4, 0)
+        grid.addWidget(self.unit_combo, 4, 1)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(2, 1)
         root.addWidget(info_box)
 
         # Tabela de segmentos
@@ -277,18 +277,21 @@ class ProfileEditorWidget(QWidget):
         self.table.itemChanged.connect(self._on_item_changed)
         root.addWidget(self.table, 1)
 
-        # Botões de linhas
-        row_buttons = QHBoxLayout()
-        for text, slot in (
-            ("Adicionar segmento", self._on_add),
-            ("Remover selecionado", self._on_remove),
-            ("Subir", lambda: self._move_selected(-1)),
-            ("Descer", lambda: self._move_selected(1)),
+        # Botões de linhas (2×2: cabem em painéis estreitos)
+        row_buttons = QGridLayout()
+        for i, (text, slot) in enumerate(
+            (
+                ("Adicionar segmento", self._on_add),
+                ("Remover selecionado", self._on_remove),
+                ("Subir", lambda: self._move_selected(-1)),
+                ("Descer", lambda: self._move_selected(1)),
+            )
         ):
             btn = QPushButton(text)
             btn.clicked.connect(slot)
-            row_buttons.addWidget(btn)
-        row_buttons.addStretch(1)
+            row_buttons.addWidget(btn, i // 2, i % 2)
+        row_buttons.setColumnStretch(0, 1)
+        row_buttons.setColumnStretch(1, 1)
         root.addLayout(row_buttons)
 
         # Validação e ações
@@ -296,7 +299,7 @@ class ProfileEditorWidget(QWidget):
         self.validation_label.setWordWrap(True)
         root.addWidget(self.validation_label)
 
-        actions = QHBoxLayout()
+        actions = QGridLayout()
         self.preview_btn = QPushButton("Prévia da curva")
         self.preview_btn.clicked.connect(self._on_preview)
         self.validate_btn = QPushButton("Validar")
@@ -307,9 +310,14 @@ class ProfileEditorWidget(QWidget):
         self.export_btn.clicked.connect(self._on_export)
         self.save_btn = QPushButton("Salvar no repositório")
         self.save_btn.clicked.connect(self._on_save)
-        for btn in (self.preview_btn, self.validate_btn, self.import_btn, self.export_btn, self.save_btn):
-            actions.addWidget(btn)
-        actions.addStretch(1)
+        actions.addWidget(self.preview_btn, 0, 0)
+        actions.addWidget(self.validate_btn, 0, 1)
+        actions.addWidget(self.save_btn, 0, 2)
+        actions.addWidget(self.import_btn, 1, 0)
+        actions.addWidget(self.export_btn, 1, 1)
+        actions.setColumnStretch(0, 1)
+        actions.setColumnStretch(1, 1)
+        actions.setColumnStretch(2, 1)
         root.addLayout(actions)
 
         self.status_label = QLabel("")
