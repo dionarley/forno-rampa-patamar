@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "SAE 1020 — Revenido 180 °C",
+  "description": "Revenido de SAE 1020 temperado (ou cementado e temperado): 250 °C/h até 180 °C, patamar de 60 min e resfriamento natural até 80 °C. Faixa típica 150–200 °C para alívio de tensões e manutenção da dureza superficial; ajustar conforme dureza e tenacidade alvo.",
+  "material": "SAE 1020",
+  "max_temp_c": 400.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 180.0,
+      "ramp_rate_c_h": 250.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

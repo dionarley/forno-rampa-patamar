@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "SAE 1020 — Cementação em caixa (longo patamar)",
+  "description": "Cementação em caixa de aço-carbono baixo SAE 1020: aquecimento a 150 °C/h até 900 °C e patamar de difusão de 360 min (6 h) a 900–925 °C. A profundidade de camada depende da temperatura, do tempo e do meio cementante (carvão/coque + ativador); confirmar por metalografia. Ao final, retirar a caixa e resfriar lentamente (ou seguir para reaquecimento e têmpera). Garantir vedação da caixa, folga de expansão térmica e exaustão/ventilação adequada.",
+  "material": "SAE 1020",
+  "max_temp_c": 1000.0,
+  "segments": [
+    {
+      "name": "Aquecimento para cementação",
+      "target_c": 900.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 0.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Cementação em caixa (difusão)",
+      "target_c": 900.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 360.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

@@ -65,7 +65,7 @@ para desenvolver e validar o controle antes de ligar o forno real.
 - **Painel de peça mais limpo**: seções laterais colapsáveis (estado expandido/recolhido
   lembrado em `QSettings`), combo de liga editável preenchido dinamicamente com os
   materiais de todos os perfis e atalhos clicáveis para cada liga; ao escolher uma liga
-  conhecida (AA 2024/6061/7075, AISI D2/H13/O1, SAE 1045/4140/4340/5160/52100), a
+  conhecida (AA 2024/6061/7075, AISI D2/H13/O1, SAE 1020/1045/4140/4340/5160/52100), a
   densidade nominal é sugerida automaticamente e continua editável.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
@@ -349,6 +349,9 @@ conforme a norma, a seção da peça, o meio de resfriamento e o forno real. O p
 
 | Arquivo | Perfil | Rampa | Patamar | Resfriamento |
 |---|---|---|---|---|
+| `sae1020_cementacao_caixa.json` | SAE 1020 — Cementação em caixa (longo patamar) | 150 °C/h até 900 °C | 360 min (6 h) a 900 °C | natural (retirar a caixa; seguir para têmpera) |
+| `sae1020_tempera_agua.json` | SAE 1020 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 880 °C | 20 + 30 min | retirar e resfriar em água agitada |
+| `sae1020_revenido_180.json` | SAE 1020 — Revenido 180 °C | 250 °C/h até 180 °C | 60 min | natural até 80 °C |
 | `sae1045_tempera_agua.json` | SAE 1045 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 830 °C | 20 + 30 min | retirar e resfriar em água (óleo em seções > ~25 mm) |
 | `sae1045_revenido_500.json` | SAE 1045 — Revenido 500 °C | 250 °C/h até 500 °C | 60 min | natural até 80 °C |
 | `sae4340_tempera_oleo.json` | SAE 4340 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 850 °C | 20 + 45 min | retirar e resfriar em óleo |

@@ -210,6 +210,28 @@ class RunnerTests(unittest.TestCase):
 
 
 class ShippedProfilesTests(unittest.TestCase):
+    def test_sae1020_profiles_and_density_are_available(self):
+        from pathlib import Path
+
+        from forno_app.core.geometry import known_material_density_kg_m3
+        from forno_app.core.profile import Profile
+
+        self.assertEqual(known_material_density_kg_m3("SAE 1020"), 7850.0)
+        self.assertEqual(known_material_density_kg_m3("SAE_1020"), 7850.0)
+        profiles_dir = Path(__file__).resolve().parents[1] / "profiles"
+        sae1020 = []
+        for path in sorted(profiles_dir.glob("*.json")):
+            profile = Profile.from_json(path.read_text(encoding="utf-8"))
+            if profile.material == "SAE 1020":
+                sae1020.append(profile)
+        self.assertGreaterEqual(len(sae1020), 3)
+        names = " | ".join(p.name for p in sae1020)
+        self.assertIn("Cementação", names)
+        self.assertIn("Têmpera", names)
+        self.assertIn("Revenido", names)
+        cementacao = next(p for p in sae1020 if "Cementação" in p.name)
+        self.assertTrue(any(seg.soak_min >= 120.0 for seg in cementacao.segments))
+
     def test_all_shipped_profiles_validate_and_have_unique_names(self):
         from pathlib import Path
 

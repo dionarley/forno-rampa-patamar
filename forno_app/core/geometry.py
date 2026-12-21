@@ -73,6 +73,7 @@ _KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
     "AISID2": 7700.0,
     "AISIH13": 7800.0,
     "AISIO1": 7810.0,
+    "SAE1020": 7850.0,
     "SAE1045": 7850.0,
     "SAE4140": 7850.0,
     "SAE4340": 7850.0,
