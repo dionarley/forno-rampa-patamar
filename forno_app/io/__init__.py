@@ -1,4 +1,22 @@
 from .backend import HardwareBackend, BackendError
+from .cad_loader import (
+    CAD_EXTENSIONS_LABEL,
+    CAD_FILE_FILTER,
+    CadBodyInfo,
+    CadInspection,
+    CadLoadError,
+    CadLoadResult,
+    CadMeshError,
+    CadMissingDependencyError,
+    CadPreview,
+    detect_source_type,
+    file_sha256,
+    inspect_cad,
+    load_cad_workpiece,
+    source_type_from_path,
+    step_backend_status,
+    workpiece_from_inspection,
+)
 from .simulator import SimulatedFurnace, SimulatedBackend
 from .serial_modbus import SerialModbusBackend
 
@@ -8,4 +26,20 @@ __all__ = [
     "SimulatedFurnace",
     "SimulatedBackend",
     "SerialModbusBackend",
+    "CAD_EXTENSIONS_LABEL",
+    "CAD_FILE_FILTER",
+    "CadBodyInfo",
+    "CadInspection",
+    "CadLoadError",
+    "CadLoadResult",
+    "CadMeshError",
+    "CadMissingDependencyError",
+    "CadPreview",
+    "detect_source_type",
+    "file_sha256",
+    "inspect_cad",
+    "load_cad_workpiece",
+    "source_type_from_path",
+    "step_backend_status",
+    "workpiece_from_inspection",
 ]

@@ -44,6 +44,22 @@ para desenvolver e validar o controle antes de ligar o forno real.
   explícito por segmento (`fixed` vs `geometry`). Antes de iniciar, a UI mostra a prévia
   recalculada e o diff (`valor_base → valor_ajustado`) com destaque dos segmentos
   ajustados.
+- **Importação CAD da peça** (`io/cad_loader.py`): botão **Importar CAD
+  (STEP/STL/DXF/SVG)** no painel de peça, com processamento em `QThread` (não trava
+  a UI), resumo numérico (bbox, volume, área superficial, S/V, massa e seção crítica),
+  indicador visual **calculado via CAD** × **override manual** e prévia 2D em
+  `QPainter`. Formatos: **STL** fechado (`trimesh`; exige malha *watertight* e normais
+  consistentes — malha aberta ou invertida é rejeitada com erro claro, sem inventar
+  volume); **DXF** (`ezdxf`) e **SVG** (parser XML nativo, sem dependência extra;
+  `circle`, `ellipse`, `rect`, `polygon`, `polyline`, `path` com curvas/arcos e
+  `transform`) com extrusão em mm obrigatória e furos internos (contorno externo −
+  ilhas por par-ímpar); **STEP/STP** pelo extra opcional `step` (volume/área exatos,
+  corpo alvo ou soma de todos) — sem o extra, o app continua funcionando e exibe a
+  instrução de instalação. Unidade de entrada explícita (`mm`, `cm`, `in`; `px` a
+  96 dpi só para SVG); seção crítica estimada por `fator_forma_secao × volume / área`
+  (padrão 2,0) com override manual. Metadados (`source_type`, `source_path`,
+  `hash_sha256`, `unidade_entrada`, `extrusao_mm`, métricas e overrides) são gravados
+  no JSON do perfil, reproduzíveis mesmo se o arquivo CAD for movido.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
@@ -96,10 +112,11 @@ forno-rampa-patamar/
 │   │   ├── ssr.py             # TimeProportioner (janela 1–5 s, transporte de erro)
 │   │   ├── safety.py          # SafetyMonitor, FaultCode, SafetyConfig
 │   │   └── engine.py          # ControlEngine: orquestra runner + PID + SSR + segurança
-│   ├── io/                    # abstração de hardware
+│   ├── io/                    # abstração de hardware e leitura de arquivos
 │   │   ├── backend.py         # HardwareBackend (contrato)
 │   │   ├── simulator.py       # SimulatedFurnace + SimulatedBackend
 │   │   ├── serial_modbus.py   # Modbus RTU (CRC16, funções 0x04/0x06)
+│   │   ├── cad_loader.py      # STL/STEP/DXF/SVG → métricas normalizadas + preview
 │   │   └── headless_sim.py    # CLI de simulação offline (sem Qt)
 │   ├── storage/
 │   │   ├── csv_logger.py      # CSV append-only (8 colunas) + metadados laterais .meta.json
@@ -110,6 +127,8 @@ forno-rampa-patamar/
 │       ├── main_window.py     # janela principal, telemetria, controles
 │       ├── profile_editor.py  # editor de perfis + prévia da curva
 │       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
+│       ├── cad_preview.py     # prévia 2D de contornos CAD em QPainter
+│       ├── cad_worker.py      # QThread de leitura/inspeção CAD
 │       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
 ├── profiles/                  # perfis prontos: aços (4140, 1045, 4340, 52100, 5160, D2, H13, O1) e alumínio (6061, 7075, 2024)
 ├── tests/                     # unittest da stdlib + smoke test Qt offscreen (pytest-compatível)
@@ -202,8 +221,11 @@ Fluxo típico:
 2. **Perfil**: selecione um perfil em `profiles/`, edite na aba **Editor de perfis**
    (valide e veja a **Prévia da curva**) ou importe/exporte JSON. No painel **Peça:
    geometria, massa e escalonamento** informe liga/geometria/dimensões (ou use o
-   `workpiece` do JSON), ative o escalonamento e confira a prévia recalculada com o diff
-   e os segmentos marcados como **● AJUSTADO**.
+   `workpiece` do JSON) ou clique em **Importar CAD (STEP/STL/DXF/SVG)** para calcular
+   volume, área superficial, bbox, S/V, massa e seção crítica (unidade de entrada e
+   extrusão 2D configuráveis no subgrupo CAD; o indicador mostra **calculado via CAD**
+   ou **override manual**). Ative o escalonamento e confira a prévia recalculada com o
+   diff e os segmentos marcados como **● AJUSTADO**.
 3. **PID/SSR**: revise `Kp`, `Ki`, `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
    houver peça ativa com perfis de ganho, o motor aplica os ganhos da faixa de carga
    correspondente no início do ciclo e registra os ganhos efetivos no `.meta.json`.
@@ -218,6 +240,45 @@ Fluxo típico:
    **Resetar falha (confirmação manual)** só libera após o diálogo de confirmação —
    voltando para `IDLE` sem retomar o perfil.
 7. **Override manual** de duty (0–100 %) só é habilitado em `IDLE` com backend conectado.
+
+### Importação CAD (STL/DXF/SVG/STEP)
+
+As dependências obrigatórias já incluem `numpy`, `trimesh` (STL) e `ezdxf` (DXF);
+o SVG usa um parser XML nativo (sem biblioteca extra). O suporte a **STEP/STP** é um
+extra opcional pesado (OpenCascade/cadquery), separado para manter o app base leve:
+
+```bash
+uv sync                       # instala STL/DXF/SVG + app
+uv sync --extra step          # adiciona cadquery/OCP para STEP/STP
+# ou via requirements: pip install -r requirements-step.txt
+```
+
+Sem o extra `step`, a importação de STEP mostra uma mensagem clara com a instrução de
+instalação e o restante do aplicativo (inclusive STL/DXF/SVG) segue funcionando.
+Também é possível inspecionar um CAD pela linha de comando:
+
+```bash
+uv run python -m forno_app.io.cad_loader anel.dxf --unit mm --extrusion 5 --json
+uv run python -m forno_app.io.cad_loader eixo.stl --unit in --factor 2
+```
+
+Regras e limitações:
+
+- **STL**: precisa ser fechado (*watertight*) e com normais consistentes; malha
+  aberta, degenerada ou invertida gera `CadMeshError` e o volume **não** é calculado.
+- **DXF/SVG**: são perfis 2D; exigem `extrusao_mm > 0` (o campo é habilitado
+  automaticamente na UI). O volume é `área_líquida × extrusão`, onde a área líquida
+  desconta furos/ilhas internos (critério par-ímpar) e a área superficial do sólido é
+  `2×área + perímetro×extrusão`. Unidades: `mm`, `cm`, `in`; `px` (25,4/96 mm) só vale
+  para SVG.
+- **STEP**: extrai volume/área exatos de cada sólido e permite selecionar um corpo
+  alvo no combo **Corpo STEP** ou somar todos.
+- **Seção crítica estimada**: `fator_forma_secao × volume / área_superficial` (em mm;
+  padrão 2,0; para um cilindro longo isso devolve o raio). O campo **Espessura seção**
+  do painel atua como override manual e nunca altera a estimativa CAD original; a
+  massa também pode ser sobrescrita. Todas as métricas e o hash SHA-256 do arquivo são
+  persistidos no JSON do perfil, então o ciclo continua reproduzível mesmo se o CAD
+  for movido/apagado (ao reabrir o perfil, o arquivo não é relido automaticamente).
 
 ### Simulação offline (sem Qt)
 
@@ -246,7 +307,11 @@ pausa/retomada/avanço, PID (saturação, anti-windup, derivada na medição), S
 execução completa no simulador, persistência CSV/perfis/snapshot, CRC Modbus e backend
 serial com serial falsa, geometria sólido × tubo × bloco/custom, escalonamento de
 patamares/rampas/resfriamento com *clamping*, override por segmento, alerta de têmpera,
-ganhos e segurança adaptativos por massa, JSON legado v1 e metadados laterais do CSV.
+ganhos e segurança adaptativos por massa, JSON legado v1 e metadados laterais do CSV,
+importação CAD (STL fechado/aberto/invertido, DXF/SVG em anel com furo, unidades
+mm/cm/in/px, fator de forma e override de seção, fallback de STEP sem dependência,
+STEP multi-corpo simulado, roundtrip JSON pós-movimento do arquivo) e fluxo assíncrono
+do painel CAD na UI.
 
 ---
 

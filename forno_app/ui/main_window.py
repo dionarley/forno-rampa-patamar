@@ -35,7 +35,15 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.engine import EngineConfig, TelemetrySample
-from ..core.geometry import GEOMETRY_LABELS_PT, GEOMETRY_TYPES, WorkpieceSpec
+from ..core.geometry import (
+    CAD_SOURCE_LABELS_PT,
+    CAD_UNITS,
+    DEFAULT_SHAPE_FACTOR,
+    GEOMETRY_LABELS_PT,
+    GEOMETRY_TYPES,
+    UNIT_LABELS_PT,
+    WorkpieceSpec,
+)
 from ..core.load_profiles import resolve_load_tuning
 from ..core.pid import PIDGains
 from ..core.profile import Profile
@@ -46,10 +54,22 @@ from ..core.profile_scaler import (
 )
 from ..core.safety import SafetyConfig
 from ..core.state_machine import STATE_LABELS_PT, FurnaceState
+from ..io.cad_loader import (
+    CAD_FILE_FILTER,
+    CadLoadError,
+    CadLoadResult,
+    CadPreview,
+    CadInspection,
+    detect_source_type,
+    inspect_cad,
+    workpiece_from_inspection,
+)
 from ..io.serial_modbus import SerialModbusBackend
 from ..io.simulator import SimulatedBackend, SimulatedFurnace
 from ..storage.profile_store import ProfileStore
 from ..storage.state_store import StateStore
+from .cad_preview import CadPreviewWidget
+from .cad_worker import CadLoadWorker
 from .icon import app_icon
 from .plot import FurnacePlot, format_clock
 from .profile_editor import ProfileEditorWidget
@@ -117,6 +137,17 @@ class MainWindow(QMainWindow):
         self._last_sample: TelemetrySample | None = None
         self._just_loaded = False
         self._loading_geometry = False
+
+        # Estado da importação CAD da peça (template = métricas normalizadas do CAD).
+        self._cad_spec_template: WorkpieceSpec | None = None
+        self._cad_inspection: CadInspection | None = None
+        self._cad_pending_inspection: CadInspection | None = None
+        self._cad_notes: list[str] = []
+        self._cad_worker: CadLoadWorker | None = None
+        self._cad_load_seq = 0
+        self._cad_loading = False
+        self._cad_new_import = False
+        self._cad_stale_workers: list[CadLoadWorker] = []
 
         self._build_ui()
         self._build_worker()
@@ -284,6 +315,76 @@ class MainWindow(QMainWindow):
         self.geom_preview_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
 
+        # ---- subgrupo CAD (STL/STEP/DXF/SVG) ----------------------------------
+        cad_box = QGroupBox("Importar CAD (STL/STEP/DXF/SVG)")
+        cad_layout = QGridLayout(cad_box)
+        self.geom_cad_import_btn = QPushButton("Importar CAD (STEP/STL/DXF/SVG)")
+        self.geom_cad_import_btn.setToolTip(
+            "Escolha um arquivo .step/.stp, .stl, .dxf ou .svg. O processamento roda em segundo plano."
+        )
+        self.geom_cad_file_label = QLabel("Nenhum arquivo CAD importado")
+        self.geom_cad_file_label.setWordWrap(True)
+        self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_unit_combo = QComboBox()
+        self._configure_compact_combo(self.geom_cad_unit_combo, 8)
+        for unit_key in CAD_UNITS:
+            self.geom_cad_unit_combo.addItem(UNIT_LABELS_PT.get(unit_key, unit_key), unit_key)
+        self.geom_cad_unit_combo.setToolTip(
+            "Unidade de entrada do arquivo CAD (explícita). Convertida internamente para mm/"
+            "cm³; 'px' (96 dpi) só se aplica a SVG."
+        )
+        self.geom_cad_ext_spin = mm_spin(100000.0, 0.0)
+        self.geom_cad_ext_spin.setKeyboardTracking(False)
+        self.geom_cad_ext_spin.setToolTip(
+            "Profundidade/comprimento de extrusão em mm — obrigatório para DXF/SVG (2D)."
+        )
+        self.geom_cad_factor_spin = QDoubleSpinBox()
+        self.geom_cad_factor_spin.setRange(0.1, 10.0)
+        self.geom_cad_factor_spin.setDecimals(2)
+        self.geom_cad_factor_spin.setSingleStep(0.1)
+        self.geom_cad_factor_spin.setSuffix(" ×V/A")
+        self.geom_cad_factor_spin.setValue(DEFAULT_SHAPE_FACTOR)
+        self.geom_cad_factor_spin.setKeyboardTracking(False)
+        self.geom_cad_factor_spin.setToolTip(
+            "Fator de forma da seção crítica estimada: seção ≈ fator × volume / área superficial "
+            "(padrão 2,0). Para um cilindro longo, V/A = R/2 e o fator 2 devolve o raio."
+        )
+        self.geom_cad_body_label = QLabel("Corpo STEP:")
+        self.geom_cad_body_combo = QComboBox()
+        self._configure_compact_combo(self.geom_cad_body_combo, 10)
+        self.geom_cad_body_combo.addItem("Somar todos os corpos", None)
+        self.geom_cad_body_combo.setToolTip(
+            "Em arquivos STEP com vários sólidos, some todos ou escolha um corpo alvo."
+        )
+        self.geom_cad_origin_label = QLabel("Origem: entrada manual (geometria informada nos campos)")
+        self.geom_cad_origin_label.setWordWrap(True)
+        self.geom_cad_origin_label.setStyleSheet("color: #495057; font-size: 11px; font-weight: bold;")
+        self.geom_cad_summary_label = QLabel(
+            "Importe um arquivo STL/STEP/DXF/SVG para calcular volume, área superficial, "
+            "bbox, massa, S/V e seção crítica."
+        )
+        self.geom_cad_summary_label.setWordWrap(True)
+        self.geom_cad_summary_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_preview = CadPreviewWidget()
+
+        cad_layout.addWidget(self.geom_cad_import_btn, 0, 0, 1, 2)
+        cad_layout.addWidget(self.geom_cad_file_label, 1, 0, 1, 2)
+        cad_layout.addWidget(QLabel("Unidade de entrada:"), 2, 0)
+        cad_layout.addWidget(self.geom_cad_unit_combo, 2, 1)
+        cad_layout.addWidget(QLabel("Extrusão (2D, mm):"), 3, 0)
+        cad_layout.addWidget(self.geom_cad_ext_spin, 3, 1)
+        cad_layout.addWidget(QLabel("Fator forma seção:"), 4, 0)
+        cad_layout.addWidget(self.geom_cad_factor_spin, 4, 1)
+        cad_layout.addWidget(self.geom_cad_body_label, 5, 0)
+        cad_layout.addWidget(self.geom_cad_body_combo, 5, 1)
+        cad_layout.addWidget(self.geom_cad_origin_label, 6, 0, 1, 2)
+        cad_layout.addWidget(self.geom_cad_summary_label, 7, 0, 1, 2)
+        cad_layout.addWidget(self.geom_cad_preview, 8, 0, 1, 2)
+        self._cad_body_row_visible = False
+        self.geom_cad_body_label.setVisible(False)
+        self.geom_cad_body_combo.setVisible(False)
+
         geom_layout.addWidget(QLabel("Liga:"), 0, 0)
         geom_layout.addWidget(self.geom_material_edit, 0, 1)
         geom_layout.addWidget(QLabel("Geometria:"), 1, 0)
@@ -312,9 +413,10 @@ class MainWindow(QMainWindow):
         geom_layout.addWidget(self.geom_soak_per_in_spin, 12, 1)
         geom_layout.addWidget(QLabel("Atraso por pol.:"), 13, 0)
         geom_layout.addWidget(self.geom_delay_per_in_spin, 13, 1)
-        geom_layout.addWidget(self.geom_scale_check, 14, 0, 1, 2)
-        geom_layout.addWidget(self.geom_info_label, 15, 0, 1, 2)
-        geom_layout.addWidget(self.geom_preview_label, 16, 0, 1, 2)
+        geom_layout.addWidget(cad_box, 14, 0, 1, 2)
+        geom_layout.addWidget(self.geom_scale_check, 15, 0, 1, 2)
+        geom_layout.addWidget(self.geom_info_label, 16, 0, 1, 2)
+        geom_layout.addWidget(self.geom_preview_label, 17, 0, 1, 2)
         left_layout.addWidget(geom_box)
         self._geom_widgets = [
             self.geom_material_edit,
@@ -352,6 +454,19 @@ class MainWindow(QMainWindow):
         self.geom_material_edit.textChanged.connect(self._on_geometry_changed)
         self.geom_type_combo.currentIndexChanged.connect(self._on_geometry_changed)
         self.geom_scale_check.toggled.connect(self._on_geometry_changed)
+
+        self._geom_cad_widgets = [
+            self.geom_cad_import_btn,
+            self.geom_cad_unit_combo,
+            self.geom_cad_ext_spin,
+            self.geom_cad_factor_spin,
+            self.geom_cad_body_combo,
+        ]
+        self.geom_cad_import_btn.clicked.connect(self._on_import_cad_clicked)
+        self.geom_cad_unit_combo.currentIndexChanged.connect(self._on_cad_unit_changed)
+        self.geom_cad_ext_spin.valueChanged.connect(self._on_cad_extrusion_changed)
+        self.geom_cad_factor_spin.valueChanged.connect(self._on_cad_factor_changed)
+        self.geom_cad_body_combo.currentIndexChanged.connect(self._on_cad_body_changed)
 
         # ---- Grupo: execução --------------------------------------------------
         run_box = QGroupBox("Execução")
@@ -638,10 +753,84 @@ class MainWindow(QMainWindow):
                 return None
         return None
 
-    # ---- peça: geometria/massa e prévia escalonada ----------------------------
+    # ---- peça: geometria/massa, CAD e prévia escalonada ------------------------
+    def _set_cad_body_row_visible(self, visible: bool) -> None:
+        self._cad_body_row_visible = bool(visible)
+        self.geom_cad_body_label.setVisible(bool(visible))
+        self.geom_cad_body_combo.setVisible(bool(visible))
+
+    def _current_cad_unit(self) -> str:
+        unit = str(self.geom_cad_unit_combo.currentData() or "mm")
+        return unit if unit in CAD_UNITS else "mm"
+
+    def _set_cad_unit_combo(self, unit: str) -> None:
+        idx = self.geom_cad_unit_combo.findData(unit)
+        if idx >= 0:
+            self.geom_cad_unit_combo.setCurrentIndex(idx)
+
+    def _format_cad_file_label(self, spec: WorkpieceSpec) -> str:
+        name = Path(spec.source_path).name if spec.source_path else "(sem caminho)"
+        return self._format_cad_label(spec.source_type, spec.source_path, spec.hash_sha256, spec.unidade_entrada, name)
+
+    def _format_cad_label(
+        self,
+        source_type: str,
+        source_path: str | None,
+        hash_sha256: str | None,
+        unit: str,
+        name: str | None = None,
+    ) -> str:
+        label = CAD_SOURCE_LABELS_PT.get(source_type, source_type.upper())
+        sha = (hash_sha256 or "")[:12]
+        text = f"{name or (Path(source_path).name if source_path else '(sem caminho)')} — {label}"
+        if sha:
+            text += f" • sha256 {sha}…"
+        text += f" • unidade {unit}"
+        return text
+
+    def _preview_from_bbox(self, bbox: tuple[float, float, float], label: str) -> CadPreview:
+        w = max(float(bbox[0]), 1e-6)
+        h = max(float(bbox[1]), 1e-6)
+        loop = [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h), (0.0, 0.0)]
+        return CadPreview(loops=[loop], bbox_2d=(0.0, 0.0, w, h), label=label)
+
+    def _set_origin_label(self, spec: WorkpieceSpec | None) -> None:
+        if spec is None or spec.source_type == "manual":
+            text = "Origem: entrada manual (geometria informada nos campos)"
+            color = "#495057"
+        else:
+            text = spec.origin_label_pt()
+            overridden = spec.espessura_secao_mm is not None or spec.massa_override
+            color = "#e8590c" if overridden else "#2b8a3e"
+        self.geom_cad_origin_label.setStyleSheet(
+            f"color: {color}; font-size: 11px; font-weight: bold;"
+        )
+        self.geom_cad_origin_label.setText(text)
+
+    def _abandon_cad_worker(self) -> None:
+        """Descarta um carregamento CAD em andamento ao trocar de perfil."""
+        worker = self._cad_worker
+        self._cad_load_seq += 1
+        if worker is not None and worker.isRunning():
+            for signal in (worker.loaded, worker.inspected, worker.failed):
+                try:
+                    signal.disconnect()
+                except (RuntimeError, TypeError):
+                    pass
+            if not worker.wait(1500):
+                worker.requestInterruption()
+                self._cad_stale_workers.append(worker)
+        self._cad_worker = None
+        self._cad_loading = False
+
     def _load_geometry_from_profile(self, profile: Profile) -> None:
+        # Qualquer resultado CAD ainda em voo pertence ao perfil anterior.
+        self._abandon_cad_worker()
         self._loading_geometry = True
         try:
+            self._cad_new_import = False
+            self._cad_inspection = None
+            self._cad_pending_inspection = None
             wp = profile.workpiece
             policy = profile.scaling_policy if profile.scaling_policy is not None else ScalingPolicy()
             if wp is None:
@@ -663,9 +852,454 @@ class MainWindow(QMainWindow):
             self.geom_soak_per_in_spin.setValue(float(policy.soak_min_per_in))
             self.geom_delay_per_in_spin.setValue(float(policy.soak_delay_per_in_min))
             self.geom_scale_check.setChecked(bool(policy.enabled and profile.workpiece is not None))
+
+            # ---- controles CAD ----------------------------------------------------
+            cad_spec = wp if wp.is_cad else None
+            self._cad_spec_template = copy.deepcopy(cad_spec) if cad_spec is not None else None
+            self._cad_notes = (
+                ["métricas calculadas persistidas no perfil (arquivo CAD não é relido ao abrir)"]
+                if cad_spec is not None
+                else []
+            )
+            self._set_cad_unit_combo(wp.unidade_entrada if wp.unidade_entrada in CAD_UNITS else "mm")
+            self.geom_cad_ext_spin.setValue(float(cad_spec.extrusao_mm or 0.0) if cad_spec is not None else 0.0)
+            try:
+                fator = float(wp.fator_forma_secao)
+            except (TypeError, ValueError):
+                fator = DEFAULT_SHAPE_FACTOR
+            if not (math.isfinite(fator) and fator > 0.0):
+                fator = DEFAULT_SHAPE_FACTOR
+            self.geom_cad_factor_spin.setValue(fator)
+            self.geom_cad_body_combo.blockSignals(True)
+            self.geom_cad_body_combo.clear()
+            self.geom_cad_body_combo.addItem("Somar todos os corpos", None)
+            self.geom_cad_body_combo.setCurrentIndex(0)
+            self.geom_cad_body_combo.blockSignals(False)
+            if cad_spec is not None:
+                self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_file_label.setText(self._format_cad_file_label(cad_spec))
+                self.geom_cad_file_label.setToolTip(cad_spec.source_path or "")
+                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setText(
+                    cad_spec.cad_metrics_summary_pt()
+                    + " • métricas calculadas persistidas no perfil (arquivo CAD não é relido ao abrir)"
+                )
+                if cad_spec.bbox_mm is not None:
+                    label = CAD_SOURCE_LABELS_PT.get(cad_spec.source_type, cad_spec.source_type.upper())
+                    self.geom_cad_preview.set_preview(
+                        self._preview_from_bbox(cad_spec.bbox_mm, f"{label} — bbox do JSON (mm)")
+                    )
+                else:
+                    self.geom_cad_preview.clear("CAD do JSON sem bbox — prévia indisponível")
+            else:
+                self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_file_label.setText("Nenhum arquivo CAD importado")
+                self.geom_cad_file_label.setToolTip("")
+                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setText(
+                    "Importe um arquivo STL/STEP/DXF/SVG para calcular volume, área superficial, "
+                    "bbox, massa, S/V e seção crítica."
+                )
+                self.geom_cad_preview.clear("Sem arquivo CAD carregado")
         finally:
             self._loading_geometry = False
+        self._refresh_cad_control_states()
         self._update_geometry_preview(profile)
+
+    def _refresh_cad_control_states(self) -> None:
+        """Habilita/desabilita controles CAD conforme origem, carregamento e estado."""
+        if not hasattr(self, "geom_cad_import_btn"):
+            return
+        if self._cad_loading:
+            return
+        if self._current_state not in (FurnaceState.IDLE.value, FurnaceState.DONE.value):
+            return
+        insp = self._cad_inspection
+        template = self._cad_spec_template
+        pending = self._cad_pending_inspection
+        if pending is not None:
+            source_type: str | None = pending.source_type
+        elif insp is not None:
+            source_type = insp.source_type
+        elif template is not None:
+            source_type = template.source_type
+        else:
+            source_type = None
+        is_2d = bool(
+            (pending is not None and pending.is_2d)
+            or (insp is not None and insp.is_2d)
+            or (template is not None and template.is_2d_cad)
+        )
+        self.geom_cad_import_btn.setEnabled(True)
+        self.geom_cad_unit_combo.setEnabled(True)
+        self.geom_cad_factor_spin.setEnabled(True)
+        self.geom_cad_ext_spin.setEnabled(is_2d)
+        body_count = len(insp.bodies) if insp is not None else 0
+        show_body = source_type == "step" and body_count > 1
+        self._set_cad_body_row_visible(show_body)
+        self.geom_cad_body_combo.setEnabled(show_body)
+        geom = str(self.geom_type_combo.currentData() or "cilindro_solido")
+        cad_active = template is not None and template.is_cad and geom == "custom"
+        self.geom_volume_spin.setEnabled(not cad_active)
+
+    def _set_cad_loading(self, loading: bool, path: str = "") -> None:
+        self._cad_loading = bool(loading)
+        if loading:
+            for widget in self._geom_cad_widgets:
+                widget.setEnabled(False)
+            name = Path(path).name if path else "arquivo"
+            self.geom_cad_file_label.setStyleSheet("color: #1971c2; font-size: 11px;")
+            self.geom_cad_file_label.setText(f"Carregando {name}… (processamento em segundo plano)")
+        else:
+            self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+            self._refresh_cad_control_states()
+
+    def _cad_signal_is_current(self) -> bool:
+        worker = self.sender()
+        if isinstance(worker, CadLoadWorker):
+            if worker is not self._cad_worker or worker.request_id != self._cad_load_seq:
+                return False
+        return True
+
+    def _start_cad_load(
+        self,
+        path: str | Path,
+        *,
+        unit: str = "mm",
+        extrusion_mm: float | None = None,
+        body_index: int | None = None,
+        new_import: bool = False,
+    ) -> None:
+        if self._cad_loading:
+            self.statusBar().showMessage("Já existe uma importação CAD em andamento.", 3000)
+            return
+        try:
+            detect_source_type(path)
+        except CadLoadError as exc:
+            self._on_cad_failed(str(exc))
+            return
+        self._cad_load_seq += 1
+        seq = self._cad_load_seq
+        self._cad_new_import = bool(new_import)
+        thick = float(self.geom_thick_spin.value())
+        worker = CadLoadWorker(
+            path,
+            unit=unit,
+            extrusion_mm=extrusion_mm,
+            body_index=body_index,
+            densidade_kg_m3=float(self.geom_density_spin.value()),
+            material_liga=self.geom_material_edit.text().strip() or "SAE_4140",
+            fator_forma_secao=float(self.geom_cad_factor_spin.value()),
+            secao_override_mm=thick if thick > 0.0 else None,
+            request_id=seq,
+            parent=self,
+        )
+        worker.loaded.connect(self._on_cad_loaded)
+        worker.inspected.connect(self._on_cad_inspected)
+        worker.failed.connect(self._on_cad_failed)
+        self._cad_worker = worker
+        self._set_cad_loading(True, str(path))
+        worker.start()
+
+    @Slot(object)
+    def _on_cad_loaded(self, result: CadLoadResult) -> None:
+        if not self._cad_signal_is_current():
+            return
+        self._set_cad_loading(False)
+        was_new = self._cad_new_import
+        self._cad_new_import = False
+        self._apply_cad_result(result, new_import=was_new)
+
+    @Slot(object)
+    def _on_cad_inspected(self, inspection: CadInspection) -> None:
+        if not self._cad_signal_is_current():
+            return
+        self._set_cad_loading(False)
+        was_new = self._cad_new_import
+        self._cad_new_import = False
+        self._cad_inspection = inspection
+        self._cad_spec_template = None
+        self._cad_pending_inspection = inspection
+        self._cad_notes = list(inspection.notes or [])
+        self._loading_geometry = True
+        try:
+            self._set_cad_unit_combo(inspection.unit)
+            if was_new:
+                self.geom_thick_spin.setValue(0.0)
+                self.geom_mass_spin.setValue(0.0)
+                self.geom_cad_ext_spin.setValue(0.0)
+            self._populate_cad_bodies(inspection, None)
+            self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+            self.geom_cad_file_label.setText(
+                self._format_cad_label(
+                    inspection.source_type,
+                    inspection.source_path,
+                    inspection.hash_sha256,
+                    inspection.unit,
+                )
+            )
+            self.geom_cad_file_label.setToolTip(inspection.source_path)
+            self.geom_cad_preview.set_preview(inspection.preview)
+            self._show_cad_pending(inspection)
+        finally:
+            self._loading_geometry = False
+        self._refresh_cad_control_states()
+        self.statusBar().showMessage(
+            "CAD 2D carregado: informe a extrusão em mm para calcular volume, massa e seção.", 8000
+        )
+
+    def _show_cad_pending(self, inspection: CadInspection) -> None:
+        bw, bh, _ = inspection.bbox_mm
+        area = float(inspection.area_2d_mm2 or 0.0)
+        label = CAD_SOURCE_LABELS_PT.get(inspection.source_type, inspection.source_type.upper())
+        notes = " • ".join(self._cad_notes)
+        text = (
+            f"{label} 2D — bbox {bw:.1f} × {bh:.1f} mm • área líquida {area:.2f} mm² "
+            "(externo − furos) • informe a extrusão em mm para calcular volume, área superficial, "
+            "massa e seção crítica."
+        )
+        if notes:
+            text += f" • {notes}"
+        self.geom_cad_summary_label.setStyleSheet("color: #e8590c; font-size: 11px;")
+        self.geom_cad_summary_label.setText(text)
+        self.geom_cad_origin_label.setStyleSheet("color: #e8590c; font-size: 11px; font-weight: bold;")
+        self.geom_cad_origin_label.setText(
+            f"Origem: CAD 2D ({label}) lido — aguardando extrusão (mm) para calcular a peça"
+        )
+
+    @Slot(str)
+    def _on_cad_failed(self, message: str) -> None:
+        if not self._cad_signal_is_current():
+            return
+        self._set_cad_loading(False)
+        self._cad_new_import = False
+        # Restaura a unidade efetivamente aplicada (se havia um CAD carregado).
+        applied_unit: str | None = None
+        if self._cad_pending_inspection is not None:
+            applied_unit = self._cad_pending_inspection.unit
+        elif self._cad_inspection is not None:
+            applied_unit = self._cad_inspection.unit
+        elif self._cad_spec_template is not None:
+            applied_unit = self._cad_spec_template.unidade_entrada
+        if applied_unit:
+            self.geom_cad_unit_combo.blockSignals(True)
+            self._set_cad_unit_combo(applied_unit)
+            self.geom_cad_unit_combo.blockSignals(False)
+        self.geom_cad_summary_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
+        self.geom_cad_summary_label.setText(f"Falha ao importar CAD: {message}")
+        self.statusBar().showMessage(f"Falha ao importar CAD: {message}", 10000)
+        self._refresh_cad_control_states()
+        QMessageBox.warning(self, "Importar CAD", message)
+
+    def _populate_cad_bodies(self, inspection: CadInspection, selected_index: int | None) -> None:
+        self.geom_cad_body_combo.blockSignals(True)
+        try:
+            self.geom_cad_body_combo.clear()
+            self.geom_cad_body_combo.addItem("Somar todos os corpos", None)
+            bodies = inspection.bodies
+            if inspection.source_type == "step" and len(bodies) > 1:
+                for body in bodies:
+                    bx, by, bz = body.bbox_mm
+                    self.geom_cad_body_combo.addItem(
+                        f"Corpo {body.index + 1} — {body.volume_cm3:.3f} cm³ "
+                        f"({bx:.1f}×{by:.1f}×{bz:.1f} mm)",
+                        body.index,
+                    )
+                target = 0 if selected_index is None else selected_index + 1
+                if 0 <= target < self.geom_cad_body_combo.count():
+                    self.geom_cad_body_combo.setCurrentIndex(target)
+            else:
+                self.geom_cad_body_combo.setCurrentIndex(0)
+        finally:
+            self.geom_cad_body_combo.blockSignals(False)
+
+    def _apply_cad_result(self, result: CadLoadResult, *, new_import: bool = False) -> None:
+        template = copy.deepcopy(result.workpiece)
+        template.espessura_secao_mm = None
+        template.massa_kg = None
+        self._cad_inspection = result.inspection
+        self._cad_spec_template = template
+        self._cad_pending_inspection = None
+        self._cad_notes = list(result.notes or [])
+        self._loading_geometry = True
+        try:
+            idx = self.geom_type_combo.findData("custom")
+            if idx >= 0:
+                self.geom_type_combo.setCurrentIndex(idx)
+            self._set_cad_unit_combo(template.unidade_entrada)
+            if template.extrusao_mm is not None:
+                self.geom_cad_ext_spin.setValue(float(template.extrusao_mm))
+            elif new_import:
+                self.geom_cad_ext_spin.setValue(0.0)
+            if new_import:
+                self.geom_thick_spin.setValue(0.0)
+                self.geom_mass_spin.setValue(0.0)
+            self.geom_volume_spin.setValue(float(template.volume_mm3 or 0.0))
+            self._populate_cad_bodies(result.inspection, result.selected_body_index)
+            self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+            self.geom_cad_file_label.setText(self._format_cad_file_label(template))
+            self.geom_cad_file_label.setToolTip(template.source_path or "")
+            self.geom_cad_preview.set_preview(result.preview)
+        finally:
+            self._loading_geometry = False
+        self._refresh_cad_control_states()
+        self._update_geometry_preview()
+        name = Path(template.source_path or "").name
+        self.statusBar().showMessage(
+            f"CAD carregado: {name} — {template.massa_efetiva_kg:.3f} kg, "
+            f"seção {template.secao_critica_estimada_mm:.2f} mm", 8000
+        )
+
+    @Slot()
+    def _on_import_cad_clicked(self) -> None:
+        if self._cad_loading:
+            return
+        start_dir = str(self._settings.value("cad/last_dir", str(Path.home() / "Documentos")) or "")
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Importar CAD (STEP/STL/DXF/SVG)", start_dir, CAD_FILE_FILTER
+        )
+        if not path:
+            return
+        self._settings.setValue("cad/last_dir", str(Path(path).parent))
+        try:
+            source_type = detect_source_type(path)
+        except CadLoadError as exc:
+            self._on_cad_failed(str(exc))
+            return
+        unit = self._current_cad_unit()
+        if unit == "px" and source_type != "svg":
+            unit = "mm"
+            self.geom_cad_unit_combo.blockSignals(True)
+            self._set_cad_unit_combo(unit)
+            self.geom_cad_unit_combo.blockSignals(False)
+        self._start_cad_load(path, unit=unit, extrusion_mm=None, body_index=None, new_import=True)
+
+    def _revert_cad_unit_combo(self) -> None:
+        unit: str | None = None
+        if self._cad_pending_inspection is not None:
+            unit = self._cad_pending_inspection.unit
+        elif self._cad_inspection is not None:
+            unit = self._cad_inspection.unit
+        elif self._cad_spec_template is not None:
+            unit = self._cad_spec_template.unidade_entrada
+        if not unit:
+            return
+        self.geom_cad_unit_combo.blockSignals(True)
+        self._set_cad_unit_combo(unit)
+        self.geom_cad_unit_combo.blockSignals(False)
+
+    @Slot(int)
+    def _on_cad_unit_changed(self, _index: int) -> None:
+        if self._loading_geometry or self._cad_loading:
+            return
+        unit = self._current_cad_unit()
+        insp = self._cad_inspection
+        template = self._cad_spec_template
+        if insp is not None:
+            if unit == "px" and insp.source_type != "svg":
+                self._revert_cad_unit_combo()
+                self.statusBar().showMessage("Unidade 'px' só é aplicável a arquivos SVG; unidade mantida.", 5000)
+                return
+            extrusion: float | None = None
+            if insp.is_2d:
+                val = float(self.geom_cad_ext_spin.value())
+                extrusion = val if val > 0.0 else None
+            body_index = None
+            if insp.source_type == "step":
+                data = self.geom_cad_body_combo.currentData()
+                body_index = data if isinstance(data, int) else None
+            self._start_cad_load(
+                insp.source_path,
+                unit=unit,
+                extrusion_mm=extrusion,
+                body_index=body_index,
+                new_import=False,
+            )
+            return
+        if template is not None and template.is_cad:
+            if unit == "px" and template.source_type != "svg":
+                self._revert_cad_unit_combo()
+                self.statusBar().showMessage("Unidade 'px' só é aplicável a arquivos SVG; unidade mantida.", 5000)
+                return
+            path = template.source_path
+            if not path or not Path(path).is_file():
+                self._revert_cad_unit_combo()
+                self.statusBar().showMessage(
+                    "Arquivo CAD original não está mais disponível; unidade das métricas persistidas mantida.",
+                    6000,
+                )
+                return
+            self._start_cad_load(
+                path,
+                unit=unit,
+                extrusion_mm=template.extrusao_mm if template.is_2d_cad else None,
+                body_index=None,
+                new_import=False,
+            )
+        # Sem CAD carregado: a unidade fica apenas pré-selecionada para a próxima importação.
+
+    @Slot(float)
+    def _on_cad_extrusion_changed(self, _value: float) -> None:
+        if self._loading_geometry or self._cad_loading:
+            return
+        if self._cad_inspection is not None and self._cad_inspection.is_2d:
+            self._rebuild_cad_from_inspection()
+
+    @Slot(int)
+    def _on_cad_body_changed(self, _index: int) -> None:
+        if self._loading_geometry or self._cad_loading:
+            return
+        if self._cad_inspection is not None and not self._cad_inspection.is_2d:
+            self._rebuild_cad_from_inspection()
+
+    @Slot(float)
+    def _on_cad_factor_changed(self, _value: float) -> None:
+        if self._loading_geometry or self._cad_loading:
+            return
+        if self._cad_inspection is not None:
+            if self._cad_inspection.is_2d and float(self.geom_cad_ext_spin.value()) <= 0.0:
+                return
+            self._rebuild_cad_from_inspection()
+        else:
+            self._update_geometry_preview()
+
+    def _rebuild_cad_from_inspection(self) -> None:
+        inspection = self._cad_inspection
+        if inspection is None:
+            return
+        ext = float(self.geom_cad_ext_spin.value())
+        if inspection.is_2d and ext <= 0.0:
+            self._cad_spec_template = None
+            self._cad_pending_inspection = inspection
+            self._cad_notes = list(inspection.notes or [])
+            self._loading_geometry = True
+            try:
+                self._show_cad_pending(inspection)
+            finally:
+                self._loading_geometry = False
+            self._refresh_cad_control_states()
+            self._update_geometry_preview()
+            return
+        body_index = None
+        if inspection.source_type == "step":
+            data = self.geom_cad_body_combo.currentData()
+            body_index = data if isinstance(data, int) else None
+        thick = float(self.geom_thick_spin.value())
+        try:
+            result = workpiece_from_inspection(
+                inspection,
+                extrusion_mm=ext if inspection.is_2d else None,
+                body_index=body_index,
+                densidade_kg_m3=float(self.geom_density_spin.value()),
+                material_liga=self.geom_material_edit.text().strip() or "SAE_4140",
+                fator_forma_secao=float(self.geom_cad_factor_spin.value()),
+                secao_override_mm=thick if thick > 0.0 else None,
+            )
+        except (CadLoadError, ValueError) as exc:
+            self.geom_cad_summary_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
+            self.geom_cad_summary_label.setText(f"Não foi possível calcular a peça: {exc}")
+            return
+        self._apply_cad_result(result, new_import=False)
 
     def _panel_workpiece(self) -> WorkpieceSpec:
         di = float(self.geom_diam_int_spin.value())
@@ -674,19 +1308,46 @@ class MainWindow(QMainWindow):
         thick = float(self.geom_thick_spin.value())
         vol = float(self.geom_volume_spin.value())
         mass = float(self.geom_mass_spin.value())
-        spec = WorkpieceSpec(
-            material_liga=self.geom_material_edit.text().strip(),
-            geometria=str(self.geom_type_combo.currentData() or "cilindro_solido"),
-            diametro_mm=float(self.geom_diam_spin.value()),
-            diametro_interno_mm=di if di > 0.0 else None,
-            comprimento_mm=float(self.geom_len_spin.value()),
-            largura_mm=width if width > 0.0 else None,
-            altura_mm=height if height > 0.0 else None,
-            volume_mm3=vol if vol > 0.0 else None,
-            espessura_secao_mm=thick if thick > 0.0 else None,
-            densidade_kg_m3=float(self.geom_density_spin.value()),
-            massa_kg=mass if mass > 0.0 else None,
-        )
+        geom = str(self.geom_type_combo.currentData() or "cilindro_solido")
+        template = self._cad_spec_template
+        if template is not None and template.is_cad and geom == "custom":
+            spec = WorkpieceSpec(
+                material_liga=self.geom_material_edit.text().strip(),
+                geometria="custom",
+                diametro_mm=float(self.geom_diam_spin.value()),
+                diametro_interno_mm=di if di > 0.0 else None,
+                comprimento_mm=float(self.geom_len_spin.value()),
+                largura_mm=width if width > 0.0 else None,
+                altura_mm=height if height > 0.0 else None,
+                volume_mm3=float(template.volume_mm3) if template.volume_mm3 is not None else None,
+                espessura_secao_mm=thick if thick > 0.0 else None,
+                densidade_kg_m3=float(self.geom_density_spin.value()),
+                massa_kg=mass if mass > 0.0 else None,
+                gain_profile=template.gain_profile,
+                source_type=template.source_type,
+                source_path=template.source_path,
+                hash_sha256=template.hash_sha256,
+                unidade_entrada=template.unidade_entrada,
+                extrusao_mm=template.extrusao_mm,
+                area_2d_mm2=template.area_2d_mm2,
+                area_superficial_cm2=template.area_superficial_cm2,
+                bbox_mm=template.bbox_mm,
+                fator_forma_secao=float(self.geom_cad_factor_spin.value()),
+            )
+        else:
+            spec = WorkpieceSpec(
+                material_liga=self.geom_material_edit.text().strip(),
+                geometria=geom,
+                diametro_mm=float(self.geom_diam_spin.value()),
+                diametro_interno_mm=di if di > 0.0 else None,
+                comprimento_mm=float(self.geom_len_spin.value()),
+                largura_mm=width if width > 0.0 else None,
+                altura_mm=height if height > 0.0 else None,
+                volume_mm3=vol if vol > 0.0 else None,
+                espessura_secao_mm=thick if thick > 0.0 else None,
+                densidade_kg_m3=float(self.geom_density_spin.value()),
+                massa_kg=mass if mass > 0.0 else None,
+            )
         spec.validated()
         return spec
 
@@ -724,7 +1385,10 @@ class MainWindow(QMainWindow):
         if profile is None:
             self.geom_info_label.setText("—")
             self.geom_preview_label.setText("—")
+            self._refresh_cad_control_states()
             return
+        pending = self._cad_pending_inspection
+        spec: WorkpieceSpec | None = None
         try:
             spec = self._panel_workpiece()
             info = (
@@ -738,11 +1402,39 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             self.geom_info_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
             self.geom_info_label.setText(f"Peça inválida: {exc}")
+        if pending is not None:
+            self.geom_info_label.setStyleSheet("color: #e8590c; font-size: 11px;")
+            self.geom_info_label.setText(
+                "Peça 2D aguardando extrusão em mm — volume, massa e seção serão calculados ao informar o valor."
+            )
+        elif spec is not None:
+            self._set_origin_label(spec)
+            notes = " • ".join(self._cad_notes)
+            if spec.is_cad:
+                text = spec.cad_metrics_summary_pt() + (f" • {notes}" if notes else "")
+                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setText(text)
+            elif self._cad_spec_template is not None and self._cad_spec_template.is_cad:
+                template = self._cad_spec_template
+                text = "CAD importado inativo (geometria manual selecionada): " + template.cad_metrics_summary_pt()
+                if notes:
+                    text += f" • {notes}"
+                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setText(text)
+            else:
+                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setText(
+                    "Importe um arquivo STL/STEP/DXF/SVG para calcular volume, área superficial, "
+                    "bbox, massa, S/V e seção crítica."
+                )
+        else:
+            self._set_origin_label(None)
         try:
             configured, result = self._configured_profile_and_preview(profile)
         except ValueError as exc:
             self.geom_preview_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
             self.geom_preview_label.setText(f"Prévia indisponível: {exc}")
+            self._refresh_cad_control_states()
             return
 
         base_segs = configured.segments
@@ -790,6 +1482,7 @@ class MainWindow(QMainWindow):
         lines.append(f"<b>Tempo total estimado (fases controladas): {format_duration_pt(result.total_duration_s)}</b>")
         self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
         self.geom_preview_label.setText("<br>".join(lines))
+        self._refresh_cad_control_states()
 
     @Slot(int)
     def _on_profile_selected(self, _index: int) -> None:
@@ -1175,6 +1868,10 @@ class MainWindow(QMainWindow):
         self.profile_edit_btn.setEnabled(idle_like)
         for widget in getattr(self, "_geom_widgets", []):
             widget.setEnabled(idle_like)
+        for widget in getattr(self, "_geom_cad_widgets", []):
+            widget.setEnabled(idle_like)
+        if idle_like:
+            self._refresh_cad_control_states()
 
         manual_ok = connected and state == FurnaceState.IDLE.value
         self.manual_check.setEnabled(manual_ok)
@@ -1269,6 +1966,19 @@ class MainWindow(QMainWindow):
         if not self.worker.wait(4000):
             self.worker.terminate()
             self.worker.wait(1000)
+        pending_cad_workers = []
+        current_cad_worker = getattr(self, "_cad_worker", None)
+        if current_cad_worker is not None:
+            pending_cad_workers.append(current_cad_worker)
+        pending_cad_workers.extend(getattr(self, "_cad_stale_workers", []))
+        for cad_worker in pending_cad_workers:
+            if cad_worker is not None and cad_worker.isRunning():
+                cad_worker.requestInterruption()
+                if not cad_worker.wait(3000):
+                    cad_worker.terminate()
+                    cad_worker.wait(1000)
+        if hasattr(self, "_cad_stale_workers"):
+            self._cad_stale_workers.clear()
         try:
             self._settings.setValue("layout/splitter", self.splitter.saveState())
             self._settings.sync()

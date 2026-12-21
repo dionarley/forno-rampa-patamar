@@ -33,7 +33,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 | Módulo | Responsabilidade |
 |---|---|
-| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom. |
+| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). |
 | `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`, `preview_curve()`. |
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`. |
 | `load_profiles.py` | `LoadGainProfile`, faixas padrão de ganhos/SSR por massa e `resolve_load_tuning()` para a peça ativa. |
@@ -55,6 +55,16 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   `modbus_crc16`. Ver `docs/esquemas.md`.
 - `headless_sim.py`: CLI de simulação offline reutilizando `ControlEngine` e o
   simulador (sem Qt).
+- `cad_loader.py`: parsers isolados para CAD → `WorkpieceSpec` + `CadPreview` +
+  `CadInspection`. STL via `trimesh` (validação `watertight`, winding e volume > 0),
+  DXF via `ezdxf` (polilinhas, círculos, elipses, splines, cadeias de linhas/arcos,
+  blocos `INSERT`), SVG com parser XML nativo (`circle`, `ellipse`, `rect`,
+  `polygon`, `polyline`, `path` com M/L/H/V/C/S/Q/T/A/Z e transforms), ambos 2D com
+  área líquida por par-ímpar (externo − ilhas) e extrusão obrigatória em mm; STEP via
+  backend opcional `cadquery` ou `OCP`/`pythonocc-core` (corpo único ou soma), com
+  `CadMissingDependencyError` quando ausente. Normaliza unidades (`mm`, `cm`, `in`,
+  `px` só SVG), gera hash SHA-256 e preview 2D leve. `workpiece_from_inspection()`
+  permite recalcular a peça (extrusão, corpo, fator) sem reler o arquivo.
 
 ### `storage/`
 
@@ -70,9 +80,16 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
   agenda `check_interrupted_session()`.
-- `main_window.py`: painel esquerdo (conexão, perfil, peça/geometria e massa com prévia
-  recalculada/diffs e segmentos ajustados, execução, PID/SSR, override manual, log),
-  barra de telemetria, banner de falha e abas (gráfico ao vivo e editor).
+- `main_window.py`: painel esquerdo (conexão, perfil, peça/geometria e massa com
+  subgrupo de importação CAD — botão, unidade, extrusão 2D, fator de forma, corpo STEP,
+  indicador de origem, resumo numérico e preview —, prévia recalculada/diffs e
+  segmentos ajustados, execução, PID/SSR, override manual, log), barra de telemetria,
+  banner de falha e abas (gráfico ao vivo e editor).
+- `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread
+  da UI; para 2D sem extrusão emite `inspected` (aguarda o campo de extrusão), senão
+  `loaded` com `CadLoadResult` ou `failed` com a mensagem de erro.
+- `cad_preview.py`: `CadPreviewWidget` — desenha os contornos 2D em `QPainter` com
+  escala automática e rótulo/dimensões (sem OpenGL).
 - `plot.py`: `FurnacePlot` em `QPainter` — PV, SP tracejado, duty com preenchimento e
   eixo direito 0–100 %, marcadores de segmento/transição, zoom com roda, pan com
   arraste, duplo clique volta ao acompanhamento ao vivo. Mantém todos os pontos em

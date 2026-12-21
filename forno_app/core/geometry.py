@@ -4,13 +4,20 @@ A geometria entra no escalonamento de perfis (``profile_scaler``) por meio de
 duas grandezas físicas principais:
 
 * ``espessura_secao_mm`` / ``secao_critica_in`` — distância característica de
-  difusão térmica até o núcleo.  Para um cilindro sólido é o raio (D/2); para
-  um tubo é a espessura da parede ((D - d)/2); para um bloco é metade da menor
-  dimensão.  Pode ser informada explicitamente para geometrias ``custom`` ou
-  para sobrescrever a convenção geométrica.
+  difusão térmica até o núcleo.  Para geometrias manuais: cilindro sólido é o
+  raio (D/2); tubo é a espessura da parede ((D - d)/2); bloco é metade da
+  menor dimensão.  Para peças importadas de CAD (STL/STEP/DXF/SVG) é estimada
+  por ``fator_forma_secao * volume / área_superficial`` (ou meia menor
+  dimensão da bbox como fallback), sempre sobrescrevível por
+  ``espessura_secao_mm`` / ``secao_critica_override_mm``.
 * ``massa_efetiva_kg`` / ``massa_termica_relativa`` — massa da carga (calculada
-  pelo volume e densidade, ou sobrescrita explicitamente), usada para limitar
-  a taxa de rampa/resfriamento e escalar limites de segurança/PID.
+  por ``volume_cm3 * densidade_g_cm3 / 1000``, ou sobrescrita explicitamente),
+  usada para limitar a taxa de rampa/resfriamento e escalar limites de
+  segurança/PID.
+
+Os parsers de arquivos CAD ficam isolados em ``forno_app/io/cad_loader.py``;
+este módulo apenas armazena a origem e as métricas já normalizadas (mm, cm³,
+cm² e kg).
 """
 
 from __future__ import annotations
@@ -22,14 +29,38 @@ from typing import Any
 INCH_MM = 25.4
 DEFAULT_DENSITY_KG_M3 = 7850.0  # aços liga / aço-carbono
 REFERENCE_MASS_KG = 1.0         # massa de referência para inércia relativa
+DEFAULT_SHAPE_FACTOR = 2.0      # seção crítica ≈ fator × volume / área superficial
+PX_TO_MM = 25.4 / 96.0          # CSS px a 96 dpi
 
 GEOMETRY_TYPES: tuple[str, ...] = ("cilindro_solido", "tubo_oco", "bloco", "custom")
+CAD_SOURCE_TYPES: tuple[str, ...] = ("manual", "stl", "step", "dxf", "svg")
+CAD_UNITS: tuple[str, ...] = ("mm", "cm", "in", "px")
+UNIT_TO_MM: dict[str, float] = {
+    "mm": 1.0,
+    "cm": 10.0,
+    "in": INCH_MM,
+    "px": PX_TO_MM,
+}
+UNIT_LABELS_PT: dict[str, str] = {
+    "mm": "mm",
+    "cm": "cm",
+    "in": "in (polegadas)",
+    "px": "px (96 dpi)",
+}
 
 GEOMETRY_LABELS_PT: dict[str, str] = {
     "cilindro_solido": "Cilindro sólido (eixo/barrar)",
     "tubo_oco": "Tubo oco (parede)",
     "bloco": "Bloco / seção retangular",
-    "custom": "Personalizado",
+    "custom": "Personalizado / CAD",
+}
+
+CAD_SOURCE_LABELS_PT: dict[str, str] = {
+    "manual": "entrada manual",
+    "stl": "STL",
+    "step": "STEP",
+    "dxf": "DXF",
+    "svg": "SVG",
 }
 
 
@@ -55,6 +86,35 @@ def _as_optional_float(value: Any, name: str) -> float | None:
     return result
 
 
+def _as_optional_str(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _parse_bbox(value: Any) -> tuple[float, float, float] | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, (list, tuple)) and len(value) == 3:
+        dims = tuple(_as_optional_float(v, "bbox_mm") for v in value)
+        if any(d is None for d in dims):
+            raise ValueError("bbox_mm exige três dimensões")
+        return tuple(float(d) for d in dims)  # type: ignore[arg-type]
+    if isinstance(value, dict):
+        x = _as_optional_float(value.get("x"), "bbox_mm.x")
+        y = _as_optional_float(value.get("y"), "bbox_mm.y")
+        z = _as_optional_float(value.get("z"), "bbox_mm.z")
+        if x is None or y is None or z is None:
+            raise ValueError("bbox_mm exige x, y e z")
+        return (x, y, z)
+    raise ValueError("bbox_mm deve ser [x, y, z]")
+
+
+def _opt_round(value: float | None, ndigits: int = 6) -> float | None:
+    return round(float(value), ndigits) if value is not None else None
+
+
 @dataclass
 class WorkpieceSpec:
     """Geometria, liga e massa da peça carregada no forno."""
@@ -76,6 +136,17 @@ class WorkpieceSpec:
     # Nome de um perfil de ganhos específico (opcional).
     gain_profile: str | None = None
 
+    # ---- origem e métricas derivadas de CAD (opcionais) ---------------------
+    source_type: str = "manual"          # manual | stl | step | dxf | svg
+    source_path: str | None = None       # caminho local do arquivo importado
+    hash_sha256: str | None = None       # hash do arquivo no momento da importação
+    unidade_entrada: str = "mm"          # mm | cm | in | px (SVG)
+    extrusao_mm: float | None = None     # profundidade/comprimento para DXF/SVG
+    area_2d_mm2: float | None = None     # área líquida do perfil 2D (externo − furos)
+    area_superficial_cm2: float | None = None
+    bbox_mm: tuple[float, float, float] | None = None
+    fator_forma_secao: float = DEFAULT_SHAPE_FACTOR
+
     # ---- geometria efetiva --------------------------------------------------
     @property
     def _bloco_lado_a_mm(self) -> float:
@@ -85,10 +156,22 @@ class WorkpieceSpec:
     def _bloco_lado_b_mm(self) -> float:
         return float(self.altura_mm) if self.altura_mm is not None else float(self.diametro_mm)
 
+    @property
+    def is_cad(self) -> bool:
+        return self.source_type in ("stl", "step", "dxf", "svg")
+
+    @property
+    def is_2d_cad(self) -> bool:
+        return self.source_type in ("dxf", "svg")
+
     def volume_calculado_mm3(self) -> float:
         geom = self.geometria
         if geom == "custom":
-            return float(self.volume_mm3) if self.volume_mm3 is not None else 0.0
+            if self.volume_mm3 is not None:
+                return float(self.volume_mm3)
+            if _finite_positive(self.area_2d_mm2) and _finite_positive(self.extrusao_mm):
+                return float(self.area_2d_mm2) * float(self.extrusao_mm)
+            return 0.0
         if geom == "cilindro_solido":
             d = float(self.diametro_mm)
             return math.pi * (d ** 2) / 4.0 * float(self.comprimento_mm)
@@ -101,10 +184,31 @@ class WorkpieceSpec:
         return 0.0
 
     @property
-    def espessura_secao_efetiva_mm(self) -> float:
-        """Distância característica de difusão térmica até o núcleo (mm)."""
-        if self.espessura_secao_mm is not None:
-            return float(self.espessura_secao_mm)
+    def volume_cm3(self) -> float:
+        """Volume real (malha/sólido CAD ou ``area_2d_mm2 * extrusao_mm``) em cm³."""
+        return self.volume_calculado_mm3() / 1000.0
+
+    @property
+    def area_superficial_mm2(self) -> float | None:
+        if self.area_superficial_cm2 is None:
+            return None
+        return float(self.area_superficial_cm2) * 100.0
+
+    @property
+    def razao_sv_cm(self) -> float | None:
+        """Razão superfície/volume (S/V) em cm⁻¹, usada para troca térmica."""
+        if self.area_superficial_cm2 is None:
+            return None
+        vol = self.volume_cm3
+        if not (vol > 0.0 and math.isfinite(vol)):
+            return None
+        return float(self.area_superficial_cm2) / vol
+
+    @property
+    def razao_superficie_volume_cm_inv(self) -> float | None:
+        return self.razao_sv_cm
+
+    def _secao_manual_convencional_mm(self) -> float:
         geom = self.geometria
         if geom == "cilindro_solido":
             return float(self.diametro_mm) / 2.0
@@ -117,14 +221,50 @@ class WorkpieceSpec:
         return float(self.diametro_mm) / 2.0
 
     @property
+    def secao_critica_estimada_mm(self) -> float:
+        """Seção crítica estimada (mm), ignorando eventual override manual.
+
+        Para CAD: ``fator_forma_secao * volume / área_superficial`` (unidades em
+        mm); se a área não estiver disponível, usa metade da menor dimensão da
+        bbox.  Para geometria manual, mantém a convenção geométrica histórica.
+        """
+        if self.is_cad:
+            vol_mm3 = self.volume_calculado_mm3()
+            area_mm2 = self.area_superficial_mm2
+            if area_mm2 is not None and area_mm2 > 0.0 and vol_mm3 > 0.0:
+                return float(self.fator_forma_secao) * vol_mm3 / area_mm2
+            if self.bbox_mm is not None:
+                dims = [float(d) for d in self.bbox_mm if _finite_positive(d)]
+                if dims:
+                    return min(dims) / 2.0
+        return self._secao_manual_convencional_mm()
+
+    @property
+    def secao_critica_override_mm(self) -> float | None:
+        """Override manual da seção crítica (alias de ``espessura_secao_mm``)."""
+        return float(self.espessura_secao_mm) if self.espessura_secao_mm is not None else None
+
+    @property
+    def espessura_secao_efetiva_mm(self) -> float:
+        """Distância característica de difusão térmica até o núcleo (mm)."""
+        if self.espessura_secao_mm is not None:
+            return float(self.espessura_secao_mm)
+        return self.secao_critica_estimada_mm
+
+    @property
+    def secao_critica_mm(self) -> float:
+        """Seção crítica efetiva em mm (override manual ou estimativa CAD/geométrica)."""
+        return self.espessura_secao_efetiva_mm
+
+    @property
     def secao_critica_in(self) -> float:
         """Seção crítica em polegadas (regra de encharque dos perfis)."""
-        return self.espessura_secao_efetiva_mm / INCH_MM
+        return self.secao_critica_mm / INCH_MM
 
     @property
     def massa_calculada_kg(self) -> float:
-        vol_mm3 = self.volume_calculado_mm3()
-        return vol_mm3 * float(self.densidade_kg_m3) * 1e-9
+        # volume_cm3 [cm³] × densidade [g/cm³] / 1000 = massa [kg]
+        return self.volume_cm3 * (float(self.densidade_kg_m3) / 1000.0) / 1000.0
 
     @property
     def massa_efetiva_kg(self) -> float:
@@ -156,12 +296,48 @@ class WorkpieceSpec:
             errors.append(
                 f"geometria {self.geometria!r} inválida (use {', '.join(GEOMETRY_TYPES)})"
             )
+        if self.source_type not in CAD_SOURCE_TYPES:
+            errors.append(
+                f"source_type {self.source_type!r} inválido (use {', '.join(CAD_SOURCE_TYPES)})"
+            )
+        if self.unidade_entrada not in CAD_UNITS:
+            errors.append(
+                f"unidade_entrada {self.unidade_entrada!r} inválida (use {', '.join(CAD_UNITS)})"
+            )
+        elif self.unidade_entrada == "px" and self.source_type != "svg":
+            errors.append("unidade_entrada 'px' só é aplicável a arquivos SVG")
         if not _finite_positive(self.densidade_kg_m3):
             errors.append("densidade_kg_m3 deve ser finita e > 0")
         if self.densidade_kg_m3 is not None and (
             not math.isfinite(float(self.densidade_kg_m3)) or not (100.0 <= float(self.densidade_kg_m3) <= 25000.0)
         ):
             errors.append("densidade_kg_m3 fora da faixa plausível [100, 25000] kg/m³")
+        if not _finite_positive(self.fator_forma_secao):
+            errors.append("fator_forma_secao deve ser finito e > 0")
+
+        if self.extrusao_mm is not None and not _finite_positive(self.extrusao_mm):
+            errors.append("extrusao_mm deve ser > 0 quando informado")
+        if self.area_2d_mm2 is not None and not _finite_positive(self.area_2d_mm2):
+            errors.append("area_2d_mm2 deve ser > 0 quando informada")
+        if self.area_superficial_cm2 is not None and not _finite_positive(self.area_superficial_cm2):
+            errors.append("area_superficial_cm2 deve ser > 0 quando informada")
+        if self.bbox_mm is not None:
+            try:
+                dims = tuple(float(d) for d in self.bbox_mm)
+            except (TypeError, ValueError):
+                dims = ()
+            if len(dims) != 3 or any(not math.isfinite(d) or d <= 0.0 for d in dims):
+                errors.append("bbox_mm deve ter três dimensões finitas e > 0")
+        if self.source_type in ("dxf", "svg"):
+            if not _finite_positive(self.extrusao_mm):
+                errors.append("peça importada de DXF/SVG exige extrusao_mm > 0")
+            if not _finite_positive(self.area_2d_mm2):
+                errors.append("peça importada de DXF/SVG exige area_2d_mm2 > 0")
+        if self.source_type in ("stl", "step"):
+            if not _finite_positive(self.volume_mm3):
+                errors.append("peça importada de STL/STEP exige volume_mm3 > 0")
+            if self.area_superficial_cm2 is not None and not _finite_positive(self.area_superficial_cm2):
+                errors.append("area_superficial_cm2 deve ser > 0 quando informada")
 
         geom = self.geometria
         if geom in ("cilindro_solido", "tubo_oco"):
@@ -188,14 +364,25 @@ class WorkpieceSpec:
         elif geom == "custom":
             if self.volume_mm3 is not None and not _finite_positive(self.volume_mm3):
                 errors.append("volume_mm3 deve ser > 0 quando informado")
-            if not self.massa_override and not _finite_positive(self.volume_mm3):
-                errors.append("geometria custom exige volume_mm3 ou massa_kg de sobrescrita")
+            has_volume = _finite_positive(self.volume_mm3) or (
+                _finite_positive(self.area_2d_mm2) and _finite_positive(self.extrusao_mm)
+            )
+            if not self.massa_override and not has_volume:
+                errors.append("geometria custom exige volume_mm3 (ou area_2d_mm2 × extrusao_mm) ou massa_kg de sobrescrita")
 
         if self.espessura_secao_mm is not None:
             if not _finite_positive(self.espessura_secao_mm):
                 errors.append("espessura_secao_mm deve ser > 0 quando informada")
-        elif geom == "custom" and not _finite_positive(self.diametro_mm):
-            errors.append("geometria custom exige espessura_secao_mm (ou diametro_mm como fallback)")
+        else:
+            try:
+                estimated = float(self.secao_critica_estimada_mm)
+            except (TypeError, ValueError):
+                estimated = 0.0
+            if not (_finite_positive(estimated) and math.isfinite(estimated)):
+                errors.append(
+                    "seção crítica não pôde ser estimada: informe espessura_secao_mm "
+                    "(override manual) ou área superficial/bbox do CAD"
+                )
 
         if self.massa_kg is not None:
             if not _finite_positive(self.massa_kg):
@@ -203,9 +390,13 @@ class WorkpieceSpec:
         if not errors:
             if not (self.massa_efetiva_kg > 0.0 and math.isfinite(self.massa_efetiva_kg)):
                 errors.append("massa efetiva resultou inválida (<= 0)")
-            if not (self.espessura_secao_efetiva_mm > 0.0 and math.isfinite(self.espessura_secao_efetiva_mm)):
+            if not (self.secao_critica_efetiva_mm > 0.0 and math.isfinite(self.secao_critica_efetiva_mm)):
                 errors.append("espessura de seção efetiva resultou inválida (<= 0)")
         return errors
+
+    @property
+    def secao_critica_efetiva_mm(self) -> float:
+        return self.espessura_secao_efetiva_mm
 
     def validated(self) -> "WorkpieceSpec":
         errors = self.validate()
@@ -239,6 +430,23 @@ class WorkpieceSpec:
             "secao_critica_in": round(float(self.secao_critica_in), 6),
             "massa_termica_relativa": round(float(self.massa_termica_relativa), 6),
             "gain_profile": self.gain_profile,
+            # ---- origem e métricas CAD -------------------------------------
+            "source_type": self.source_type,
+            "source_path": self.source_path,
+            "hash_sha256": self.hash_sha256,
+            "unidade_entrada": self.unidade_entrada,
+            "extrusao_mm": _opt_round(self.extrusao_mm),
+            "area_2d_mm2": _opt_round(self.area_2d_mm2),
+            "area_superficial_cm2": _opt_round(self.area_superficial_cm2),
+            "bbox_mm": (
+                [round(float(v), 6) for v in self.bbox_mm] if self.bbox_mm is not None else None
+            ),
+            "fator_forma_secao": round(float(self.fator_forma_secao), 6),
+            "secao_critica_override_mm": _opt_round(self.espessura_secao_mm, 4),
+            "secao_critica_mm": round(float(self.secao_critica_mm), 4),
+            "secao_critica_estimada_mm": round(float(self.secao_critica_estimada_mm), 4),
+            "volume_cm3": round(float(self.volume_cm3), 6),
+            "razao_sv_cm": _opt_round(self.razao_sv_cm, 6),
         }
 
     @classmethod
@@ -253,6 +461,17 @@ class WorkpieceSpec:
             if "massa_override" in data:
                 massa_override = bool(data.get("massa_override"))
                 massa_val = massa_val if massa_override else None
+            espessura_raw = data.get("espessura_secao_mm")
+            if espessura_raw is None and data.get("secao_critica_override_mm") is not None:
+                espessura_raw = data.get("secao_critica_override_mm")
+            source_type_raw = data.get("source_type", "manual")
+            source_type = str(source_type_raw) if source_type_raw not in (None, "") else "manual"
+            unit_raw = data.get("unidade_entrada", "mm")
+            unidade = str(unit_raw) if unit_raw not in (None, "") else "mm"
+            fator_raw = data.get("fator_forma_secao", DEFAULT_SHAPE_FACTOR)
+            fator = _as_optional_float(fator_raw, "fator_forma_secao")
+            if fator is None:
+                fator = DEFAULT_SHAPE_FACTOR
             spec = cls(
                 material_liga=str(data.get("material_liga", "SAE_4140")),
                 geometria=str(data.get("geometria", "cilindro_solido")),
@@ -262,7 +481,7 @@ class WorkpieceSpec:
                 largura_mm=_as_optional_float(data.get("largura_mm"), "largura_mm"),
                 altura_mm=_as_optional_float(data.get("altura_mm"), "altura_mm"),
                 volume_mm3=_as_optional_float(data.get("volume_mm3"), "volume_mm3"),
-                espessura_secao_mm=_as_optional_float(data.get("espessura_secao_mm"), "espessura_secao_mm"),
+                espessura_secao_mm=_as_optional_float(espessura_raw, "espessura_secao_mm"),
                 densidade_kg_m3=_as_optional_float(
                     data.get("densidade_kg_m3", DEFAULT_DENSITY_KG_M3), "densidade_kg_m3"
                 )
@@ -271,6 +490,17 @@ class WorkpieceSpec:
                 gain_profile=(
                     str(data.get("gain_profile")) if data.get("gain_profile") not in (None, "") else None
                 ),
+                source_type=source_type,
+                source_path=_as_optional_str(data.get("source_path")),
+                hash_sha256=_as_optional_str(data.get("hash_sha256")),
+                unidade_entrada=unidade,
+                extrusao_mm=_as_optional_float(data.get("extrusao_mm"), "extrusao_mm"),
+                area_2d_mm2=_as_optional_float(data.get("area_2d_mm2"), "area_2d_mm2"),
+                area_superficial_cm2=_as_optional_float(
+                    data.get("area_superficial_cm2"), "area_superficial_cm2"
+                ),
+                bbox_mm=_parse_bbox(data.get("bbox_mm")),
+                fator_forma_secao=fator,
             )
         except (TypeError, ValueError) as exc:
             raise ValueError(f"workpiece inválido: {exc}") from exc
@@ -279,7 +509,44 @@ class WorkpieceSpec:
 
     def summary_pt(self) -> str:
         section = self.espessura_secao_efetiva_mm
-        return (
+        text = (
             f"{self.material_liga} — {GEOMETRY_LABELS_PT.get(self.geometria, self.geometria)} — "
             f"massa {self.massa_efetiva_kg:.3f} kg — seção {section:.1f} mm ({self.secao_critica_in:.3f} in)"
         )
+        if self.source_type != "manual":
+            text += f" — CAD {CAD_SOURCE_LABELS_PT.get(self.source_type, self.source_type.upper())}"
+        return text
+
+    def cad_metrics_summary_pt(self) -> str:
+        """Resumo numérico das métricas (bbox, volume, área, massa, S/V, seção)."""
+        parts: list[str] = []
+        if self.bbox_mm is not None:
+            x, y, z = self.bbox_mm
+            parts.append(f"bbox {x:.1f} × {y:.1f} × {z:.1f} mm")
+        parts.append(f"volume {self.volume_cm3:.3f} cm³")
+        if self.area_superficial_cm2 is not None:
+            parts.append(f"área superficial {self.area_superficial_cm2:.2f} cm²")
+        if self.razao_sv_cm is not None:
+            parts.append(f"S/V {self.razao_sv_cm:.3f} cm⁻¹")
+        parts.append(f"massa {self.massa_efetiva_kg:.3f} kg")
+        parts.append(f"seção crítica {self.secao_critica_mm:.2f} mm ({self.secao_critica_in:.3f} in)")
+        if self.is_cad:
+            parts.append(
+                "seção: override manual"
+                if self.espessura_secao_mm is not None
+                else f"seção: estimada (fator {self.fator_forma_secao:g}×V/A)"
+            )
+        return " • ".join(parts)
+
+    def origin_label_pt(self) -> str:
+        """Indicador curto de origem para a UI."""
+        if self.source_type == "manual":
+            return "Origem: entrada manual (geometria informada nos campos)"
+        label = CAD_SOURCE_LABELS_PT.get(self.source_type, self.source_type.upper())
+        if self.espessura_secao_mm is not None:
+            text = f"Origem: override manual da seção crítica (base CAD {label})"
+        else:
+            text = f"Origem: calculado via CAD ({label})"
+        if self.massa_override:
+            text += " • massa: override manual"
+        return text

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import glob
+import math
 import os
 import tempfile
 import time
@@ -219,6 +220,131 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(result_off.adjusted_segments, [])
         w.geom_scale_check.setChecked(True)
         self.app.processEvents()
+
+    def test_cad_import_panel_async_2d_and_override_indicator(self) -> None:
+        import json
+
+        from forno_app.io.cad_loader import file_sha256
+
+        w = self.window
+        tmp = Path(self.tmp.name)
+
+        # --- STL fechado (cubo 10×20×30 mm) via worker assíncrono ---------------
+        import trimesh
+
+        stl_path = tmp / "cubo.stl"
+        trimesh.creation.box(extents=(10.0, 20.0, 30.0)).export(str(stl_path))
+        w._start_cad_load(stl_path, unit="mm", new_import=True)
+        self.assertTrue(w._cad_loading)
+        self.assertFalse(w.geom_cad_import_btn.isEnabled())
+        self.assertTrue(
+            _wait(self.app, lambda: (not w._cad_loading) and w._cad_spec_template is not None, 8.0),
+            w.geom_cad_summary_label.text(),
+        )
+        self.assertEqual(w.geom_type_combo.currentData(), "custom")
+        self.assertFalse(w.geom_volume_spin.isEnabled())   # volume vem do CAD
+        self.assertFalse(w.geom_cad_ext_spin.isEnabled())  # 3D não usa extrusão
+        self.assertFalse(w.geom_cad_body_combo.isVisible())  # não é STEP multi-corpo
+        origin = w.geom_cad_origin_label.text()
+        self.assertIn("calculado via CAD", origin)
+        self.assertIn("STL", origin)
+        summary = w.geom_cad_summary_label.text()
+        for token in ("bbox", "volume", "área superficial", "S/V", "massa", "seção crítica"):
+            self.assertIn(token, summary)
+        self.assertIn(file_sha256(stl_path)[:12], w.geom_cad_file_label.text())
+        preview = w.geom_cad_preview.preview()
+        self.assertIsNotNone(preview)
+        self.assertGreaterEqual(len(preview.loops), 1)
+
+        spec = w._panel_workpiece()
+        self.assertEqual(spec.source_type, "stl")
+        self.assertAlmostEqual(spec.volume_cm3, 6.0, places=4)
+        self.assertAlmostEqual(spec.massa_efetiva_kg, 0.0471, places=4)
+        self.assertAlmostEqual(spec.bbox_mm[2], 30.0, places=4)
+
+        # Override manual da seção alterna o indicador visual.
+        w.geom_thick_spin.setValue(8.0)
+        self.app.processEvents()
+        self.assertIn("override manual", w.geom_cad_origin_label.text())
+        self.assertAlmostEqual(w._panel_workpiece().secao_critica_mm, 8.0)
+        w.geom_thick_spin.setValue(0.0)
+        self.app.processEvents()
+        self.assertIn("calculado via CAD", w.geom_cad_origin_label.text())
+        self.assertAlmostEqual(
+            w._panel_workpiece().secao_critica_mm, 2.0 * 6000.0 / 2200.0, places=4
+        )
+
+        # --- DXF 2D em anel: aguarda extrusão, habilita campo 2D ----------------
+        import ezdxf
+
+        dxf_path = tmp / "anel.dxf"
+        doc = ezdxf.new("R2010")
+        msp = doc.modelspace()
+        msp.add_circle((0.0, 0.0), 20.0)
+        msp.add_circle((0.0, 0.0), 10.0)
+        doc.saveas(str(dxf_path))
+        w._start_cad_load(dxf_path, unit="mm", new_import=True)
+        self.assertTrue(
+            _wait(
+                self.app,
+                lambda: (not w._cad_loading) and w._cad_pending_inspection is not None,
+                8.0,
+            ),
+            w.geom_cad_summary_label.text(),
+        )
+        self.assertTrue(w.geom_cad_ext_spin.isEnabled())
+        self.assertIn("aguardando extrusão", w.geom_cad_origin_label.text().lower())
+        self.assertEqual(len(w.geom_cad_preview.preview().loops), 2)
+        self.assertIn("área líquida", w.geom_cad_summary_label.text())
+
+        # Informar extrusão calcula volume/área/massa/seção a partir da inspeção 2D.
+        w.geom_cad_ext_spin.setValue(5.0)
+        self.app.processEvents()
+        self.assertIsNone(w._cad_pending_inspection)
+        spec2d = w._panel_workpiece()
+        self.assertEqual(spec2d.source_type, "dxf")
+        self.assertEqual(spec2d.extrusao_mm, 5.0)
+        self.assertAlmostEqual(spec2d.volume_mm3, math.pi * 300.0 * 5.0, delta=25.0)
+        self.assertEqual(spec2d.bbox_mm, (40.0, 40.0, 5.0))
+        self.assertIn("calculado via CAD (DXF)", w.geom_cad_origin_label.text())
+        self.assertIn("S/V", w.geom_cad_summary_label.text())
+        self.assertIn("seção crítica", w.geom_cad_summary_label.text())
+
+        # Voltar a extrusão a 0 retorna ao estado pendente (sem volume inventado).
+        w.geom_cad_ext_spin.setValue(0.0)
+        self.app.processEvents()
+        self.assertIsNotNone(w._cad_pending_inspection)
+        self.assertIn("aguardando extrusão", w.geom_cad_origin_label.text().lower())
+        w.geom_cad_ext_spin.setValue(5.0)
+        self.app.processEvents()
+        self.assertIsNone(w._cad_pending_inspection)
+
+        # Trocar unidade (in) relê o DXF em segundo plano e recalcula a peça.
+        prev_volume = w._panel_workpiece().volume_mm3
+        w.geom_cad_unit_combo.setCurrentIndex(w.geom_cad_unit_combo.findData("in"))
+        self.assertTrue(
+            _wait(
+                self.app,
+                lambda: (not w._cad_loading)
+                and w._cad_inspection is not None
+                and w._cad_inspection.unit == "in",
+                8.0,
+            )
+        )
+        spec_in = w._panel_workpiece()
+        self.assertEqual(spec_in.unidade_entrada, "in")
+        self.assertAlmostEqual(spec_in.volume_mm3 / prev_volume, 25.4 ** 2, places=3)
+        self.assertIn("unidade in", w.geom_cad_file_label.text())
+
+        # O perfil configurado carrega o workpiece CAD com metadados persistíveis.
+        w.geom_scale_check.setChecked(True)
+        self.app.processEvents()
+        configured, _ = w._configured_profile_and_preview(w.current_profile())
+        self.assertEqual(configured.workpiece.source_type, "dxf")
+        payload = json.loads(json.dumps(configured.workpiece.to_dict()))
+        self.assertEqual(payload["hash_sha256"], file_sha256(dxf_path))
+        self.assertEqual(payload["unidade_entrada"], "in")
+        self.assertEqual(payload["extrusao_mm"], 5.0)
 
     def test_profile_editor_loads_and_validates_saved_profile(self) -> None:
         from forno_app.core.profile import Profile

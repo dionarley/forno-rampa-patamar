@@ -86,10 +86,24 @@ forma atômica pelo `ProfileStore` (arquivo `.tmp` + `fsync` + `os.replace`).
 | `espessura_secao_mm` | number/null | mm | Se omitida: raio no cilindro, `(D−d)/2` no tubo, metade da menor dimensão no bloco. |
 | `densidade_kg_m3` | number | kg/m³ | Padrão `7850`. |
 | `massa_kg` + `massa_override` | number + bool | kg | Com `massa_override=true`, usa a massa informada; caso contrário calcula pelo volume × densidade. |
+| `source_type` | string | — | Origem: `manual` (padrão), `stl`, `step`, `dxf` ou `svg`. Peças CAD usam `geometria="custom"` com `volume_mm3` preenchido. |
+| `source_path` | string/null | — | Caminho local do arquivo no momento da importação (informativo; o arquivo não é relido ao abrir o perfil). |
+| `hash_sha256` | string/null | — | SHA-256 do arquivo CAD importado, para reprodutibilidade. |
+| `unidade_entrada` | string | — | `mm` (padrão), `cm`, `in`; `px` (25,4/96 mm) apenas para `svg`. |
+| `extrusao_mm` | number/null | mm | Profundidade/comprimento de extrusão; obrigatório (> 0) para `dxf`/`svg`. |
+| `area_2d_mm2` | number/null | mm² | Área líquida do perfil 2D (contorno externo − furos/ilhas). Obrigatória em `dxf`/`svg`. |
+| `area_superficial_cm2` | number/null | cm² | Área superficial do sólido (malha fechada, STEP ou `2×área + perímetro×extrusão`). |
+| `bbox_mm` | `[x,y,z]`/null | mm | Dimensões da caixa envolvente; em 2D, `z = extrusao_mm`. |
+| `fator_forma_secao` | number | — | Padrão `2.0`: seção crítica estimada = `fator × volume / área superficial` (mm). |
+| `secao_critica_override_mm` | number/null | mm | Alias informativo de `espessura_secao_mm` (override manual da seção). |
 
 Derivados (informativos no JSON): `massa_calculada_kg`, `espessura_secao_efetiva_mm`,
-`secao_critica_in` (`espessura_secao_efetiva_mm / 25,4`) e `massa_termica_relativa`
-(`massa_kg / 1 kg`). `gain_profile` (opcional) força um perfil de ganhos pelo nome.
+`secao_critica_in` (`espessura_secao_efetiva_mm / 25,4`), `secao_critica_mm`,
+`secao_critica_estimada_mm`, `volume_cm3`, `razao_sv_cm` (área superficial / volume) e
+`massa_termica_relativa` (`massa_kg / 1 kg`). `gain_profile` (opcional) força um perfil
+de ganhos pelo nome. Como todas as métricas calculadas e overrides ficam gravados no
+JSON, o perfil continua reproduzível mesmo se o arquivo CAD original for movido ou
+apagado.
 
 ### Bloco `scaling_policy`
 

@@ -1,0 +1,3 @@
+# Dependências obrigatórias + backend opcional para importar STEP/STP.
+-r requirements.txt
+cadquery>=2.4
