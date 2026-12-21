@@ -1,0 +1,219 @@
+# Segurança e comissionamento em bancada
+
+> ## ⚠️ Aviso importante
+>
+> - A rede elétrica **127/220 V é letal**. Qualquer montagem elétrica deve ser feita
+>   por pessoa habilitada, com a alimentação desligada e verificada.
+> - Este software é um **protótipo de código aberto, não certificado**, e **não
+>   substitui** proteção física independente nem laudo de conformidade.
+> - O forno **deve** possuir **corte físico independente** do aquecedor (contator com
+>   bobina comandada por termostato de segurança/limite independente), além de
+>   fusível/disjuntor, DR (dispositivo diferencial residual) e aterramento. O software
+>   pode falhar, o SSR pode entrar em curto, o computador pode travar — somente o corte
+>   físico garante a desenergização do aquecedor.
+> - Verifique as normas e exigências aplicáveis ao seu forno e instalação: proteção
+>   contra choque e sobreaquecimento (série **IEC/NBR 60335-1** e **IEC/NBR 60335-2-45**
+>   para fornos e aparelhos de aquecimento), plugue/tomada **NBR 14136**, requisitos
+>   **INMETRO** aplicáveis, além das normas de instalação elétrica local (NBR 5410) e
+>   de segurança contra incêndio.
+> - Nunca deixe o forno operando sem supervisão em ambiente doméstico/oficina sem as
+>   proteções independentes instaladas e testadas.
+
+---
+
+## 1. Camadas de proteção
+
+| Camada | O que faz | Onde está |
+|---|---|---|
+| 1. **Corte físico independente** | Termostato de segurança/limite independente (capilar ou bimetálico, contato **NC**, ajuste de disparo acima da máxima temperatura de trabalho e abaixo da temperatura de degradação do forno) em série com a bobina de um **contator** que alimenta o aquecedor. Quando o limite é atingido, o contator abre e só religa por rearme manual/queda da temperatura. | Painel elétrico (fora do software). |
+| 2. **Proteção de linha** | Disjuntor/fusível dimensionado para o condutor e o aquecedor; **DR** (ex.: 30 mA) na alimentação; tomada NBR 14136 com **terra** ligado à carcaça metálica; isolação e distâncias elétricas adequadas na caixa do SSR. | Instalação elétrica. |
+| 3. **SSR zero-crossing** | Chaveia o aquecedor sem arco; **pode falhar em curto** — por isso a camada 1 não pode ser dispensada. Dissipador dimensionado e proteção térmica do SSR. | Painel. |
+| 4. **Firmware/MCU** (opcional) | Watchdog de comunicação: se o mestre parar de enviar comandos Modbus válidos por > 2 s, o MCU desliga o SSR localmente. O firmware também pode ler o termopar e cortar o SSR em falha de sensor/sobretemperatura. | `firmware/` (camada complementar). |
+| 5. **Supervisão de software** (`SafetyMonitor`) | Detecta falhas de sensor/comunicação, frozen, runaway e sobretemperatura; força duty 0 % e entra em `FAULT` **travado** até confirmação manual. | `forno_app/core/safety.py` e `engine.py`. |
+| 6. **Operação** | Perfil com `max_temp_c` coerente, diálogos de confirmação (iniciar, avançar, abortar, resetar falha, override manual), aviso para conferir o corte físico. | UI. |
+
+O corte físico precisa ser **testado na prática** antes de operar o forno: simule uma
+sobretemperatura (ex.: reduza temporariamente o setpoint do termostato de limite ou
+aqueça em bancada com carga limitada) e confirme que o contator abre e o aquecedor é
+desenergizado, **mesmo com o SSR comandado em 100 %**.
+
+---
+
+## 2. Falhas detectadas pelo software
+
+Todas as falhas abaixo levam ao estado **`FAULT`** com **latch**: duty forçado a 0 %
+(`heater_on = False`), motivo registrado no CSV (`fault_code`), banner vermelho na UI
+com código e descrição, e **retomada travada** até o operador confirmar manualmente
+(botão **Resetar falha** → diálogo de confirmação). O perfil **não** é retomado
+automaticamente: o motor volta para `IDLE` e é necessário iniciar novamente.
+
+| Código | Condição de disparo | Observações |
+|---|---|---|
+| `SENSOR_OPEN` | Backend reporta termopar aberto (`fault="open"`; status Modbus = 1). | Também detectado como `SENSOR_RANGE` se o backend devolver `NaN` sem status. |
+| `SENSOR_SHORT` | Backend reporta termopar em curto (`fault="short"`; status Modbus = 2). | |
+| `SENSOR_RANGE` | Leitura `NaN`/`inf`, ou `pv < −10 °C`, ou `pv > 1250 °C`; status Modbus = 3. | Cobre fio solto/ruído extremo. |
+| `SENSOR_FREEZE` | Sensor sem variação (`|pv − pv_ref| < 0,5 °C`) por **120 s**, com duty anterior ≥ **50 %**, em `RAMP`, `SOAK` fora da banda (`sp − pv > 10 °C`), `HOLD` ou override manual. | Detecta termopar desconectado da câmara ou ADC travado sob potência. Não dispara em patamar estável. |
+| `THERMAL_RUNAWAY` (4a) | `pv > sp + 30 °C` por ≥ **10 s** em rampa de aquecimento ou patamar (`heating_watch`). | Ex.: SSR travado em curto, ganho excessivo, atraso grande. |
+| `THERMAL_RUNAWAY` (4b) | Em `COOL`/`DONE` com duty anterior ≤ 5 %, subida ≥ **8 °C** a partir do mínimo observado. | Ex.: SSR preso ligado ou fonte de calor externa. |
+| `OVERTEMP` | `pv > 1150 °C` (teto absoluto) ou `pv > max_temp_c do perfil + 20 °C`. | Limite de software; **não substitui** o termostato de limite. |
+| `COMM_LOSS` | Timeout, CRC inválido, exceção Modbus, eco inválido ou falha ao comandar o SSR; também exceção no backend. | `SerialModbusBackend` → `BackendError` → worker registra leitura `fault="comm"`. Se o forno continuar aquecendo por falha do SSR, o watchdog do MCU e o corte físico atuam. |
+
+### Ajuste dos limites
+
+Os limites ficam em `SafetyConfig` (`forno_app/core/safety.py`):
+
+| Parâmetro | Padrão | Uso em bancada |
+|---|---|---|
+| `valid_min_c`, `valid_max_c` | −10, 1250 °C | Faixa elétrica plausível do termopar. |
+| `hard_max_c` | 1150 °C | Teto absoluto do forno (deve ficar **abaixo** do termostato de limite físico). |
+| `overtemp_margin_c` | 20 °C | Margem sobre `max_temp_c` do perfil. |
+| `freeze_time_s`, `freeze_delta_c`, `freeze_min_duty_pct` | 120 s, 0,5 °C, 50 % | Teste em bancada: interrompa o termopar com o forno aquecendo e confirme o disparo. |
+| `runaway_rise_c`, `runaway_max_duty_pct` | 8 °C, 5 % | Teste com aquecedor desligado ou duty manual baixo. |
+| `sp_overshoot_margin_c`, `sp_overshoot_time_s` | 30 °C, 10 s | Deve acomodar o overshoot normal do forno real; se o seu forno tem muita inércia, aumente a margem **com cautela** (nunca acima do que o limite físico permite). |
+
+O ganho padrão do PID foi sintonizado no simulador; em forno real, valide primeiro
+em temperaturas baixas e com carga limitada.
+
+### Tempo de resposta e o que o software NÃO faz
+
+- O software **desliga o comando** (duty 0 %) imediatamente ao detectar falha, mas
+  **não corta a energia** do aquecedor: se o SSR estiver em curto ou o contator
+  colado, o aquecedor continua energizado. Por isso o corte físico independente é
+  obrigatório.
+- O software **não mede** a temperatura da carcaça, a corrente do aquecedor nem a
+  integridade do contator. Não há redundância de termopar: para maior segurança, use
+  um segundo termopar/limite dedicado ao corte físico.
+- Em queda de energia/reinício, o forno **não** é religado automaticamente; a UI
+  apenas oferece restaurar perfil e ganhos no editor (ver `docs/arquitetura.md`).
+
+---
+
+## 3. Boas práticas de montagem elétrica
+
+1. **Caixa elétrica fechada** com abertura apenas por ferramenta, aterramento da
+   carcaça e da resistência (se metálica), cabos com isolação adequada à temperatura
+   (dentro do forno use cabo para alta temperatura, ex.: silicone/fibra de vidro).
+2. **SSR**: zero-crossing, corrente nominal ≥ 1,5–2× a corrente do aquecedor,
+   dissipador generoso com pasta térmica, proteção térmica (termostato de 70–80 °C) ou
+   ventilação; fusível rápido/semiconductor se recomendado pelo fabricante.
+3. **Contator** com bobina na tensão da rede e contatos dimensionados para a carga;
+   bobina comandada pelo **termostato de limite independente (NC)** — não passe o
+   contato do limite pelo microcontrolador. O contator é a última barreira; o SSR
+   pode ficar em série com ele.
+4. **Termopar**: tipo K (ou adequado ao forno), junta dentro da câmara o mais perto
+   possível da carga, cabo compensado, entrada diferencial/amplificador adequado,
+   filtro e proteção contra ruído; **verifique a polaridade** e a referência de junta
+   fria. Teste com gelo (0 °C) e água fervente (~100 °C conforme altitude).
+5. **Separação de cabeamento**: cabos do termopar (sinal) longe dos cabos de potência;
+   use malha/shield aterrado em um único ponto.
+6. **Tomada NBR 14136** compatível com a corrente; DR de 30 mA; disjuntor dedicado.
+7. **Primeira energização** com o aquecedor desconectado ou com **lâmpada em série**
+   (limita a corrente) / autotransformador: valide comandos, leituras, failsafe e o
+   corte físico antes de aplicar potência total.
+
+---
+
+## 4. Roteiro de comissionamento em bancada
+
+Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultados.
+
+### Etapa 0 — Revisão sem energia
+
+- [ ] Conferir o esquema elétrico: Fase → disjuntor → DR → contator (contato) →
+      SSR → aquecedor; **terminação em neutro** correta (ou fase-fase em 220 V).
+- [ ] Continuidade do aterramento da carcaça e do dissipador; resistência de
+      isolação do aquecedor para a carcaça (megôhmetro) conforme prática elétrica.
+- [ ] Termostato de limite em série apenas com a bobina do contator; ajuste do limite
+      definido e lacrado/anotado.
+- [ ] Fusível/disjuntor e bitola dos condutores conferidos com a corrente do
+      aquecedor.
+- [ ] Termopar identificado, polaridade conferida e junta posicionada.
+- [ ] Testar o corte físico forçando a abertura do termostato de limite (ou
+      desconectando o cabo da bobina): o contator deve abrir e permanecer aberto até
+      rearme manual.
+
+### Etapa 1 — Controle sem potência (ou com lâmpada em série / autotransformador)
+
+- [ ] Alimentar apenas o painel de controle/PC/MCU; aquecedor desconectado ou em
+      série com lâmpada de 100–200 W (a lâmpada acende proporcionalmente ao duty).
+- [ ] Executar `python3 -m unittest discover -s tests -v` na máquina que vai operar
+      (todos os testes devem passar) e `python3 -m forno_app.io.headless_sim ...` em
+      pelo menos um perfil.
+- [ ] Abrir a aplicação (`python3 -m forno_app.ui.app`), conectar o hardware serial e
+      confirmar leituras estáveis de temperatura ambiente (erro ≤ ±2 °C).
+- [ ] Testar o **override manual** em `IDLE` com 0 %, 25 %, 50 %: a lâmpada em série
+      deve piscar segundo o time-proportioning (janela 2 s). Voltar a 0 %.
+- [ ] Iniciar um perfil curto (ex.: alvo 40 °C, rampa 60 °C/h, patamar 1 min) com
+      lâmpada em série e conferir: estados `RAMP → SOAK → COOL → DONE`, CSV gravado
+      com as 8 colunas, gráfico e tempo restante atualizando.
+- [ ] Testar **Pausar/Retomar**, **Avançar segmento** e **Abortar**.
+- [ ] Testar a **perda de comunicação**: desconectar o cabo serial durante um perfil
+      → deve ir a `FAULT` / `COMM_LOSS` com duty 0 % (lâmpada apagada), exigir
+      confirmação manual para resetar e não retomar sozinho.
+- [ ] Testar o **watchdog do MCU** (se usar firmware): com o forno em duty manual e o
+      PC desconectado, o SSR deve desligar em ≤ 2–3 s.
+
+### Etapa 2 — Falhas de sensor (com forno em aquecimento baixo, carga limitada)
+
+- [ ] Com duty manual moderado (ex.: 30–40 %), desconectar o termopar → em até ~120 s
+      deve ocorrer `SENSOR_FREEZE` (ou `SENSOR_OPEN`/`SENSOR_RANGE` imediato, conforme
+      o backend). Duty a 0 % (lâmpada apaga).
+- [ ] Simular termopar em curto (curto-circuitar a entrada) → `SENSOR_SHORT` ou
+      `SENSOR_RANGE`, conforme backend; duty 0 %.
+- [ ] Em `FAULT`, tentar **Iniciar** → a UI deve recusar; somente **Resetar falha**
+      com confirmação volta para `IDLE`.
+- [ ] Testar `OVERTEMP` reduzindo temporariamente o `max_temp_c` do perfil (ex.:
+      perfil com máx. 60 °C, aquecendo a 70 °C) → deve disparar `OVERTEMP` antes de
+      o forno passar de ~80 °C; restaurar o limite depois.
+- [ ] Com o aquecedor em duty baixo (≤ 5 % em `COOL`), confirmar que o forno não
+      sobe: se subir ≥ 8 °C, deve disparar `THERMAL_RUNAWAY` (4b). Em caso de dúvida,
+      o corte físico é a barreira.
+
+### Etapa 3 — Potência real (com cautela e supervisão)
+
+- [ ] Com o aquecedor ligado de verdade, comece com um perfil de baixa temperatura
+      (ex.: 100 °C) e duty limitado; monitore corrente (alicate amperímetro), temperatura
+      do SSR/dissipador e do contator.
+- [ ] Confirme que o **termostato de limite** abre o contator com o SSR comandado em
+      100 % (teste de corte com o forno aquecendo, em temperatura segura).
+- [ ] Faça a **identificação térmica** aproximada: degrau de duty (ex.: 50 %) em
+      `IDLE`/override manual, registre a curva de subida no CSV. Compare com o
+      simulador; se o forno real for muito mais lento/rápido, reajuste os ganhos do
+      PID em patamar baixo (ex.: 200 °C) e repita em 400 °C, 600 °C.
+- [ ] Critérios de aceitação sugeridos para o forno real antes de tratamentos:
+      - overshoot no primeiro patamar ≤ 25–30 °C (idealmente < 15 °C) sem tocar o
+        limite de `THERMAL_RUNAWAY` (30 °C);
+      - patamar estável dentro de ±5 °C após a acomodação (banda de patamar padrão 3 °C
+        para contagem de tempo);
+      - taxa de rampa média dentro de ±10–15 % da programada;
+      - todos os testes de falha da Etapa 2 disparando `FAULT` e desligando o duty;
+      - CSV íntegro (linhas sem colunas faltando, `fsync` funcionando em queda de
+        energia simulada).
+
+### Etapa 4 — Validação de perfis
+
+- [ ] Rodar cada perfil SAE 4140 pretendido em temperatura baixa/ensaio a seco primeiro
+      (ou com carga representativa) e revisar o CSV (overshoot, tempo de patamar,
+      resfriamento).
+- [ ] Lembrar que a **têmpera em óleo** exige retirada manual da peça ao fim do
+      patamar e mergulho imediato no óleo; o controlador apenas conduz o forno até o
+      fim do patamar. Prepare EPI (luvas, face shield, avental) e recipiente/extintor
+      adequados — óleo quente e peça a ~850 °C representam risco de queimadura e
+      incêndio.
+- [ ] Registrar ganhos finais, limites de segurança e ajuste do termostato de limite
+      no livro de manutenção do forno.
+
+---
+
+## 5. Operação e manutenção
+
+- Antes de cada sessão: conferir termopar, contator/termostato de limite, ventilação
+  do SSR, integridade dos cabos e espaço livre ao redor do forno.
+- Não operar com a porta aberta, gases/pós inflamáveis ou material úmido/oleoso
+  escorrendo para dentro da câmara.
+- Em qualquer comportamento anormal (cheiro de queimado, fumaça, temperatura
+  divergente, ruído no contator), **desligue a alimentação no disjuntor físico** —
+  não confie apenas no botão Abortar.
+- Manutenção periódica: aperto de conexões (com energia desligada), teste do DR,
+  teste do termostato de limite/contator, verificação da calibração do termopar.
+- O log CSV serve como trilha de auditoria; mantenha backups dos arquivos em `logs/`.

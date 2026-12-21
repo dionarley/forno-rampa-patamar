@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forno-rampa-patamar"
+version = "0.1.0"
+description = "Controle térmico PID com rampas e patamares para forno elétrico (PySide6) — tratamentos térmicos de aços, ex. SAE 4140"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "PySide6>=6.5",
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+forno-app = "forno_app.ui.app:main"
+forno-sim = "forno_app.io.headless_sim:main"
+
+[tool.setuptools.packages.find]
+include = ["forno_app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

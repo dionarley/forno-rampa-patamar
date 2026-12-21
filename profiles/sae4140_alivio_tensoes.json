@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "SAE 4140 — Alívio de tensões",
+  "description": "Alívio de tensões de SAE 4140: 200 °C/h até 620 °C, patamar de 60 min e resfriamento natural até 100 °C.",
+  "material": "SAE 4140",
+  "max_temp_c": 800.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de alívio de tensões",
+      "target_c": 620.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 100.0
+    }
+  ]
+}

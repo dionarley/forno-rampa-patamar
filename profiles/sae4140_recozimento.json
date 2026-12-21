@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "SAE 4140 — Recozimento",
+  "description": "Recozimento de SAE 4140: 300 °C/h até 840 °C, patamar de 120 min e resfriamento controlado a 50 °C/h até 300 °C (manter no forno até a temperatura ambiente).",
+  "material": "SAE 4140",
+  "max_temp_c": 1000.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de recozimento",
+      "target_c": 840.0,
+      "ramp_rate_c_h": 300.0,
+      "soak_min": 120.0,
+      "controlled_cooling": true,
+      "cooling_rate_c_h": 50.0,
+      "cooling_end_c": 300.0
+    }
+  ]
+}

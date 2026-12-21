@@ -1,0 +1,236 @@
+# Forno Rampa/Patamar — Controlador PID para forno elétrico
+
+Aplicação desktop Linux (x86_64) em **Python + PySide6 (Qt Widgets)** para controle de
+rampa/patamar de um forno elétrico de tratamentos térmicos — normalização, recozimento,
+têmpera e revenido de aços como o **SAE 4140** (até ~900–1100 °C).
+
+O sistema foi projetado para rodar em hardware modesto, **sem nuvem e sem GPU**, com
+gráfico próprio em `QPainter` (sem Matplotlib/pyqtgraph), logging CSV append-only com
+`flush`/`fsync`, recuperação de sessão após queda de energia e um **simulador offline**
+para desenvolver e validar o controle antes de ligar o forno real.
+
+> ⚠️ **AVISO DE SEGURANÇA — LEIA `docs/seguranca.md` ANTES DE LIGAR QUALQUER COISA**
+>
+> Este software **não é certificado** e **não substitui** proteção física independente.
+> A rede 127/220 V é letal. O forno **deve** ter **corte físico independente** do
+> aquecedor (contator com bobina comandada por termostato de segurança / limite
+> independente, fusível e DR) que corte a potência mesmo se o computador, o SSR ou o
+> firmware falharem. Use tomada NBR 14136 com aterramento. Siga as normas aplicáveis
+> (NBR 60335-1 / IEC 60335-2-45, NBR 14136, exigências INMETRO). Comece sempre pelo
+> comissionamento em bancada com carga simulada (lâmpada em série / autotransformador).
+
+---
+
+## Recursos
+
+- **Máquina de estados** `IDLE → RAMP → SOAK → (…segmentos…) → COOL → DONE`, mais
+  `HOLD` (pausa) e `FAULT` (travado).
+- **Gerador de setpoint** por segmento: rampa em °C/h ou °C/min até `target_c`, patamar
+  em minutos com banda de tolerância, e resfriamento:
+  - **controlado** (`controlled_cooling = true`): o forno só aquece; PID segura a queda
+    a `cooling_rate_c_h` até `cooling_end_c`;
+  - **natural**: aquecedor desligado, aguarda `PV ≤ cooling_end_c`.
+- **PID** com anti-windup condicional, derivada na medição (sem *derivative kick*),
+  filtro passa-baixas na derivada e saturação 0–100 %.
+- **Time-proportioning para SSR zero-crossing** com janela configurável de 1–5 s e
+  transporte de erro (duty médio de longo prazo fiel mesmo com período de amostragem
+  grosseiro).
+- **Editor de perfis** em tabela editável (`nome`, `temp_alvo_c`, `taxa_rampa_c_h`,
+  `patamar_min`, `resfriamento_controlado`, taxa e temperatura final de resfriamento),
+  com validação, prévia da curva teórica, importação/exportação JSON e repositório em
+  `profiles/`.
+- **Telemetria ao vivo**: `PV`, `SP`, `Erro`, `Duty %`, `Estado`, `Tempo restante`,
+  segmento e falha; gráfico PV × SP × Duty com zoom (roda), deslocamento (arraste),
+  duplo clique para voltar ao vivo e marcadores de transição de segmento.
+- **Segurança** com travamento (latch): termopar aberto/curto, `NaN`/fora de faixa,
+  sensor congelado sob potência, runaway térmico (overshoot sustentado acima do SP em
+  aquecimento/patamar e subida com aquecedor desligado em resfriamento/concluído),
+  sobretemperatura (teto absoluto e `max_temp_c` do perfil + margem) e perda de
+  comunicação serial. Em `FAULT` o duty é forçado a 0 %, o motivo é registrado no CSV e
+  a retomada fica travada até **confirmação manual** — o perfil não é retomado
+  automaticamente.
+- **Persistência**:
+  - CSV append-only com as colunas obrigatórias
+    `timestamp_iso,elapsed_s,state,seg_idx,sp_c,pv_c,duty_pct,fault_code`;
+  - perfis JSON (`schema_version = 1`);
+  - snapshot atômico de sessão para oferecer restauração de perfil/ganhos após queda
+    (o forno nunca religa sozinho).
+- **Backends de E/S** desacoplados: `SimulatedBackend` (forno virtual de 1ª ou 2ª ordem,
+  com atraso de transporte, ruído e injeção de falhas) e `SerialModbusBackend` (Modbus
+  RTU sobre serial para MCU/ESP32).
+- **Núcleo embarcado C++** complementar em `firmware/lib/nucleo/` (interpretador de
+  perfil PRF, executador, PID e supervisão de segurança), pensado para porta Modbus RTU
+  watchdog no MCU.
+
+---
+
+## Estrutura do repositório
+
+```text
+forno-rampa-patamar/
+├── forno_app/
+│   ├── core/                  # sem Qt: regras de controle e segurança
+│   │   ├── profile.py         # Profile/Segment, validação, JSON, preview_curve
+│   │   ├── state_machine.py   # ProfileRunner, FurnaceState (RAMP/SOAK/COOL/HOLD/…)
+│   │   ├── pid.py             # PID anti-windup, derivada na medição
+│   │   ├── ssr.py             # TimeProportioner (janela 1–5 s, transporte de erro)
+│   │   ├── safety.py          # SafetyMonitor, FaultCode, SafetyConfig
+│   │   └── engine.py          # ControlEngine: orquestra runner + PID + SSR + segurança
+│   ├── io/                    # abstração de hardware
+│   │   ├── backend.py         # HardwareBackend (contrato)
+│   │   ├── simulator.py       # SimulatedFurnace + SimulatedBackend
+│   │   ├── serial_modbus.py   # Modbus RTU (CRC16, funções 0x04/0x06)
+│   │   └── headless_sim.py    # CLI de simulação offline (sem Qt)
+│   ├── storage/
+│   │   ├── csv_logger.py      # CSV append-only, flush/fsync periódicos
+│   │   ├── profile_store.py   # repositório de perfis JSON (atômico)
+│   │   └── state_store.py     # snapshot de sessão + detecção de interrupção
+│   └── ui/                    # PySide6
+│       ├── app.py             # main() / ponto de entrada
+│       ├── main_window.py     # janela principal, telemetria, controles
+│       ├── profile_editor.py  # editor de perfis + prévia da curva
+│       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
+│       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
+├── profiles/                  # perfis prontos SAE 4140 (JSON)
+├── tests/                     # unittest da stdlib (38 testes)
+├── docs/
+│   ├── arquitetura.md         # camadas, máquina de estados, controle, worker
+│   ├── esquemas.md            # JSON de perfil, CSV, Modbus, snapshot
+│   ├── seguranca.md           # falhas, corte físico independente, comissionamento
+│   └── firmware.md            # camada embarcada C++ e formato PRF
+├── firmware/
+│   ├── lib/nucleo/            # núcleo C++ embarcado (complementar)
+│   └── platformio.ini         # esqueleto de projeto PlatformIO (ESP32)
+├── pyproject.toml             # empacotamento e scripts forno-app / forno-sim
+├── requirements.txt
+└── LICENSE
+```
+
+---
+
+## Instalação
+
+Requisitos: Python ≥ 3.10, Linux x86_64. Para a interface gráfica: `PySide6` e
+`pyserial` (para o backend serial). O núcleo, o simulador, os testes e a CLI de
+simulação funcionam **apenas com a biblioteca padrão**.
+
+O projeto é gerenciado com **[uv](https://docs.astral.sh/uv/)** (`pyproject.toml` +
+`uv.lock`). O grupo de dependências `dev` inclui `pytest`.
+
+```bash
+cd ~/Documentos/forno-rampa-patamar
+
+# com uv (recomendado): cria .venv e instala PySide6, pyserial e pytest
+uv sync
+
+# rodar a aplicação / simulação / testes dentro do ambiente uv
+uv run forno-app
+uv run forno-sim profiles/sae4140_normalizacao.json --log-dir /tmp/forno_logs
+uv run python -m unittest discover -s tests -v
+uv run pytest
+```
+
+Alternativa sem uv: `python3 -m venv .venv && source .venv/bin/activate && pip install -e .`
+(ou `pip install PySide6 pyserial`). Sem instalar nada, os módulos rodam direto do
+repositório com `python3 -m ...` (desde que `PySide6`/`pyserial` estejam disponíveis
+para a UI/backend serial).
+
+Em ambientes com pouco espaço em disco, `uv sync` instala o pacote `PySide6` completo
+(inclui WebEngine/PDF, desnecessários aqui). Alternativamente, instale só o essencial
+no `.venv` e execute com o Python do venv (sem `uv run`, que ressincronizaria o
+ambiente):
+
+```bash
+uv venv && uv pip install pyside6-essentials pyserial
+.venv/bin/python -m forno_app.ui.app
+```
+
+---
+
+## Como executar
+
+### Aplicação desktop
+
+```bash
+uv run forno-app           # ou: uv run python -m forno_app.ui.app
+# fora do uv, com as dependências já disponíveis:
+python3 -m forno_app.ui.app
+```
+
+Fluxo típico:
+
+1. **Conexão**: escolha `Simulador (forno virtual)` ou `Serial Modbus RTU`, ajuste
+   porta/baud/slave e clique **Conectar**. No simulador é possível acelerar o tempo
+   simulado (1×, 10×, 30×, 60×) — o worker subdivide o passo para manter PID e
+   segurança na mesma resolução de 1 s.
+2. **Perfil**: selecione um perfil em `profiles/`, edite na aba **Editor de perfis**
+   (valide e veja a **Prévia da curva**) ou importe/exporte JSON.
+3. **PID/SSR**: revise `Kp`, `Ki`, `Kd` e a janela SSR (1–5 s) e clique **Aplicar**.
+4. **Iniciar**: confirme o diálogo (inclui o lembrete do corte físico independente). O
+   gráfico e a barra de telemetria passam a atualizar em tempo real; o CSV é gravado no
+   diretório de logs configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`).
+5. **Pausar/Retomar** congela o setpoint (`HOLD`) e pausa os temporizadores de patamar;
+   **Avançar segmento** pula para o próximo; **Abortar** encerra e vai para `IDLE`.
+6. Em **FAULT** o duty vai a 0 %, o banner vermelho mostra código e descrição, e o botão
+   **Resetar falha (confirmação manual)** só libera após o diálogo de confirmação —
+   voltando para `IDLE` sem retomar o perfil.
+7. **Override manual** de duty (0–100 %) só é habilitado em `IDLE` com backend conectado.
+
+### Simulação offline (sem Qt)
+
+```bash
+uv run python -m forno_app.io.headless_sim profiles/sae4140_normalizacao.json \
+    --log-dir /tmp/forno_logs --max-hours 30
+# ou: uv run forno-sim profiles/sae4140_normalizacao.json --log-dir /tmp/forno_logs
+# opcional: --gains 3.0,0.04,400 --ssr-window 2 --dt 1 --order 2
+```
+
+A saída mostra estado final, tempo simulado, amostras, temperatura máxima, PV final,
+energia e tempo de parede; o CSV fica em `<log-dir>/headless_sim.csv`. Todos os cinco
+perfis SAE 4140 concluem em `DONE` sem falha na simulação nominal.
+
+### Testes
+
+```bash
+uv run python -m unittest discover -s tests -v
+# ou: uv run pytest
+```
+
+Cobrem: perfil/validação/conversão de unidades/JSON/prévia, rampa/patamar/tempos,
+pausa/retomada/avanço, PID (saturação, anti-windup, derivada na medição), SSR
+(janela, duty médio, transporte de erro), falhas de segurança e latch/reset manual,
+execução completa no simulador, persistência CSV/perfis/snapshot, CRC Modbus e backend
+serial com serial falsa.
+
+---
+
+## Perfis SAE 4140 incluídos
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `sae4140_normalizacao.json` | Normalização | 300 °C/h até 870 °C | 45 min | natural até 100 °C |
+| `sae4140_recozimento.json` | Recozimento | 300 °C/h até 840 °C | 120 min | controlado 50 °C/h até 300 °C |
+| `sae4140_tempera_oleo.json` | Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 850 °C | 20 min + 45 min | natural (retirar a peça e mergulhar em óleo) |
+| `sae4140_revenido_550.json` | Revenido 550 °C | 300 °C/h até 550 °C | 60 min | natural até 80 °C |
+| `sae4140_alivio_tensoes.json` | Alívio de tensões | 200 °C/h até 620 °C | 60 min | natural até 100 °C |
+
+Os perfis são **ponto de partida**; ajuste taxas/patamares conforme a norma, a seção
+da peça e o forno real. A têmpera em óleo exige retirada manual da peça ao fim do
+patamar (o forno não executa o mergulho).
+
+---
+
+## Documentação
+
+- [`docs/arquitetura.md`](docs/arquitetura.md) — camadas, máquina de estados, PID,
+  SSR, worker/UI, simulação e recuperação.
+- [`docs/esquemas.md`](docs/esquemas.md) — schema JSON de perfil, CSV de telemetria,
+  protocolo Modbus RTU e snapshot de sessão.
+- [`docs/seguranca.md`](docs/seguranca.md) — matriz de falhas, corte físico
+  independente, boas práticas elétricas e **roteiro de comissionamento em bancada**.
+- [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado e formato de perfil
+  PRF.
+
+## Licença
+
+MIT — ver [`LICENSE`](LICENSE).

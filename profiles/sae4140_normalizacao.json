@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "SAE 4140 — Normalização",
+  "description": "Normalização de aço SAE 4140: aquecimento a 300 °C/h até 870 °C, patamar de 45 min e resfriamento ao ar (retirar a peça ao final do patamar).",
+  "material": "SAE 4140",
+  "max_temp_c": 1000.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de normalização",
+      "target_c": 870.0,
+      "ramp_rate_c_h": 300.0,
+      "soak_min": 45.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 100.0
+    }
+  ]
+}

@@ -1,0 +1,430 @@
+"""Gráfico em tempo real leve com QPainter (sem Matplotlib/pyqtgraph).
+
+Desenha PV (°C), SP (°C) e Duty (%) em função do tempo, com marcadores de
+transição de segmento, zoom com roda do mouse, deslocamento com arrasto e
+duplo clique para voltar ao acompanhamento ao vivo.
+"""
+
+from __future__ import annotations
+
+import bisect
+import math
+from typing import Sequence
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+from ..core.engine import TelemetrySample
+
+MARGIN_LEFT = 64
+MARGIN_RIGHT = 56
+MARGIN_TOP = 30
+MARGIN_BOTTOM = 38
+
+
+def format_clock(seconds: float | None) -> str:
+    """Formata duração em h:mm:ss (ou '—')."""
+    if seconds is None or not math.isfinite(seconds):
+        return "—"
+    seconds = max(0, int(round(seconds)))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}"
+
+
+def _axis_time(seconds: float, span_s: float) -> str:
+    if span_s >= 3600:
+        return f"{seconds / 3600.0:.1f}h"
+    if span_s >= 80:
+        return f"{seconds / 60.0:.0f}min"
+    return f"{seconds:.0f}s"
+
+
+class FurnacePlot(QWidget):
+    COLOR_PV = QColor("#d9480f")
+    COLOR_SP = QColor("#1971c2")
+    COLOR_DUTY = QColor("#2b8a3e")
+    COLOR_GRID = QColor("#e4e7eb")
+    COLOR_AXIS = QColor("#495057")
+    COLOR_TEXT = QColor("#212529")
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setMinimumSize(560, 320)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setToolTip("Roda: zoom  •  Arraste: deslocar  •  Duplo clique: acompanhar ao vivo")
+        self._t: list[float] = []
+        self._pv: list[float] = []
+        self._sp: list[float] = []
+        self._duty: list[float] = []
+        self._markers: list[tuple[float, str]] = []
+        self._last_seg_idx: int | None = None
+        self._last_state: str | None = None
+        self._auto_follow = True
+        self._auto_span_s = 3600.0
+        self._view_t0 = 0.0
+        self._view_t1 = 600.0
+        self._drag: tuple[float, float, float] | None = None
+        self._y_ceiling = 0.0
+        self._profile_name = ""
+
+    # ---- API pública --------------------------------------------------------
+    def clear(self, profile_name: str = "", y_ceiling: float = 0.0) -> None:
+        self._t.clear()
+        self._pv.clear()
+        self._sp.clear()
+        self._duty.clear()
+        self._markers.clear()
+        self._last_seg_idx = None
+        self._last_state = None
+        self._auto_follow = True
+        self._view_t0 = 0.0
+        self._view_t1 = 600.0
+        self._drag = None
+        self._profile_name = profile_name
+        self._y_ceiling = float(y_ceiling) if y_ceiling and math.isfinite(y_ceiling) else 0.0
+        self.update()
+
+    def add_sample(self, sample: TelemetrySample) -> None:
+        t = float(sample.elapsed_s)
+        self._t.append(t)
+        self._pv.append(float(sample.pv_c))
+        self._sp.append(float(sample.sp_c))
+        self._duty.append(float(sample.duty_pct) if math.isfinite(sample.duty_pct) else 0.0)
+
+        seg = int(sample.seg_idx)
+        state = sample.state
+        if self._last_seg_idx is not None and seg != self._last_seg_idx:
+            self._markers.append((t, f"Seg {seg + 1}"))
+        if state == "COOL" and self._last_state not in (None, "COOL"):
+            self._markers.append((t, "Resfriamento"))
+        elif (
+            state in ("RAMP", "SOAK")
+            and self._last_state in ("RAMP", "SOAK")
+            and state != self._last_state
+            and seg == self._last_seg_idx
+        ):
+            label = "Rampa" if state == "RAMP" else "Patamar"
+            if not self._markers or t - self._markers[-1][0] > 1e-6:
+                self._markers.append((t, label))
+        self._last_seg_idx = seg
+        self._last_state = state
+
+        if self._auto_follow:
+            if t <= self._auto_span_s:
+                self._view_t0 = 0.0
+                self._view_t1 = max(600.0, t * 1.05)
+            else:
+                self._view_t1 = t
+                self._view_t0 = t - self._auto_span_s
+        self.update()
+
+    def fit_all(self) -> None:
+        if not self._t:
+            return
+        self._auto_follow = False
+        self._view_t0 = 0.0
+        self._view_t1 = max(600.0, self._t[-1] * 1.02)
+        self.update()
+
+    def follow_live(self) -> None:
+        self._auto_follow = True
+        if self._t:
+            t = self._t[-1]
+            if t <= self._auto_span_s:
+                self._view_t0 = 0.0
+                self._view_t1 = max(600.0, t * 1.05)
+            else:
+                self._view_t1 = t
+                self._view_t0 = t - self._auto_span_s
+        self.update()
+
+    # ---- geometria ----------------------------------------------------------
+    def _plot_rect(self) -> QRectF:
+        w = max(10, self.width() - MARGIN_LEFT - MARGIN_RIGHT)
+        h = max(10, self.height() - MARGIN_TOP - MARGIN_BOTTOM)
+        return QRectF(MARGIN_LEFT, MARGIN_TOP, w, h)
+
+    def _current_view(self) -> tuple[float, float]:
+        return self._view_t0, max(self._view_t1, self._view_t0 + 1.0)
+
+    def _y_max(self) -> float:
+        finite = [v for v in self._pv if math.isfinite(v)] + [v for v in self._sp if math.isfinite(v)]
+        data_max = max(finite) if finite else 100.0
+        ymax = max(data_max * 1.08, 100.0, self._y_ceiling)
+        # arredonda para cima em múltiplos de 50 °C
+        return math.ceil(ymax / 50.0) * 50.0
+
+    # ---- pintura ------------------------------------------------------------
+    def paintEvent(self, event) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.fillRect(self.rect(), QColor("#ffffff"))
+        plot = self._plot_rect()
+
+        font = QFont(painter.font())
+        font.setPointSizeF(8.5)
+        painter.setFont(font)
+
+        if not self._t:
+            painter.setPen(QPen(self.COLOR_AXIS))
+            painter.drawRect(plot)
+            msg = "Sem dados ao vivo — conecte o backend e inicie um perfil"
+            painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, msg)
+            painter.end()
+            return
+
+        t0, t1 = self._current_view()
+        span = t1 - t0
+        ymax = self._y_max()
+
+        def x_of(t: float) -> float:
+            return plot.left() + (t - t0) / span * plot.width()
+
+        def y_of(temp: float) -> float:
+            return plot.bottom() - max(0.0, min(ymax, temp)) / ymax * plot.height()
+
+        def yd_of(duty: float) -> float:
+            return plot.bottom() - max(0.0, min(100.0, duty)) / 100.0 * plot.height()
+
+        # Fundo da área de plot
+        painter.fillRect(plot, QColor("#fbfcfd"))
+
+        # Grade e eixos
+        grid_pen = QPen(self.COLOR_GRID, 1)
+        painter.setPen(grid_pen)
+        n_y = 5
+        for i in range(n_y + 1):
+            temp = ymax * i / n_y
+            y = y_of(temp)
+            painter.setPen(grid_pen)
+            painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
+            painter.setPen(QPen(self.COLOR_AXIS))
+            painter.drawText(
+                QRectF(0, y - 9, plot.left() - 8, 18),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                f"{temp:.0f}",
+            )
+        n_x = 6
+        for i in range(n_x + 1):
+            tv = t0 + span * i / n_x
+            x = x_of(tv)
+            painter.setPen(grid_pen)
+            painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
+            painter.setPen(QPen(self.COLOR_AXIS))
+            painter.drawText(
+                QRectF(x - 40, plot.bottom() + 6, 80, 18),
+                Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                _axis_time(tv, span),
+            )
+        # Eixo direito (duty %)
+        duty_pen = QPen(self.COLOR_DUTY)
+        painter.setPen(duty_pen)
+        for pct in (0, 25, 50, 75, 100):
+            y = yd_of(pct)
+            painter.setPen(QPen(QColor(43, 138, 62, 90)))
+            painter.drawLine(QPointF(plot.right(), y), QPointF(plot.right() + 4, y))
+            painter.setPen(QPen(self.COLOR_DUTY))
+            painter.drawText(
+                QRectF(plot.right() + 7, y - 9, 42, 18),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                f"{pct}%",
+            )
+
+        # Rótulos dos eixos
+        painter.setPen(QPen(self.COLOR_AXIS))
+        painter.drawText(QRectF(6, 6, 200, 18), Qt.AlignmentFlag.AlignLeft, "Temperatura (°C)")
+        painter.drawText(
+            QRectF(plot.right() - 80, 6, 80, 18),
+            Qt.AlignmentFlag.AlignRight,
+            "Duty (%)",
+        )
+        if self._profile_name:
+            painter.drawText(
+                QRectF(plot.left(), 6, plot.width() - 120, 18),
+                Qt.AlignmentFlag.AlignHCenter,
+                self._profile_name,
+            )
+
+        # Janela de índices visível (com uma amostra de folga de cada lado)
+        i0 = max(0, bisect.bisect_left(self._t, t0) - 1)
+        i1 = min(len(self._t), bisect.bisect_right(self._t, t1) + 1)
+        if i1 - i0 < 2:
+            i0 = max(0, i0 - 1)
+            i1 = min(len(self._t), max(i1, i0 + 2))
+
+        # Duty preenchido (área translúcida + linha)
+        if i1 - i0 >= 2:
+            stride = max(1, (i1 - i0) // max(50, int(plot.width() * 2)))
+            fill_path = QPainterPath()
+            line_path = QPainterPath()
+            first = True
+            for idx in range(i0, i1, stride):
+                x = x_of(self._t[idx])
+                y = yd_of(self._duty[idx])
+                if first:
+                    fill_path.moveTo(x, plot.bottom())
+                    fill_path.lineTo(x, y)
+                    line_path.moveTo(x, y)
+                    first = False
+                else:
+                    fill_path.lineTo(x, y)
+                    line_path.lineTo(x, y)
+            if not first:
+                last_x = x_of(self._t[min(i1 - 1, len(self._t) - 1)])
+                fill_path.lineTo(last_x, plot.bottom())
+                fill_path.closeSubpath()
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(43, 138, 62, 34))
+                painter.drawPath(fill_path)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor(43, 138, 62, 170), 1.2))
+                painter.drawPath(line_path)
+
+        def draw_series(values: Sequence[float], color: QColor, width: float, dashed: bool) -> None:
+            pen = QPen(color, width)
+            if dashed:
+                pen.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            if i1 - i0 < 2:
+                return
+            stride = max(1, (i1 - i0) // max(100, int(plot.width() * 2.5)))
+            path = QPainterPath()
+            pen_down = False
+            last_idx = i0
+            for idx in range(i0, i1, stride):
+                v = values[idx]
+                last_idx = idx
+                if not math.isfinite(v):
+                    pen_down = False
+                    continue
+                x = x_of(self._t[idx])
+                y = y_of(v)
+                if not pen_down:
+                    path.moveTo(x, y)
+                    pen_down = True
+                else:
+                    path.lineTo(x, y)
+            # garante o último ponto visível
+            if last_idx != i1 - 1 and math.isfinite(values[i1 - 1]):
+                x = x_of(self._t[i1 - 1])
+                y = y_of(values[i1 - 1])
+                if pen_down:
+                    path.lineTo(x, y)
+                else:
+                    path.moveTo(x, y)
+            painter.drawPath(path)
+
+        draw_series(self._sp, self.COLOR_SP, 1.7, True)
+        draw_series(self._pv, self.COLOR_PV, 2.1, False)
+
+        # Marcadores de transição
+        marker_font = QFont(painter.font())
+        marker_font.setPointSizeF(8.0)
+        painter.setFont(marker_font)
+        for tm, label in self._markers:
+            if t0 <= tm <= t1:
+                x = x_of(tm)
+                pen = QPen(QColor("#868e96"), 1, Qt.PenStyle.DashLine)
+                painter.setPen(pen)
+                painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
+                painter.setPen(QPen(QColor("#495057")))
+                if x > plot.right() - 70:
+                    rect = QRectF(x - 85, plot.top() + 3, 82, 14)
+                    align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop
+                else:
+                    rect = QRectF(x + 3, plot.top() + 3, 110, 14)
+                    align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                painter.drawText(rect, align, label)
+
+        # Legenda
+        legend_font = QFont(painter.font())
+        legend_font.setPointSizeF(8.5)
+        painter.setFont(legend_font)
+        fm = painter.fontMetrics()
+        legend_items = [
+            ("PV (°C)", self.COLOR_PV, False),
+            ("SP (°C)", self.COLOR_SP, True),
+            ("Duty (%)", self.COLOR_DUTY, False),
+        ]
+        box_w = 78
+        box_h = 18
+        x = plot.left() + 10
+        y = plot.top() + 20
+        painter.fillRect(QRectF(x - 4, y - 3, box_w * len(legend_items) + 8, box_h), QColor(255, 255, 255, 215))
+        for text, color, dashed in legend_items:
+            pen = QPen(color, 2.0)
+            if dashed:
+                pen.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(x, y + 6), QPointF(x + 18, y + 6))
+            painter.setPen(QPen(self.COLOR_TEXT))
+            painter.drawText(QPointF(x + 23, y + 10), text)
+            x += box_w
+
+        painter.setPen(QPen(QColor("#ced4da")))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(plot)
+        painter.end()
+
+    # ---- interação (zoom/pan) ----------------------------------------------
+    def wheelEvent(self, event) -> None:  # noqa: N802
+        if not self._t:
+            return
+        plot = self._plot_rect()
+        t0, t1 = self._current_view()
+        span = t1 - t0
+        delta = event.angleDelta().y()
+        factor = 0.8 if delta > 0 else 1.25
+        new_span = max(30.0, min(7 * 24 * 3600.0, span * factor))
+        pos_x = event.position().x()
+        frac = (pos_x - plot.left()) / max(1.0, plot.width())
+        frac = max(0.0, min(1.0, frac))
+        t_mouse = t0 + frac * span
+        new_t0 = t_mouse - frac * new_span
+        new_t1 = new_t0 + new_span
+        if new_t0 < 0.0:
+            new_t0 = 0.0
+            new_t1 = new_span
+        self._auto_follow = False
+        self._view_t0 = new_t0
+        self._view_t1 = new_t1
+        self.update()
+        event.accept()
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self._t:
+            t0, t1 = self._current_view()
+            self._drag = (event.position().x(), t0, t1)
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if self._drag is not None:
+            x_start, t0, t1 = self._drag
+            plot = self._plot_rect()
+            dx = event.position().x() - x_start
+            span = t1 - t0
+            dt = -dx / max(1.0, plot.width()) * span
+            new_t0 = t0 + dt
+            new_t1 = t1 + dt
+            if new_t0 < 0.0:
+                new_t1 -= new_t0
+                new_t0 = 0.0
+            self._auto_follow = False
+            self._view_t0 = new_t0
+            self._view_t1 = new_t1
+            self.update()
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if self._drag is not None:
+            self._drag = None
+            self.unsetCursor()
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        self.follow_live()
+        super().mouseDoubleClickEvent(event)

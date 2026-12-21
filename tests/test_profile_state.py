@@ -1,0 +1,213 @@
+import unittest
+
+from forno_app.core.profile import (
+    HARD_MAX_TEMP_C,
+    Profile,
+    RateUnit,
+    Segment,
+    c_h_to_c_min,
+    c_min_to_c_h,
+)
+from forno_app.core.state_machine import FurnaceState, ProfileRunner
+
+
+def simple_profile(**kwargs):
+    defaults = dict(
+        name="Teste",
+        max_temp_c=1000.0,
+        segments=[Segment(name="Seg 1", target_c=200.0, ramp_rate_c_h=600.0, soak_min=1.0)],
+    )
+    defaults.update(kwargs)
+    return Profile(**defaults)
+
+
+class ProfileTests(unittest.TestCase):
+    def test_rate_unit_conversion(self):
+        self.assertAlmostEqual(c_min_to_c_h(5.0), 300.0)
+        self.assertAlmostEqual(c_h_to_c_min(300.0), 5.0)
+        seg = Segment(ramp_rate_c_h=120.0)
+        seg.set_ramp_rate(5.0, RateUnit.C_PER_MIN)
+        self.assertAlmostEqual(seg.ramp_rate_c_h, 300.0)
+        self.assertAlmostEqual(seg.ramp_rate_c_min, 5.0)
+        seg.set_ramp_rate(240.0, RateUnit.C_PER_H)
+        self.assertAlmostEqual(seg.get_ramp_rate(RateUnit.C_PER_MIN), 4.0)
+
+    def test_valid_profile_and_json_roundtrip(self):
+        profile = simple_profile(
+            description="teste",
+            segments=[
+                Segment(name="A", target_c=650.0, ramp_rate_c_h=150.0, soak_min=15.0),
+                Segment(
+                    name="B",
+                    target_c=850.0,
+                    ramp_rate_c_h=200.0,
+                    soak_min=45.0,
+                    controlled_cooling=True,
+                    cooling_rate_c_h=100.0,
+                    cooling_end_c=120.0,
+                ),
+            ],
+        )
+        profile.validated()
+        restored = Profile.from_json(profile.to_json())
+        self.assertEqual(restored.to_dict(), profile.to_dict())
+
+    def test_invalid_profiles_rejected(self):
+        # Sem segmentos
+        p = Profile(name="vazio", segments=[])
+        self.assertTrue(any("1 segmento" in e for e in p.validate()))
+        # Alvo acima do máximo
+        p = simple_profile(segments=[Segment(name="x", target_c=950.0, ramp_rate_c_h=100.0)])
+        p.max_temp_c = 900.0
+        self.assertTrue(any("fora da faixa" in e for e in p.validate()))
+        # Taxa zero
+        p = simple_profile(segments=[Segment(name="x", target_c=100.0, ramp_rate_c_h=0.0)])
+        self.assertTrue(any("taxa de rampa" in e for e in p.validate()))
+        # Resfriamento controlado fora do último segmento
+        p = simple_profile(
+            segments=[
+                Segment(name="a", target_c=100.0, ramp_rate_c_h=100.0, controlled_cooling=True),
+                Segment(name="b", target_c=200.0, ramp_rate_c_h=100.0),
+            ]
+        )
+        self.assertTrue(any("último segmento" in e for e in p.validate()))
+        # Teto absoluto
+        p = simple_profile(max_temp_c=HARD_MAX_TEMP_C + 10.0, segments=[Segment(name="x", target_c=200.0)])
+        self.assertTrue(any("max_temp_c" in e for e in p.validate()))
+        # JSON inválido
+        with self.assertRaises(ValueError):
+            Profile.from_json("{not json")
+        with self.assertRaises(ValueError):
+            Profile.from_json('{"schema_version": 1, "name": "x", "segments": []}')
+
+    def test_preview_curve_includes_ramp_soak_and_controlled_cooling(self):
+        p = simple_profile(
+            segments=[
+                Segment(
+                    name="a",
+                    target_c=110.0,
+                    ramp_rate_c_h=360.0,  # 0.1 °C/s -> 850 s de rampa
+                    soak_min=1.0,         # 60 s
+                    controlled_cooling=False,
+                ),
+                Segment(
+                    name="b",
+                    target_c=200.0,
+                    ramp_rate_c_h=360.0,  # +90 °C -> 900 s
+                    soak_min=2.0,         # 120 s
+                    controlled_cooling=True,
+                    cooling_rate_c_h=360.0,  # -100 °C -> 1000 s
+                    cooling_end_c=100.0,
+                ),
+            ]
+        )
+        pts = p.preview_curve(start_temp_c=25.0, dt_s=50.0)
+        self.assertEqual(pts[0], (0.0, 25.0, 0))
+        self.assertAlmostEqual(max(sp for _, sp, _ in pts), 200.0)
+        self.assertAlmostEqual(pts[-1][1], 100.0, places=6)
+        # t final = 850 + 60 + 900 + 120 + 1000 = 2930 s
+        self.assertAlmostEqual(pts[-1][0], 2930.0, places=3)
+
+
+class RunnerTests(unittest.TestCase):
+    def test_ramp_rate_hours_and_soak_timer(self):
+        p = simple_profile(
+            segments=[Segment(name="s", target_c=120.0, ramp_rate_c_h=720.0, soak_min=1.0, cooling_end_c=50.0)]
+        )  # 720 °C/h = 12 °C/min = 0.2 °C/s
+        runner = ProfileRunner(soak_tolerance_c=2.0)
+        runner.start(p, 100.0)
+        out = runner.tick(100.0, 1.0)
+        self.assertEqual(out.state, FurnaceState.RAMP)
+        self.assertAlmostEqual(out.setpoint_c, 100.2, places=6)
+        # 100 s a 0.2 °C/s -> 20 °C -> alvo 120
+        for _ in range(99):
+            out = runner.tick(100.0 + 0.0, 1.0)
+        self.assertEqual(out.state, FurnaceState.SOAK)
+        self.assertAlmostEqual(out.setpoint_c, 120.0)
+        # Fora da banda: patamar não conta
+        out = runner.tick(115.0, 60.0)
+        self.assertEqual(out.state, FurnaceState.SOAK)
+        self.assertAlmostEqual(out.soak_remaining_s, 60.0)
+        # Dentro da banda: conta 60 s
+        out = runner.tick(120.5, 30.0)
+        self.assertEqual(out.state, FurnaceState.SOAK)
+        self.assertAlmostEqual(out.soak_remaining_s, 30.0)
+        out = runner.tick(119.0, 30.0)
+        # Concluiu segmento -> vai para COOL natural
+        self.assertEqual(out.state, FurnaceState.COOL)
+        self.assertFalse(out.heater_allowed)
+        self.assertEqual(out.setpoint_c, 50.0)
+        # Aguarda PV <= cooling_end_c
+        out = runner.tick(60.0, 10.0)
+        self.assertEqual(out.state, FurnaceState.COOL)
+        out = runner.tick(49.0, 10.0)
+        self.assertEqual(out.state, FurnaceState.DONE)
+
+    def test_controlled_cooling_rate(self):
+        p = simple_profile(
+            segments=[
+                Segment(
+                    name="a",
+                    target_c=100.0,
+                    ramp_rate_c_h=3600.0,  # 1 °C/s
+                    soak_min=0.0,
+                    controlled_cooling=True,
+                    cooling_rate_c_h=360.0,  # 0.1 °C/s
+                    cooling_end_c=60.0,
+                )
+            ]
+        )
+        runner = ProfileRunner()
+        runner.start(p, 100.0)
+        # Já no alvo, sem patamar -> inicia COOL controlado
+        out = runner.tick(100.0, 1.0)
+        self.assertEqual(out.state, FurnaceState.COOL)
+        self.assertTrue(out.heater_allowed)
+        self.assertAlmostEqual(out.setpoint_c, 99.9, places=6)
+        # 400 s a 0.1 °C/s percorre 40 °C -> chega a 60 °C
+        for _ in range(399):
+            out = runner.tick(out.setpoint_c, 1.0)
+        self.assertAlmostEqual(out.setpoint_c, 60.0, places=6)
+        out = runner.tick(61.5, 1.0)
+        self.assertEqual(out.state, FurnaceState.DONE)
+
+    def test_pause_resume_hold_and_advance(self):
+        p = simple_profile(
+            segments=[
+                Segment(name="a", target_c=120.0, ramp_rate_c_h=720.0, soak_min=1.0, cooling_end_c=50.0),
+                Segment(name="b", target_c=200.0, ramp_rate_c_h=720.0, soak_min=0.0, cooling_end_c=50.0),
+            ]
+        )
+        runner = ProfileRunner(soak_tolerance_c=2.0)
+        runner.start(p, 100.0)
+        runner.tick(100.0, 50.0)  # sp = 110
+        self.assertTrue(runner.pause())
+        held = runner.setpoint_c
+        out = runner.tick(110.0, 100.0)
+        self.assertEqual(out.state, FurnaceState.HOLD)
+        self.assertAlmostEqual(out.setpoint_c, held)
+        self.assertTrue(out.heater_allowed)
+        self.assertTrue(runner.resume())
+        out = runner.tick(110.0, 10.0)
+        self.assertEqual(out.state, FurnaceState.RAMP)
+        self.assertGreater(out.setpoint_c, held)
+        # Avança segmento manualmente
+        runner.advance_segment(120.0)
+        out = runner.tick(120.0, 1.0)
+        self.assertEqual(out.seg_idx, 1)
+        self.assertEqual(out.state, FurnaceState.RAMP)
+        # A rampa seguinte parte do setpoint atual (sem degrau): 112 + 0,2 °C
+        self.assertAlmostEqual(out.setpoint_c, 112.2, places=6)
+
+    def test_remaining_time_estimate(self):
+        p = simple_profile(
+            segments=[Segment(name="s", target_c=100.0, ramp_rate_c_h=3600.0, soak_min=1.0, cooling_end_c=50.0)]
+        )
+        runner = ProfileRunner()
+        runner.start(p, 25.0)  # rampa: 75 s + patamar 60 s = 135 s
+        out = runner.tick(25.0, 0.0)
+        self.assertAlmostEqual(out.remaining_s, 135.0, places=6)
+
+
+if __name__ == "__main__":
+    unittest.main()

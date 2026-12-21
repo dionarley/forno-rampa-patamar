@@ -1,0 +1,227 @@
+# Arquitetura
+
+O projeto separa estritamente **regras de controle** (`forno_app/core`), **hardware**
+(`forno_app/io`), **persistência** (`forno_app/storage`) e **interface** (`forno_app/ui`).
+O núcleo não importa Qt, relógio, serial nem arquivos: recebe uma leitura de sensor e um
+intervalo `dt_s`, devolve uma amostra de telemetria e o comando do aquecedor. Isso torna
+o controle determinístico e testável em `unittest` sem hardware nem display.
+
+## Camadas
+
+```text
+┌──────────────────────────── forno_app/ui (PySide6) ────────────────────────────┐
+│ MainWindow ──(sinais Qt)── EngineWorker (QThread)                              │
+│   │  botões/spins           ▲          │ fila thread-safe de comandos           │
+│   ▼                         │          ▼                                        │
+│ ProfileEditor / FurnacePlot │   ┌──────────────────────────────┐                │
+└─────────────────────────────┼───│ forno_app/core (sem Qt)      │                │
+                              │   │ ControlEngine                │                │
+        TelemetrySample /     │   │  ├─ ProfileRunner (setpoint) │                │
+        estado / falha        │   │  ├─ PIDController            │                │
+                              │   │  ├─ TimeProportioner (SSR)   │                │
+                              │   │  └─ SafetyMonitor            │                │
+                              │   └───────┬──────────────┬───────┘                │
+                              │           │ SensorReading│ heater_on              │
+                              │           ▼              ▼                        │
+                              │   forno_app/io: SerialModbusBackend | SimulatedBackend
+                              │           │                                       │
+                              │   forno_app/storage: CsvLogger, StateStore        │
+                              └───────────────────────────────────────────────────┘
+```
+
+### `core/`
+
+| Módulo | Responsabilidade |
+|---|---|
+| `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=1`), `preview_curve()` para a prévia teórica. |
+| `state_machine.py` | `FurnaceState` (`IDLE`, `RAMP`, `SOAK`, `COOL`, `HOLD`, `DONE`, `FAULT`), `ProfileRunner` (fases `RAMP`, `SOAK`, `COOL_CONTROLLED`, `COOL_NATURAL`), pausa/retomada, avanço manual de segmento, estimativa de tempo restante. |
+| `pid.py` | `PIDGains` e `PIDController`: PID posicional, derivada na medição com filtro de 1ª ordem (`τ = 10 s`), anti-windup condicional, saída 0–100 %. |
+| `ssr.py` | `TimeProportioner`: janela 1–5 s, liga o SSR nos primeiros `duty% × janela` segundos, quantização ao passo de amostragem com transporte de erro. |
+| `safety.py` | `SafetyMonitor`, `SafetyConfig`, `FaultCode`, `SensorReading` e `FAULT_DESCRIPTIONS_PT`. Falhas com latch até `reset()`. |
+| `engine.py` | `ControlEngine`: integra runner, PID, SSR e segurança; máquina de estados de topo; override manual; snapshot/restauração de configuração; `TelemetrySample`. |
+
+### `io/`
+
+- `backend.py`: contrato `HardwareBackend` (`open`, `close`, `connected`,
+  `read_temperature`, `write_heater`, `tick`).
+- `simulator.py`: `SimulatedFurnace` (1ª ou 2ª ordem, atraso de transporte em fila,
+  ruído gaussiano, injeção de `sensor_fault` `open`/`short`/`comm`, `frozen`,
+  `heater_stuck_on`) e `SimulatedBackend` (aceita duty médio via `write_duty` para
+  simulação acelerada).
+- `serial_modbus.py`: `SerialModbusBackend` (pyserial, Modbus RTU, CRC16, retries) e
+  `modbus_crc16`. Ver `docs/esquemas.md`.
+- `headless_sim.py`: CLI de simulação offline reutilizando `ControlEngine` e o
+  simulador (sem Qt).
+
+### `storage/`
+
+- `csv_logger.py`: CSV append-only com cabeçalho fixo de 8 colunas, `flush` a cada
+  ~1 s e `fsync` a cada ~5 s (e no `close()`), `nan` para valores não finitos.
+- `profile_store.py`: repositório de perfis com escrita atômica (`tmp` + `fsync` +
+  `os.replace`), importação/exportação.
+- `state_store.py`: snapshot atômico da sessão e `load_interrupted()` (snapshot com
+  estado ativo e perfil presente).
+
+### `ui/`
+
+- `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
+  agenda `check_interrupted_session()`.
+- `main_window.py`: painel esquerdo (conexão, perfil, execução, PID/SSR, override
+  manual, log), barra de telemetria, banner de falha e abas (gráfico ao vivo e editor).
+- `plot.py`: `FurnacePlot` em `QPainter` — PV, SP tracejado, duty com preenchimento e
+  eixo direito 0–100 %, marcadores de segmento/transição, zoom com roda, pan com
+  arraste, duplo clique volta ao acompanhamento ao vivo. Mantém todos os pontos em
+  listas Python (o gráfico só desenha a janela visível, com *stride* adaptativo).
+- `profile_editor.py`: `ProfileEditorWidget`, `ProfilePreviewDialog`, `PreviewPlot`.
+- `worker.py`: `EngineWorker(QThread)`.
+
+## Máquina de estados
+
+```text
+                  iniciar perfil                    fim do último segmento
+   IDLE ─────────────────────────────► RAMP ⇄ SOAK ──────────┬─► COOL (controlado ou natural) ─► DONE
+    ▲  ▲                                │   ▲                │                                     │
+    │  │ pausar                         ▼   │ retomar        │                                     │
+    │  └────────────────────────────── HOLD ─┘                │                                     │
+    │                                                         │                                     │
+    │  abortar (de RAMP/SOAK/COOL/HOLD)                       │                                     │
+    └─────────────────────────────────────────────────────────┘◄────────────────────────────────────┘
+    ▲
+    │ reset_fault() — confirmação manual (nunca retoma o perfil)
+   FAULT ◄──────── qualquer falha de SafetyMonitor / perda de comunicação
+   (duty = 0 %, heater_on = False, latch até reset manual)
+```
+
+- `ProfileRunner.start(profile, pv)` inicia na fase `RAMP` do segmento 0 com
+  `setpoint = pv` (sem degrau). A cada `tick(pv, dt)`:
+  - **RAMP**: `sp` varia a `ramp_rate_c_h` até `target_c`; ao atingir, passa a `SOAK`
+    (ou direto para resfriamento, se `soak_min == 0` e for o último segmento).
+  - **SOAK**: conta `soak_min` **apenas enquanto `|pv − sp| ≤ soak_tolerance_c` (3 °C
+    padrão)**; ao completar, vai para o próximo segmento ou para o resfriamento.
+  - **COOL controlado** (último segmento com `controlled_cooling=true`): `sp` desce a
+    `cooling_rate_c_h` a partir do alvo até `cooling_end_c`; `heater_allowed=True` (o
+    PID só aquece, então segura a queda limitando a perda); termina em `DONE` quando
+    `sp` chega a `cooling_end_c` e `pv ≤ cooling_end_c + 2 °C` (`cool_tolerance_c`).
+  - **COOL natural**: `heater_allowed=False` (duty 0), `sp = cooling_end_c`; aguarda
+    `pv ≤ cooling_end_c` → `DONE`.
+- `pause()` guarda o `sp` e pausa os temporizadores; `resume()` retoma de onde parou
+  com `dt=0` para não dar salto. `advance_segment()` encerra o segmento atual e inicia
+  o próximo a partir do `sp` corrente (evita degrau).
+- Tempo restante: soma das rampas e patamares restantes (e do resfriamento controlado,
+  quando houver) usando o `sp`/`pv` correntes.
+
+## Controle
+
+### PID
+
+Saída em % de duty (0–100):
+
+```text
+erro(t) = SP − PV
+P = Kp · erro
+D = −Kd · dPV/dt  (derivada filtrada na medição, τ = 10 s)
+I(t) = clamp( I(t−dt) + Ki · erro · dt , 0 , 100 )
+saída = clamp(P + I + D, 0, 100)
+```
+
+- **Anti-windup condicional**: a integral só é atualizada se a saída não estiver
+  saturando no sentido do erro (ou se a saturação estiver sendo aliviada). O
+  integrador é limitado a `[0, 100]`.
+- **Derivada na medição**: mudanças de setpoint (início de rampa, transição de
+  segmento) não geram *kick* derivativo; a derivada reage à temperatura real.
+- **Ganhos padrão**: `Kp = 3.0 %/°C`, `Ki = 0.04 %/(°C·s)`, `Kd = 400 %·s/°C`,
+  sintonizados no `SimulatedFurnace` (2ª ordem, 3,5 kW, τ térmica de dezenas de
+  minutos) com os perfis SAE 4140. Resultado verificado: normalização (870 °C) atinge
+  o pico ~879 °C (~1 % de overshoot) e o patamar assenta em 870 ± 1,5 °C; todos os
+  perfis terminam em `DONE`. **Ajuste em bancada para o forno real** — a planta real
+  tem massa térmica, potência e atraso diferentes.
+- O PID é resetado (integral e derivada) quando o aquecedor é desligado
+  (resfriamento natural), ao entrar em `DONE`, em `FAULT` e ao iniciar/abortar.
+
+### SSR (time-proportioning)
+
+`TimeProportioner.command(duty_pct, elapsed_s, enabled)` retorna o estado
+liga/desliga do SSR. A cada janela de `window_s` (1–5 s, padrão 2 s), o tempo ligado é
+`duty% × janela`; se o passo de amostragem for maior que a janela, o tempo ligado é
+quantizado ao passo e o erro é transportado (`carry_s`) para a janela seguinte — o
+duty médio de longo prazo converge para o comandado (o modo acelerado do simulador
+contorna o SSR usando o duty médio diretamente). Duty 0 % e `enabled=False` desligam
+imediatamente; duty 100 % mantém ligado.
+
+## Segurança (resumo)
+
+`ControlEngine.step()` avalia o `SafetyMonitor` **antes** de calcular a saída,
+usando o duty comandado no passo anterior (para detectar sensor congelado sob
+potência). Em qualquer falha: `state = FAULT`, `fault_code = <código>`, `duty = 0 %`,
+`heater_on = False`, runner abortado, PID resetado, override manual cancelado e
+latch ativado. Nos passos seguintes em `FAULT`, a saída permanece 0 % mesmo que as
+leituras voltem ao normal; somente `reset_fault()` (confirmação manual na UI) retorna
+para `IDLE`. Detalhes em `docs/seguranca.md`.
+
+Condições monitoradas:
+
+1. `SENSOR_OPEN`, `SENSOR_SHORT`, `COMM_LOSS`: reportadas pelo backend
+   (`SensorReading.fault`); exceções/timeout no backend serial viram `comm`.
+2. `SENSOR_RANGE`: `NaN`/inf, `pv < −10 °C` ou `pv > 1250 °C`.
+3. `OVERTEMP`: `pv > 1150 °C` (teto absoluto) ou `pv > max_temp_c do perfil + 20 °C`.
+4. `THERMAL_RUNAWAY`:
+   - (4a) em aquecimento/patamar (`runner.heating_watch`), `pv > sp + 30 °C` por
+     ≥ 10 s;
+   - (4b) em `COOL`/`DONE` com duty anterior ≤ 5 %, subida ≥ 8 °C a partir do mínimo
+     observado (SSR preso ligado ou fonte externa de calor).
+5. `SENSOR_FREEZE`: em `RAMP`, `SOAK` fora da banda (sp − pv > 10 °C), `HOLD` ou
+   override manual, com duty anterior ≥ 50 %, `|pv − pv_ref| < 0,5 °C` por 120 s.
+
+## Worker, UI e threading
+
+- A UI (thread principal) nunca toca no motor nem no backend: envia comandos
+  (`connect`, `start`, `toggle_pause`, `next_segment`, `abort`, `reset_fault`,
+  `set_gains`, `set_window`, `set_manual`, `set_time_scale`, `set_log_dir`,
+  `restore_config`, `stop`) por uma `queue.Queue` e recebe `TelemetrySample`, estado,
+  falhas, status do backend, caminho do log e erros por sinais Qt (conexão enfileirada).
+- `EngineWorker.run()` acorda a cada `CONTROL_PERIOD_S = 0,25 s` (ou antes, ao chegar
+  comando), processa a fila, executa um passo de E/S + controle, grava a linha no CSV
+  e emite o sinal. Exceções em comandos viram `errorOccurred` e nunca derrubam o laço.
+- **Backend serial**: `read_temperature()` → `engine.step()` → `write_heater()` (com
+  eco Modbus e retry; timeout/CRC/eco inválido → leitura `comm` → `FAULT`). A escrita
+  do SSR também alimenta o watchdog do MCU. Se a escrita falhar, o worker força um
+  passo com falha `comm` para garantir `FAULT` e nova tentativa de comando desligado.
+- **Backend simulado**: em `time_scale > 1`, o passo simulado total
+  (`0,25 s × escala`) é subdividido em subpassos de até 1 s simulado, cada um com
+  `backend.tick`, leitura, `engine.step` e `write_duty` — PID e segurança mantêm a
+  mesma resolução do modo 1×; apenas o último sample do bloco é publicado.
+- **Snapshot**: ao iniciar e a cada ~5 s em estado ativo, o worker salva o snapshot
+  atômico; em `DONE`, `abort` ou `reset_fault` limpa o snapshot. Ao fechar a janela
+  com perfil ativo, o worker salva o snapshot e desliga o backend.
+
+## Recuperação após queda de energia
+
+O snapshot (`StateStore`) guarda estado, perfil, segmento, tempo decorrido, PV/SP,
+ganhos e janela SSR. Na próxima abertura, `MainWindow.check_interrupted_session()`
+verifica `load_interrupted()` e mostra um diálogo informando perfil, estado e tempo,
+com as opções **Restaurar perfil e ganhos** (carrega o perfil no editor e aplica
+ganhos/janela ao motor, sem aquecer) ou **Descartar**. O forno **nunca** é religado
+automaticamente; após uma queda, o operador deve verificar fisicamente o forno e
+reiniciar o perfil manualmente. O CSV é append-only, então o log anterior permanece.
+
+## Modelo do simulador
+
+`SimulatedFurnace` padrão (2ª ordem, duas massas acopladas):
+
+| Parâmetro | Valor padrão | Significado |
+|---|---|---|
+| `power_max_w` | 3500 W | potência do aquecedor a 100 % |
+| `c1_j_per_k` | 2500 J/K | capacidade térmica da massa do aquecedor/resistência |
+| `c2_j_per_k` | 16000 J/K | capacidade térmica da câmara/carga |
+| `h1_w_per_k` | 0,8 W/K | perda da massa 1 para o ambiente |
+| `h2_w_per_k` | 0,5 W/K | perda da câmara para o ambiente |
+| `k12_w_per_k` | 250 W/K | acoplamento térmico entre massa 1 e câmara |
+| `transport_delay_s` | 4 s | atraso de transporte do termopar (fila) |
+| `noise_sigma_c` | 0,2 °C | ruído gaussiano da leitura |
+| `t_initial_c` | 25 °C | temperatura inicial |
+
+Integração em subpassos de ≤ 0,5 s. Em ordem 1 há uma única massa (`c_j_per_k`,
+`h_w_per_k`). O simulador permite injetar falhas (`sensor_fault = "open"|"short"|"comm"`,
+`frozen = True`, `heater_stuck_on = True`) para validar a supervisão de segurança
+e o comportamento da UI. O modelo é uma aproximação didática — não substitui ensaios
+térmicos no forno real (identificação de planta em bancada é recomendada).

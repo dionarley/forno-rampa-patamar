@@ -1,0 +1,648 @@
+"""Editor de perfis Ramp/Soak (tabela editável + validação + prévia teórica)."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..core.profile import Profile, RateUnit, Segment
+from ..storage.profile_store import ProfileStore
+
+COL_NAME = 0
+COL_TARGET = 1
+COL_RATE = 2
+COL_SOAK = 3
+COL_CONTROLLED = 4
+COL_COOL_RATE = 5
+COL_COOL_END = 6
+
+SEGMENT_COLORS = ["#1971c2", "#2b8a3e", "#e8590c", "#9c36b5", "#0c8599", "#c2255c"]
+
+
+def _fmt_number(value: float, decimals: int = 3) -> str:
+    if not math.isfinite(value):
+        return ""
+    text = f"{value:.{decimals}f}".rstrip("0").rstrip(".")
+    return text if text not in ("", "-0") else "0"
+
+
+def _parse_number(text: str) -> float:
+    cleaned = text.strip().replace(",", ".")
+    if not cleaned:
+        raise ValueError("valor vazio")
+    value = float(cleaned)
+    if not math.isfinite(value):
+        raise ValueError("valor não finito")
+    return value
+
+
+class PreviewPlot(QWidget):
+    def __init__(self, profile: Profile, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setMinimumSize(620, 300)
+        self._profile = profile
+        self._points = profile.preview_curve(start_temp_c=25.0, dt_s=15.0)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.fillRect(self.rect(), QColor("#ffffff"))
+        font = QFont(painter.font())
+        font.setPointSizeF(8.5)
+        painter.setFont(font)
+
+        ml, mr, mt, mb = 64, 24, 28, 38
+        plot = QRectF(ml, mt, max(10, self.width() - ml - mr), max(10, self.height() - mt - mb))
+        painter.fillRect(plot, QColor("#fbfcfd"))
+
+        points = self._points
+        if not points:
+            painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, "Sem segmentos")
+            painter.end()
+            return
+        t_max = max(1.0, points[-1][0])
+        y_max = max(
+            100.0,
+            math.ceil(max(self._profile.max_temp_c, max(p[1] for p in points) * 1.05) / 50.0) * 50.0,
+        )
+
+        def x_of(t: float) -> float:
+            return plot.left() + (t / t_max) * plot.width()
+
+        def y_of(temp: float) -> float:
+            return plot.bottom() - max(0.0, min(y_max, temp)) / y_max * plot.height()
+
+        painter.setPen(QPen(QColor("#e4e7eb"), 1))
+        for i in range(6):
+            y = plot.top() + plot.height() * i / 5.0
+            temp = y_max * (5 - i) / 5.0
+            painter.setPen(QPen(QColor("#e4e7eb"), 1))
+            painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
+            painter.setPen(QPen(QColor("#495057")))
+            painter.drawText(
+                QRectF(0, y - 9, plot.left() - 8, 18),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                f"{temp:.0f}",
+            )
+        for i in range(7):
+            tv = t_max * i / 6.0
+            x = x_of(tv)
+            painter.setPen(QPen(QColor("#e4e7eb"), 1))
+            painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
+            painter.setPen(QPen(QColor("#495057")))
+            if t_max >= 3600:
+                label = f"{tv / 3600.0:.1f}h"
+            elif t_max >= 120:
+                label = f"{tv / 60.0:.0f}min"
+            else:
+                label = f"{tv:.0f}s"
+            painter.drawText(
+                QRectF(x - 40, plot.bottom() + 6, 80, 18),
+                Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                label,
+            )
+
+        # Curva por segmento
+        for idx in range(len(self._profile.segments)):
+            seg_points = [(t, sp) for t, sp, sidx in points if sidx == idx]
+            if len(seg_points) < 2:
+                continue
+            color = QColor(SEGMENT_COLORS[idx % len(SEGMENT_COLORS)])
+            pen = QPen(color, 2.2)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            path = QPainterPath()
+            path.moveTo(x_of(seg_points[0][0]), y_of(seg_points[0][1]))
+            for t, sp in seg_points[1:]:
+                path.lineTo(x_of(t), y_of(sp))
+            painter.drawPath(path)
+
+        # Marcadores de segmento
+        last_seg = None
+        for t, sp, sidx in points:
+            if sidx != last_seg:
+                if last_seg is not None:
+                    x = x_of(t)
+                    painter.setPen(QPen(QColor("#868e96"), 1, Qt.PenStyle.DashLine))
+                    painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
+                    painter.setPen(QPen(QColor("#343a40")))
+                    painter.drawText(QPointF(x + 3, plot.top() + 12), f"Seg {sidx + 1}")
+                last_seg = sidx
+
+        painter.setPen(QPen(QColor("#495057")))
+        painter.drawText(QRectF(6, 4, 200, 18), Qt.AlignmentFlag.AlignLeft, "Temperatura (°C)")
+        painter.setPen(QPen(QColor("#ced4da")))
+        painter.drawRect(plot)
+        painter.end()
+
+
+class ProfilePreviewDialog(QDialog):
+    def __init__(self, profile: Profile, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(f"Prévia da curva — {profile.name}")
+        self.resize(760, 560)
+        layout = QVBoxLayout(self)
+        summary = QLabel(self._summary_text(profile))
+        summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(summary)
+        layout.addWidget(PreviewPlot(profile, self), 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        buttons.accepted.connect(self.accept)
+        layout.addWidget(buttons)
+
+    @staticmethod
+    def _summary_text(profile: Profile) -> str:
+        start = 25.0
+        lines = [f"<b>{profile.name}</b> — {profile.material or 'material não informado'} — T<sub>máx</sub> {profile.max_temp_c:g} °C"]
+        total = 0.0
+        for i, seg in enumerate(profile.segments):
+            prev = start if i == 0 else profile.segments[i - 1].target_c
+            rate_s = seg.ramp_rate_c_h / 3600.0
+            ramp_s = abs(seg.target_c - prev) / rate_s if rate_s > 0 else 0.0
+            soak_s = seg.soak_min * 60.0
+            total += ramp_s + soak_s
+            extra = ""
+            if i == len(profile.segments) - 1 and seg.controlled_cooling:
+                cool_s = abs(seg.target_c - seg.cooling_end_c) / (seg.cooling_rate_c_h / 3600.0)
+                total += cool_s
+                extra = f" + resfriamento controlado {cool_s / 60.0:.0f} min até {seg.cooling_end_c:g} °C"
+            lines.append(
+                f"Seg {i + 1} — {seg.name}: {prev:g}→{seg.target_c:g} °C a {seg.ramp_rate_c_h:g} °C/h "
+                f"({ramp_s / 60.0:.1f} min) + patamar {seg.soak_min:g} min{extra}"
+            )
+        if total >= 3600:
+            h = int(total // 3600)
+            m = int((total % 3600) // 60)
+            duration = f"{h} h {m:02d} min"
+        elif total >= 60:
+            m = int(total // 60)
+            s = int(round(total % 60))
+            duration = f"{m} min {s:02d} s"
+        else:
+            duration = f"{total:.0f} s"
+        lines.append(f"<b>Duração estimada das fases controladas: {duration}</b>")
+        return "<br>".join(lines)
+
+
+class ProfileEditorWidget(QWidget):
+    profileSaved = Signal(object)
+
+    def __init__(self, store: ProfileStore | None = None, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.store = store
+        self._unit = RateUnit.C_PER_H
+        self._loading = False
+        self._build_ui()
+        self._add_row()
+        self._update_validation_label()
+
+    # ---- construção da UI ---------------------------------------------------
+    def _build_ui(self) -> None:
+        root = QVBoxLayout(self)
+
+        # Dados gerais
+        info_box = QGroupBox("Perfil")
+        grid = QGridLayout(info_box)
+        self.name_edit = QLineEdit("Novo perfil")
+        self.desc_edit = QLineEdit()
+        self.material_edit = QLineEdit("SAE 4140")
+        self.max_temp_spin = QDoubleSpinBox()
+        self.max_temp_spin.setRange(50.0, 1200.0)
+        self.max_temp_spin.setDecimals(1)
+        self.max_temp_spin.setSingleStep(10.0)
+        self.max_temp_spin.setSuffix(" °C")
+        self.max_temp_spin.setValue(1100.0)
+        self.unit_combo = QComboBox()
+        self.unit_combo.addItem("°C/h", RateUnit.C_PER_H)
+        self.unit_combo.addItem("°C/min", RateUnit.C_PER_MIN)
+        self.unit_combo.currentIndexChanged.connect(self._on_unit_changed)
+
+        grid.addWidget(QLabel("Nome:"), 0, 0)
+        grid.addWidget(self.name_edit, 0, 1, 1, 3)
+        grid.addWidget(QLabel("Material:"), 0, 4)
+        grid.addWidget(self.material_edit, 0, 5)
+        grid.addWidget(QLabel("Descrição:"), 1, 0)
+        grid.addWidget(self.desc_edit, 1, 1, 1, 3)
+        grid.addWidget(QLabel("Temperatura máx. do perfil:"), 1, 4)
+        grid.addWidget(self.max_temp_spin, 1, 5)
+        grid.addWidget(QLabel("Unidade das taxas:"), 2, 0)
+        grid.addWidget(self.unit_combo, 2, 1)
+        grid.setColumnStretch(1, 2)
+        grid.setColumnStretch(3, 2)
+        root.addWidget(info_box)
+
+        # Tabela de segmentos
+        self.table = QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(
+            [
+                "Nome",
+                "Alvo (°C)",
+                "Taxa rampa (°C/h)",
+                "Patamar (min)",
+                "Resfr. controlado",
+                "Taxa resfr. (°C/h)",
+                "Temp. final resfr. (°C)",
+            ]
+        )
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.horizontalHeader().setSectionResizeMode(COL_NAME, QHeaderView.ResizeMode.Stretch)
+        for col in range(1, 7):
+            self.table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.verticalHeader().setVisible(True)
+        self.table.itemChanged.connect(self._on_item_changed)
+        root.addWidget(self.table, 1)
+
+        # Botões de linhas
+        row_buttons = QHBoxLayout()
+        for text, slot in (
+            ("Adicionar segmento", self._on_add),
+            ("Remover selecionado", self._on_remove),
+            ("Subir", lambda: self._move_selected(-1)),
+            ("Descer", lambda: self._move_selected(1)),
+        ):
+            btn = QPushButton(text)
+            btn.clicked.connect(slot)
+            row_buttons.addWidget(btn)
+        row_buttons.addStretch(1)
+        root.addLayout(row_buttons)
+
+        # Validação e ações
+        self.validation_label = QLabel()
+        self.validation_label.setWordWrap(True)
+        root.addWidget(self.validation_label)
+
+        actions = QHBoxLayout()
+        self.preview_btn = QPushButton("Prévia da curva")
+        self.preview_btn.clicked.connect(self._on_preview)
+        self.validate_btn = QPushButton("Validar")
+        self.validate_btn.clicked.connect(self._on_validate_clicked)
+        self.import_btn = QPushButton("Importar JSON...")
+        self.import_btn.clicked.connect(self._on_import)
+        self.export_btn = QPushButton("Exportar JSON...")
+        self.export_btn.clicked.connect(self._on_export)
+        self.save_btn = QPushButton("Salvar no repositório")
+        self.save_btn.clicked.connect(self._on_save)
+        for btn in (self.preview_btn, self.validate_btn, self.import_btn, self.export_btn, self.save_btn):
+            actions.addWidget(btn)
+        actions.addStretch(1)
+        root.addLayout(actions)
+
+        self.status_label = QLabel("")
+        self.status_label.setStyleSheet("color: #2b8a3e;")
+        root.addWidget(self.status_label)
+
+    # ---- conversão de unidade -------------------------------------------------
+    def _on_unit_changed(self, _index: int) -> None:
+        new_unit: RateUnit = self.unit_combo.currentData()
+        if new_unit == self._unit:
+            return
+        if self._unit == RateUnit.C_PER_H and new_unit == RateUnit.C_PER_MIN:
+            factor = 1.0 / 60.0
+        elif self._unit == RateUnit.C_PER_MIN and new_unit == RateUnit.C_PER_H:
+            factor = 60.0
+        else:
+            factor = 1.0
+        self._loading = True
+        try:
+            for row in range(self.table.rowCount()):
+                for col in (COL_RATE, COL_COOL_RATE):
+                    item = self.table.item(row, col)
+                    if item is None:
+                        continue
+                    try:
+                        value = _parse_number(item.text())
+                        item.setText(_fmt_number(value * factor, 3))
+                    except ValueError:
+                        pass
+        finally:
+            self._loading = False
+        self._unit = new_unit
+        unit_text = "°C/min" if new_unit == RateUnit.C_PER_MIN else "°C/h"
+        self.table.setHorizontalHeaderItem(COL_RATE, QTableWidgetItem(f"Taxa rampa ({unit_text})"))
+        self.table.setHorizontalHeaderItem(COL_COOL_RATE, QTableWidgetItem(f"Taxa resfr. ({unit_text})"))
+        self._update_validation_label()
+
+    def _rate_in_current_unit(self, value_c_h: float) -> float:
+        return value_c_h / 60.0 if self._unit == RateUnit.C_PER_MIN else value_c_h
+
+    def _rate_to_c_h(self, value: float) -> float:
+        return value * 60.0 if self._unit == RateUnit.C_PER_MIN else value
+
+    # ---- manipulação de linhas ------------------------------------------------
+    def _make_item(self, text: str, editable: bool = True) -> QTableWidgetItem:
+        item = QTableWidgetItem(text)
+        flags = item.flags()
+        flags |= Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
+        if editable:
+            flags |= Qt.ItemFlag.ItemIsEditable
+        else:
+            flags &= ~Qt.ItemFlag.ItemIsEditable
+        item.setFlags(flags)
+        return item
+
+    def _add_row(self, segment: Segment | None = None) -> int:
+        seg = segment or Segment(
+            name=f"Segmento {self.table.rowCount() + 1}",
+            target_c=min(500.0, float(self.max_temp_spin.value())),
+            ramp_rate_c_h=300.0,
+            soak_min=30.0,
+            controlled_cooling=False,
+            cooling_rate_c_h=120.0,
+            cooling_end_c=80.0,
+        )
+        self._loading = True
+        try:
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            self.table.setItem(row, COL_NAME, self._make_item(seg.name))
+            self.table.setItem(row, COL_TARGET, self._make_item(_fmt_number(seg.target_c, 2)))
+            self.table.setItem(row, COL_RATE, self._make_item(_fmt_number(self._rate_in_current_unit(seg.ramp_rate_c_h), 3)))
+            self.table.setItem(row, COL_SOAK, self._make_item(_fmt_number(seg.soak_min, 2)))
+            ctrl = self._make_item("")
+            ctrl.setFlags(ctrl.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            ctrl.setCheckState(Qt.CheckState.Checked if seg.controlled_cooling else Qt.CheckState.Unchecked)
+            self.table.setItem(row, COL_CONTROLLED, ctrl)
+            self.table.setItem(row, COL_COOL_RATE, self._make_item(_fmt_number(self._rate_in_current_unit(seg.cooling_rate_c_h), 3)))
+            self.table.setItem(row, COL_COOL_END, self._make_item(_fmt_number(seg.cooling_end_c, 2)))
+        finally:
+            self._loading = False
+        self._update_cooling_cells()
+        self._update_validation_label()
+        return row
+
+    def _on_add(self) -> None:
+        row = self._add_row()
+        self.table.setCurrentCell(row, COL_NAME)
+
+    def _on_remove(self) -> None:
+        rows = sorted({idx.row() for idx in self.table.selectedIndexes()}, reverse=True)
+        if not rows:
+            QMessageBox.information(self, "Remover segmento", "Selecione uma linha na tabela.")
+            return
+        for row in rows:
+            self.table.removeRow(row)
+        self._update_validation_label()
+
+    def _move_selected(self, delta: int) -> None:
+        rows = sorted({idx.row() for idx in self.table.selectedIndexes()})
+        if len(rows) != 1:
+            return
+        row = rows[0]
+        new_row = row + delta
+        if not (0 <= new_row < self.table.rowCount()):
+            return
+        # Lê os dados da linha atual antes de recriar
+        segment = self._row_to_segment(row)
+        self._loading = True
+        try:
+            self.table.removeRow(row)
+        finally:
+            self._loading = False
+        self._add_row(segment)  # adiciona no fim
+        # Reordena: move a última linha para new_row
+        last = self.table.rowCount() - 1
+        if last != new_row:
+            self._loading = True
+            try:
+                items = [self.table.takeItem(last, c) for c in range(self.table.columnCount())]
+                self.table.removeRow(last)
+                self.table.insertRow(new_row)
+                for c, item in enumerate(items):
+                    if item is not None:
+                        self.table.setItem(new_row, c, item)
+            finally:
+                self._loading = False
+        self._update_cooling_cells()
+        self.table.selectRow(new_row)
+        self._update_validation_label()
+
+    def _on_item_changed(self, item: QTableWidgetItem) -> None:
+        if self._loading:
+            return
+        if item.column() == COL_CONTROLLED:
+            self._update_cooling_cells()
+        self._update_validation_label()
+
+    def _update_cooling_cells(self) -> None:
+        self._loading = True
+        try:
+            for row in range(self.table.rowCount()):
+                ctrl = self.table.item(row, COL_CONTROLLED)
+                checked = ctrl is not None and ctrl.checkState() == Qt.CheckState.Checked
+                for col in (COL_COOL_RATE, COL_COOL_END):
+                    item = self.table.item(row, col)
+                    if item is None:
+                        continue
+                    flags = item.flags()
+                    if checked:
+                        flags |= Qt.ItemFlag.ItemIsEditable
+                        item.setForeground(QColor("#212529"))
+                    else:
+                        flags &= ~Qt.ItemFlag.ItemIsEditable
+                        item.setForeground(QColor("#adb5bd"))
+                    item.setFlags(flags)
+        finally:
+            self._loading = False
+
+    # ---- modelo ---------------------------------------------------------------
+    def _row_to_segment(self, row: int) -> Segment:
+        def text(col: int) -> str:
+            item = self.table.item(row, col)
+            return item.text().strip() if item is not None else ""
+
+        ctrl_item = self.table.item(row, COL_CONTROLLED)
+        controlled = ctrl_item is not None and ctrl_item.checkState() == Qt.CheckState.Checked
+
+        try:
+            target = _parse_number(text(COL_TARGET))
+        except ValueError as exc:
+            raise ValueError(f"Segmento {row + 1}: temperatura alvo inválida ({exc})") from exc
+        try:
+            ramp = self._rate_to_c_h(_parse_number(text(COL_RATE)))
+        except ValueError as exc:
+            raise ValueError(f"Segmento {row + 1}: taxa de rampa inválida ({exc})") from exc
+        try:
+            soak = _parse_number(text(COL_SOAK))
+        except ValueError as exc:
+            raise ValueError(f"Segmento {row + 1}: tempo de patamar inválido ({exc})") from exc
+        if controlled:
+            try:
+                cool_rate = self._rate_to_c_h(_parse_number(text(COL_COOL_RATE)))
+            except ValueError as exc:
+                raise ValueError(f"Segmento {row + 1}: taxa de resfriamento inválida ({exc})") from exc
+            try:
+                cool_end = _parse_number(text(COL_COOL_END))
+            except ValueError as exc:
+                raise ValueError(f"Segmento {row + 1}: temp. final de resfriamento inválida ({exc})") from exc
+        else:
+            try:
+                cool_rate = self._rate_to_c_h(_parse_number(text(COL_COOL_RATE)))
+            except ValueError:
+                cool_rate = 120.0
+            try:
+                cool_end = _parse_number(text(COL_COOL_END))
+            except ValueError:
+                cool_end = 80.0
+
+        return Segment(
+            name=text(COL_NAME),
+            target_c=target,
+            ramp_rate_c_h=ramp,
+            soak_min=soak,
+            controlled_cooling=controlled,
+            cooling_rate_c_h=cool_rate,
+            cooling_end_c=cool_end,
+        )
+
+    def build_profile(self, validate: bool = True) -> Profile:
+        segments = [self._row_to_segment(row) for row in range(self.table.rowCount())]
+        profile = Profile(
+            name=self.name_edit.text().strip(),
+            description=self.desc_edit.text().strip(),
+            material=self.material_edit.text().strip(),
+            max_temp_c=float(self.max_temp_spin.value()),
+            segments=segments,
+        )
+        if validate:
+            errors = profile.validate()
+            if errors:
+                raise ValueError("\n".join(errors))
+        return profile
+
+    def load_profile(self, profile: Profile) -> None:
+        self._loading = True
+        try:
+            self.name_edit.setText(profile.name)
+            self.desc_edit.setText(profile.description)
+            self.material_edit.setText(profile.material)
+            self.max_temp_spin.setValue(profile.max_temp_c)
+            self.unit_combo.blockSignals(True)
+            self.unit_combo.setCurrentIndex(0)  # °C/h
+            self.unit_combo.blockSignals(False)
+            self._unit = RateUnit.C_PER_H
+            self.table.setHorizontalHeaderItem(COL_RATE, QTableWidgetItem("Taxa rampa (°C/h)"))
+            self.table.setHorizontalHeaderItem(COL_COOL_RATE, QTableWidgetItem("Taxa resfr. (°C/h)"))
+            self.table.setRowCount(0)
+        finally:
+            self._loading = False
+        for seg in profile.segments:
+            self._add_row(seg)
+        self._update_cooling_cells()
+        self._update_validation_label()
+        self.status_label.setText(f"Perfil carregado: {profile.name}")
+
+    def current_profile_or_none(self) -> Profile | None:
+        try:
+            return self.build_profile(validate=False)
+        except ValueError:
+            return None
+
+    # ---- validação / ações ----------------------------------------------------
+    def _update_validation_label(self) -> list[str]:
+        if not hasattr(self, "validation_label"):
+            return []
+        try:
+            profile = self.build_profile(validate=False)
+            errors = profile.validate()
+        except ValueError as exc:
+            errors = [str(exc)]
+        if errors:
+            self.validation_label.setStyleSheet("color: #c92a2a;")
+            self.validation_label.setText("Perfil inválido:\n- " + "\n- ".join(errors))
+        else:
+            self.validation_label.setStyleSheet("color: #2b8a3e;")
+            self.validation_label.setText("Perfil válido.")
+        return errors
+
+    def _on_validate_clicked(self) -> None:
+        errors = self._update_validation_label()
+        if errors:
+            QMessageBox.warning(self, "Validação", "Perfil inválido:\n- " + "\n- ".join(errors))
+        else:
+            QMessageBox.information(self, "Validação", "Perfil válido.")
+
+    def _on_preview(self) -> None:
+        try:
+            profile = self.build_profile(validate=True)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Prévia da curva", str(exc))
+            return
+        dlg = ProfilePreviewDialog(profile, self)
+        dlg.exec()
+
+    def _on_import(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Importar perfil JSON", "", "Perfis JSON (*.json);;Todos (*)")
+        if not path:
+            return
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+            profile = Profile.from_json(text)
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Importar", f"Falha ao importar perfil:\n{exc}")
+            return
+        self.load_profile(profile)
+        self.status_label.setStyleSheet("color: #2b8a3e;")
+        self.status_label.setText(f"Importado: {path}")
+
+    def _on_export(self) -> None:
+        try:
+            profile = self.build_profile(validate=True)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Exportar", str(exc))
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar perfil JSON", f"{profile.name}.json", "Perfis JSON (*.json)")
+        if not path:
+            return
+        try:
+            if not path.lower().endswith(".json"):
+                path += ".json"
+            target = Path(path)
+            target.write_text(profile.to_json(), encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.critical(self, "Exportar", f"Falha ao exportar perfil:\n{exc}")
+            return
+        self.status_label.setStyleSheet("color: #2b8a3e;")
+        self.status_label.setText(f"Exportado: {path}")
+
+    def _on_save(self) -> None:
+        try:
+            profile = self.build_profile(validate=True)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Salvar perfil", str(exc))
+            return
+        if self.store is None:
+            QMessageBox.warning(self, "Salvar perfil", "Diretório de perfis não configurado.")
+            return
+        try:
+            path = self.store.save(profile)
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "Salvar perfil", f"Falha ao salvar:\n{exc}")
+            return
+        self.status_label.setStyleSheet("color: #2b8a3e;")
+        self.status_label.setText(f"Salvo em: {path}")
+        self.profileSaved.emit(profile)
