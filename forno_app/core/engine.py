@@ -12,8 +12,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from .load_profiles import LoadGainProfile, resolve_load_tuning
 from .pid import PIDController, PIDGains
 from .profile import Profile
+from .profile_scaler import ScaledProfileResult, scale_profile
 from .safety import FaultCode, SafetyConfig, SafetyMonitor, SensorReading
 from .ssr import TimeProportioner
 from .state_machine import FurnaceState, ProfileRunner
@@ -57,6 +59,10 @@ class ControlEngine:
 
         self.state: FurnaceState = FurnaceState.IDLE
         self.profile: Profile | None = None
+        self.base_profile: Profile | None = None
+        self.scaling_result: ScaledProfileResult | None = None
+        self.active_gain_profile: LoadGainProfile | None = None
+        self.effective_safety_config: SafetyConfig = self.config.safety.scaled_for_mass(None)
         self.fault_code: FaultCode = FaultCode.NONE
         self.elapsed_s: float = 0.0
 
@@ -88,6 +94,7 @@ class ControlEngine:
 
     def set_pid_gains(self, gains: PIDGains) -> None:
         self.pid.configure(gains)
+        self.config.pid_gains = gains
 
     def set_ssr_window(self, window_s: float) -> None:
         self.ssr.set_window(window_s)
@@ -112,14 +119,36 @@ class ControlEngine:
         if not math.isfinite(current_temp_c):
             raise ValueError("temperatura atual inválida para iniciar o perfil")
         profile.validated()
+        self.base_profile = profile
+        # Ajuste automático por geometria/massa (cópia; não altera o perfil base).
+        self.scaling_result = scale_profile(profile)
+        effective_profile = self.scaling_result.profile
+        effective_profile.validated()
+
+        # Perfis de ganho PID/SSR por faixa de carga / WorkpieceSpec ativo.
+        # A configuração-base do usuário fica preservada em ``self.config`` para
+        # que um ciclo seguinte sem peça (ou com outra faixa) não herde ganhos
+        # do ciclo anterior.
+        base_gains = self.config.pid_gains
+        base_window = float(self.config.ssr_window_s)
+        gains, window, band = resolve_load_tuning(profile, base_gains, base_window)
+        self.active_gain_profile = band
+        self.pid.configure(gains)
+        self.ssr.set_window(window)
+
+        # Limites de segurança proporcionais à massa/inércia da carga.
+        workpiece = effective_profile.workpiece
+        mass_kg = workpiece.massa_efetiva_kg if workpiece is not None else None
+        self.effective_safety_config = self.config.safety.scaled_for_mass(mass_kg)
+        self.safety.config = self.effective_safety_config
         self.safety.reset()
         self.fault_code = FaultCode.NONE
-        self.profile = profile
+        self.profile = effective_profile
         self.elapsed_s = 0.0
         self.manual_override_enabled = False
         self.manual_duty_pct = 0.0
         self.runner = ProfileRunner(soak_tolerance_c=self.config.soak_tolerance_c)
-        self.runner.start(profile, float(current_temp_c))
+        self.runner.start(effective_profile, float(current_temp_c))
         self.ssr.reset()
         self.pid.reset(float(current_temp_c))
         self._last_pv_c = float(current_temp_c)
@@ -164,6 +193,8 @@ class ControlEngine:
         if self.state is FurnaceState.FAULT:
             return  # em FAULT só sai com reset_fault()
         self.runner.abort()
+        self.safety.config = self.config.safety
+        self.safety.reset()
         self.pid.reset(self._last_pv_c if math.isfinite(self._last_pv_c) else None)
         self.ssr.reset()
         self.state = FurnaceState.IDLE
@@ -177,6 +208,7 @@ class ControlEngine:
         """Confirmação manual de falha. Volta para IDLE sem retomar o perfil."""
         if self.state is not FurnaceState.FAULT:
             return False
+        self.safety.config = self.config.safety
         self.safety.reset()
         self.fault_code = FaultCode.NONE
         self.runner.abort()
@@ -189,14 +221,67 @@ class ControlEngine:
         self._last_remaining_s = None
         return True
 
+    # ---- configuração efetiva do ciclo ---------------------------------------
+    def effective_config_dict(self) -> dict[str, Any]:
+        """Ganhos/janela/limites efetivamente aplicados no ciclo atual."""
+        eff = self.effective_safety_config
+        return {
+            "kp": float(self.pid.gains.kp),
+            "ki": float(self.pid.gains.ki),
+            "kd": float(self.pid.gains.kd),
+            "ssr_window_s": float(self.ssr.window_s),
+            "gain_profile": self.active_gain_profile.name if self.active_gain_profile is not None else None,
+            "load_scale_factor": float(eff.load_scale_applied),
+            "safety": {
+                "freeze_time_s": float(eff.freeze_time_s),
+                "sp_overshoot_margin_c": float(eff.sp_overshoot_margin_c),
+                "sp_overshoot_time_s": float(eff.sp_overshoot_time_s),
+                "runaway_rise_c": float(eff.runaway_rise_c),
+            },
+            "workpiece": (
+                self.profile.workpiece.to_dict()
+                if self.profile is not None and self.profile.workpiece is not None
+                else None
+            ),
+        }
+
+    def cycle_metadata(self) -> dict[str, Any]:
+        """Metadados iniciais do ciclo para o arquivo lateral do CSV."""
+        base = self.base_profile
+        effective = self.profile
+        return {
+            "timestamp_iso": _iso_now(),
+            "controller_version": "0.1.0",
+            "profile": {
+                "name": base.name if base is not None else "",
+                "material": base.material if base is not None else "",
+                "schema_version": base.schema_version if base is not None else None,
+                "max_temp_c": base.max_temp_c if base is not None else None,
+            },
+            "workpiece": (
+                effective.workpiece.to_dict()
+                if effective is not None and effective.workpiece is not None
+                else None
+            ),
+            "scaling": (
+                self.scaling_result.to_dict()
+                if self.scaling_result is not None
+                else {"policy_enabled": False, "diffs": [], "changed_diffs": [], "warnings": []}
+            ),
+            "effective_profile": effective.to_dict() if effective is not None else None,
+            "effective_config": self.effective_config_dict(),
+        }
+
     # ---- snapshot para recuperação de estado --------------------------------
     def snapshot(self) -> dict[str, Any]:
         pv = self._last_pv_c
         sp = self._last_sp_c
+        base = self.base_profile if self.base_profile is not None else self.profile
         return {
             "timestamp_iso": _iso_now(),
             "state": self.state.value,
-            "profile": self.profile.to_dict() if self.profile is not None else None,
+            "profile": base.to_dict() if base is not None else None,
+            "effective_profile": self.profile.to_dict() if self.profile is not None else None,
             "seg_idx": self.runner.seg_idx if self.runner.active else 0,
             "elapsed_s": self.elapsed_s,
             "pv_c": pv if math.isfinite(pv) else None,
@@ -208,6 +293,8 @@ class ControlEngine:
             },
             "ssr_window_s": self.ssr.window_s,
             "manual_duty_pct": self.manual_duty_pct,
+            "effective_config": self.effective_config_dict(),
+            "scaling": self.scaling_result.to_dict() if self.scaling_result is not None else None,
         }
 
     def restore_config_from_snapshot(self, snap: dict[str, Any]) -> None:

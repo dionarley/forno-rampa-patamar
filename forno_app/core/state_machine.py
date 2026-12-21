@@ -59,6 +59,7 @@ class ProfileRunner:
         self._phase = ""          # RAMP, SOAK, COOL_CONTROLLED, COOL_NATURAL
         self._setpoint_c = 0.0
         self._soak_accum_s = 0.0
+        self._soak_delay_accum_s = 0.0
         self._paused = False
         self._phase_before_pause = ""
         self._held_sp = 0.0
@@ -123,6 +124,7 @@ class ProfileRunner:
         self._seg_idx = 0
         self._setpoint_c = float(start_temp_c)
         self._soak_accum_s = 0.0
+        self._soak_delay_accum_s = 0.0
         self._phase = ""
         self._begin_segment(0, float(start_temp_c))
         if not self._phase:
@@ -137,6 +139,7 @@ class ProfileRunner:
         self._phase = ""
         self._profile = None
         self._soak_accum_s = 0.0
+        self._soak_delay_accum_s = 0.0
 
     def pause(self) -> bool:
         if not self.active or self._paused:
@@ -209,10 +212,19 @@ class ProfileRunner:
         elif self._phase == "SOAK":
             self._setpoint_c = float(seg.target_c)
             if abs(pv_c - seg.target_c) <= self.soak_tolerance_c:
-                self._soak_accum_s += dt
-                if self._soak_accum_s >= seg.soak_min * 60.0:
-                    event = "segment_complete"
-                    self._complete_segment(pv_c)
+                remaining_dt = dt
+                # Atraso opcional de estabilização do núcleo antes de contar o
+                # patamar (ex.: peças espessas com gradiente centro-superfície).
+                delay_s = max(0.0, float(getattr(seg, "soak_delay_min", 0.0))) * 60.0
+                if self._soak_delay_accum_s < delay_s and remaining_dt > 0.0:
+                    consume = min(remaining_dt, delay_s - self._soak_delay_accum_s)
+                    self._soak_delay_accum_s += consume
+                    remaining_dt -= consume
+                if self._soak_delay_accum_s >= delay_s - 1e-9:
+                    self._soak_accum_s += remaining_dt
+                    if self._soak_accum_s >= seg.soak_min * 60.0:
+                        event = "segment_complete"
+                        self._complete_segment(pv_c)
 
         elif self._phase == "COOL_CONTROLLED":
             end_c = float(seg.cooling_end_c)
@@ -245,6 +257,7 @@ class ProfileRunner:
         seg = self._profile.segments[idx]
         self._seg_idx = idx
         self._soak_accum_s = 0.0
+        self._soak_delay_accum_s = 0.0
         self._setpoint_c = float(current_sp_c)
         self._ramp_heating = False
         if abs(seg.target_c - current_sp_c) > 1e-9:
@@ -294,7 +307,8 @@ class ProfileRunner:
         if self._profile is None or self._phase != "SOAK":
             return 0.0
         seg = self._profile.segments[self._seg_idx]
-        return max(0.0, seg.soak_min * 60.0 - self._soak_accum_s)
+        delay_s = max(0.0, float(getattr(seg, "soak_delay_min", 0.0))) * 60.0
+        return max(0.0, (delay_s - self._soak_delay_accum_s) + (seg.soak_min * 60.0 - self._soak_accum_s))
 
     def _estimate_remaining_s(self) -> float | None:
         if self._profile is None:
@@ -313,9 +327,11 @@ class ProfileRunner:
         if phase == "RAMP":
             rate_s = max(seg.ramp_rate_c_h / 3600.0, 1e-9)
             remaining += abs(seg.target_c - sp) / rate_s
-            remaining += seg.soak_min * 60.0
+            if seg.soak_min > 0.0:
+                remaining += (seg.soak_min + max(0.0, float(getattr(seg, "soak_delay_min", 0.0)))) * 60.0
         elif phase == "SOAK":
-            remaining += max(0.0, seg.soak_min * 60.0 - self._soak_accum_s)
+            delay_s = max(0.0, float(getattr(seg, "soak_delay_min", 0.0))) * 60.0
+            remaining += max(0.0, (delay_s - self._soak_delay_accum_s) + (seg.soak_min * 60.0 - self._soak_accum_s))
         elif phase == "COOL_CONTROLLED":
             rate_s = max(seg.cooling_rate_c_h / 3600.0, 1e-9)
             remaining += abs(sp - seg.cooling_end_c) / rate_s
@@ -326,7 +342,8 @@ class ProfileRunner:
             nxt = self._profile.segments[j]
             rate_s = max(nxt.ramp_rate_c_h / 3600.0, 1e-9)
             remaining += abs(nxt.target_c - prev_temp) / rate_s
-            remaining += nxt.soak_min * 60.0
+            if nxt.soak_min > 0.0:
+                remaining += (nxt.soak_min + max(0.0, float(getattr(nxt, "soak_delay_min", 0.0)))) * 60.0
             prev_temp = nxt.target_c
 
         # Se o segmento atual é o último e há resfriamento controlado ainda não

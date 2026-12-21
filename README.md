@@ -35,10 +35,22 @@ para desenvolver e validar o controle antes de ligar o forno real.
 - **Time-proportioning para SSR zero-crossing** com janela configurável de 1–5 s e
   transporte de erro (duty médio de longo prazo fiel mesmo com período de amostragem
   grosseiro).
+- **Geometria/massa da peça e escalonamento do perfil** (`WorkpieceSpec` +
+  `ScalingPolicy`): cilindro sólido, tubo oco, bloco ou volume `custom`, com liga,
+  densidade e massa calculada ou sobrescrita. Calcula seção crítica (mm → pol) e massa
+  térmica relativa; ajusta patamar pelo encharque (`base + por_pol × seção`, com piso e
+  teto), limita rampas/resfriamento por espessura e massa, adiciona atraso opcional de
+  patamar, alerta quando a seção exige óleo aquecido/agitação e permite override
+  explícito por segmento (`fixed` vs `geometry`). Antes de iniciar, a UI mostra a prévia
+  recalculada e o diff (`valor_base → valor_ajustado`) com destaque dos segmentos
+  ajustados.
+- **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
+  geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
+  runaway proporcionais à massa/inércia da peça ativa.
 - **Editor de perfis** em tabela editável (`nome`, `temp_alvo_c`, `taxa_rampa_c_h`,
-  `patamar_min`, `resfriamento_controlado`, taxa e temperatura final de resfriamento),
-  com validação, prévia da curva teórica, importação/exportação JSON e repositório em
-  `profiles/`.
+  `patamar_min`, atraso de patamar, ajuste `fixed`/`geometry`, `resfriamento_controlado`,
+  taxa e temperatura final de resfriamento), com validação, prévia da curva teórica,
+  importação/exportação JSON e repositório em `profiles/`.
 - **Telemetria ao vivo**: `PV`, `SP`, `Erro`, `Duty %`, `Estado`, `Tempo restante`,
   segmento e falha; gráfico PV × SP × Duty com zoom (roda), deslocamento (arraste),
   duplo clique para voltar ao vivo e marcadores de transição de segmento.
@@ -52,7 +64,12 @@ para desenvolver e validar o controle antes de ligar o forno real.
 - **Persistência**:
   - CSV append-only com as colunas obrigatórias
     `timestamp_iso,elapsed_s,state,seg_idx,sp_c,pv_c,duty_pct,fault_code`;
-  - perfis JSON (`schema_version = 1`);
+  - perfis JSON (`schema_version = 2`, com leitura retrocompatível de perfis
+    `schema_version = 1`), incluindo blocos opcionais `workpiece`, `scaling_policy` e
+    `gain_profiles`;
+  - arquivo lateral `<stem>.meta.json` por CSV registrando os metadados iniciais de cada
+    ciclo (geometria/massa, seção crítica, diffs de escalonamento e ganhos/limites
+    efetivos), sem alterar as 8 colunas obrigatórias do CSV;
   - snapshot atômico de sessão para oferecer restauração de perfil/ganhos após queda
     (o forno nunca religa sozinho).
 - **Backends de E/S** desacoplados: `SimulatedBackend` (forno virtual de 1ª ou 2ª ordem,
@@ -70,7 +87,10 @@ para desenvolver e validar o controle antes de ligar o forno real.
 forno-rampa-patamar/
 ├── forno_app/
 │   ├── core/                  # sem Qt: regras de controle e segurança
-│   │   ├── profile.py         # Profile/Segment, validação, JSON, preview_curve
+│   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, massa térmica relativa
+│   │   ├── profile.py         # Profile/Segment, validação, JSON (v2 + legado v1), preview_curve
+│   │   ├── profile_scaler.py  # ScalingPolicy, scale_profile, diffs, alerta de têmpera
+│   │   ├── load_profiles.py   # perfis de ganho PID/SSR por faixa de carga/peça
 │   │   ├── state_machine.py   # ProfileRunner, FurnaceState (RAMP/SOAK/COOL/HOLD/…)
 │   │   ├── pid.py             # PID anti-windup, derivada na medição
 │   │   ├── ssr.py             # TimeProportioner (janela 1–5 s, transporte de erro)
@@ -82,7 +102,7 @@ forno-rampa-patamar/
 │   │   ├── serial_modbus.py   # Modbus RTU (CRC16, funções 0x04/0x06)
 │   │   └── headless_sim.py    # CLI de simulação offline (sem Qt)
 │   ├── storage/
-│   │   ├── csv_logger.py      # CSV append-only, flush/fsync periódicos
+│   │   ├── csv_logger.py      # CSV append-only (8 colunas) + metadados laterais .meta.json
 │   │   ├── profile_store.py   # repositório de perfis JSON (atômico)
 │   │   └── state_store.py     # snapshot de sessão + detecção de interrupção
 │   └── ui/                    # PySide6
@@ -92,7 +112,7 @@ forno-rampa-patamar/
 │       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
 │       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
 ├── profiles/                  # perfis prontos: aços (4140, 1045, 4340, 52100, 5160, D2, H13, O1) e alumínio (6061, 7075, 2024)
-├── tests/                     # unittest da stdlib + smoke test Qt offscreen (40 testes)
+├── tests/                     # unittest da stdlib + smoke test Qt offscreen (pytest-compatível)
 ├── docs/
 │   ├── arquitetura.md         # camadas, máquina de estados, controle, worker
 │   ├── esquemas.md            # JSON de perfil, CSV, Modbus, snapshot
@@ -180,9 +200,16 @@ Fluxo típico:
    simulado (1×, 10×, 30×, 60×) — o worker subdivide o passo para manter PID e
    segurança na mesma resolução de 1 s.
 2. **Perfil**: selecione um perfil em `profiles/`, edite na aba **Editor de perfis**
-   (valide e veja a **Prévia da curva**) ou importe/exporte JSON.
-3. **PID/SSR**: revise `Kp`, `Ki`, `Kd` e a janela SSR (1–5 s) e clique **Aplicar**.
-4. **Iniciar**: confirme o diálogo (inclui o lembrete do corte físico independente). O
+   (valide e veja a **Prévia da curva**) ou importe/exporte JSON. No painel **Peça:
+   geometria, massa e escalonamento** informe liga/geometria/dimensões (ou use o
+   `workpiece` do JSON), ative o escalonamento e confira a prévia recalculada com o diff
+   e os segmentos marcados como **● AJUSTADO**.
+3. **PID/SSR**: revise `Kp`, `Ki`, `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
+   houver peça ativa com perfis de ganho, o motor aplica os ganhos da faixa de carga
+   correspondente no início do ciclo e registra os ganhos efetivos no `.meta.json`.
+4. **Iniciar**: confirme o diálogo (inclui o resumo do tempo estimado, os diffs de
+   escalonamento, eventual alerta de meio de têmpera e o lembrete do corte físico
+   independente). O
    gráfico e a barra de telemetria passam a atualizar em tempo real; o CSV é gravado no
    diretório de logs configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`).
 5. **Pausar/Retomar** congela o setpoint (`HOLD`) e pausa os temporizadores de patamar;
@@ -202,8 +229,9 @@ uv run python -m forno_app.io.headless_sim profiles/sae4140_normalizacao.json \
 ```
 
 A saída mostra estado final, tempo simulado, amostras, temperatura máxima, PV final,
-energia e tempo de parede; o CSV fica em `<log-dir>/headless_sim.csv`. Todos os cinco
-perfis SAE 4140 concluem em `DONE` sem falha na simulação nominal.
+energia e tempo de parede; o CSV fica em `<log-dir>/headless_sim.csv` e os metadados do
+ciclo em `<log-dir>/headless_sim.meta.json`. Os perfis SAE 4140 (incluindo o exemplo
+escalonado de eixo) concluem em `DONE` sem falha na simulação nominal.
 
 ### Testes
 
@@ -216,15 +244,20 @@ Cobrem: perfil/validação/conversão de unidades/JSON/prévia, rampa/patamar/te
 pausa/retomada/avanço, PID (saturação, anti-windup, derivada na medição), SSR
 (janela, duty médio, transporte de erro), falhas de segurança e latch/reset manual,
 execução completa no simulador, persistência CSV/perfis/snapshot, CRC Modbus e backend
-serial com serial falsa.
+serial com serial falsa, geometria sólido × tubo × bloco/custom, escalonamento de
+patamares/rampas/resfriamento com *clamping*, override por segmento, alerta de têmpera,
+ganhos e segurança adaptativos por massa, JSON legado v1 e metadados laterais do CSV.
 
 ---
 
 ## Perfis incluídos
 
-Todos os perfis abaixo validam no schema (`schema_version = 1`) e terminam em `DONE`
-na simulação headless. São **pontos de partida**: ajuste taxas, patamares e
-temperaturas conforme a norma, a seção da peça, o meio de resfriamento e o forno real.
+Todos os perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
+`schema_version = 1` continuam sendo lidos com valores padrão) e terminam em `DONE` na
+simulação headless. São **pontos de partida**: ajuste taxas, patamares e temperaturas
+conforme a norma, a seção da peça, o meio de resfriamento e o forno real. O perfil
+`sae4140_tempera_oleo_eixo_escalonado.json` é um exemplo completo de `workpiece` +
+`scaling_policy` + `gain_profiles` ativos para um eixo maciço Ø50 × 300 mm (~4,62 kg).
 
 ### Aços — SAE 4140
 
@@ -233,6 +266,7 @@ temperaturas conforme a norma, a seção da peça, o meio de resfriamento e o fo
 | `sae4140_normalizacao.json` | Normalização | 300 °C/h até 870 °C | 45 min | natural até 100 °C |
 | `sae4140_recozimento.json` | Recozimento | 300 °C/h até 840 °C | 120 min | controlado 50 °C/h até 300 °C |
 | `sae4140_tempera_oleo.json` | Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 850 °C | 20 min + 45 min | natural (retirar a peça e mergulhar em óleo) |
+| `sae4140_tempera_oleo_eixo_escalonado.json` | Têmpera (óleo) — eixo Ø50×300 com escalonamento | base 150/200 °C/h limitada a ~123 °C/h por seção/massa | base 20/45 min → ~35/45 min + atraso ~4,9 min | natural (retirar a peça e mergulhar em óleo aquecido/agitado) |
 | `sae4140_revenido_550.json` | Revenido 550 °C | 300 °C/h até 550 °C | 60 min | natural até 80 °C |
 | `sae4140_alivio_tensoes.json` | Alívio de tensões | 200 °C/h até 620 °C | 60 min | natural até 100 °C |
 

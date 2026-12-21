@@ -14,7 +14,7 @@ Depois de qualquer falha, ``fault`` fica travado até ``reset()`` manual.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 
@@ -63,6 +63,55 @@ class SafetyConfig:
     # Sobretemperatura relativa ao setpoint durante aquecimento/patamar:
     sp_overshoot_margin_c: float = 30.0
     sp_overshoot_time_s: float = 10.0
+    # Escalonamento por massa/inércia da carga (cargas pesadas têm maior
+    # atraso térmico e gradientes internos; os limites de detecção crescem
+    # de forma limitada para evitar falsos alarmes sem perder proteção).
+    load_reference_kg: float = 1.0
+    load_lag_exponent: float = 0.35
+    max_load_scale: float = 4.0
+
+    def load_scale_for_mass(self, mass_kg: float | None) -> float:
+        """Fator ≥ 1 aplicado aos limites dependentes de inércia/lag térmico."""
+        if mass_kg is None:
+            return 1.0
+        try:
+            mass = float(mass_kg)
+        except (TypeError, ValueError):
+            return 1.0
+        if not math.isfinite(mass) or mass <= 0.0:
+            return 1.0
+        ref = max(float(self.load_reference_kg), 1e-9)
+        exponent = max(0.0, float(self.load_lag_exponent))
+        cap = max(1.0, float(self.max_load_scale))
+        factor = (mass / ref) ** exponent
+        if not math.isfinite(factor):
+            return 1.0
+        return max(1.0, min(cap, factor))
+
+    def scaled_for_mass(self, mass_kg: float | None) -> "SafetyConfig":
+        """Cópia da configuração com limites proporcionais à massa/inércia.
+
+        - ``freeze_time_s`` (sensor lag/congelamento) × fator;
+        - ``sp_overshoot_time_s`` (runaway sustentado) × fator;
+        - ``runaway_rise_c`` (subida com aquecedor desligado) × fator;
+        - ``sp_overshoot_margin_c`` cresce pela metade do fator (mais conservador).
+        Cargas leves (≤ referência) mantêm os limites-base.
+        """
+        factor = self.load_scale_for_mass(mass_kg)
+        if factor <= 1.0 + 1e-12:
+            return replace(self, load_scale_applied=1.0)
+        margin_factor = 1.0 + 0.5 * (factor - 1.0)
+        return replace(
+            self,
+            freeze_time_s=self.freeze_time_s * factor,
+            sp_overshoot_time_s=self.sp_overshoot_time_s * factor,
+            runaway_rise_c=self.runaway_rise_c * factor,
+            sp_overshoot_margin_c=self.sp_overshoot_margin_c * margin_factor,
+            load_scale_applied=factor,
+        )
+
+    # Fator efetivamente aplicado (1.0 = limites-base).
+    load_scale_applied: float = 1.0
 
 
 class SafetyMonitor:

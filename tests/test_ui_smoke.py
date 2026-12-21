@@ -130,6 +130,20 @@ class UiSmokeTests(unittest.TestCase):
         self.assertGreater(len(rows), 2)
         self.assertIn("DONE", {row[2] for row in rows[1:]})
 
+        # Metadados laterais do ciclo (mantendo as 8 colunas do CSV).
+        meta_path = Path(logs[0]).with_suffix(".meta.json")
+        self.assertTrue(
+            _wait(self.app, lambda: meta_path.is_file() and meta_path.stat().st_size > 0, 3.0),
+            "arquivo lateral de metadados não foi gravado",
+        )
+        import json
+
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        self.assertEqual(meta["csv_file"], Path(logs[0]).name)
+        self.assertGreaterEqual(len(meta["cycles"]), 1)
+        self.assertIn("effective_config", meta["cycles"][0])
+        self.assertIn("scaling", meta["cycles"][0])
+
         # Novo perfil + falha de termopar aberto injetada no simulador.
         w.start_btn.click()
         self.assertTrue(_wait(self.app, lambda: w._current_state in ("RAMP", "SOAK"), 5.0), w._current_state)
@@ -156,6 +170,55 @@ class UiSmokeTests(unittest.TestCase):
         )
         w.manual_check.setChecked(False)
         self.assertTrue(_wait(self.app, lambda: w._last_sample is not None and w._last_sample.duty_pct == 0.0, 5.0))
+
+    def test_geometry_panel_preview_and_scaled_editor_roundtrip(self) -> None:
+        from forno_app.core.profile import Profile
+
+        w = self.window
+        path = Path(__file__).resolve().parents[1] / "profiles" / "sae4140_tempera_oleo_eixo_escalonado.json"
+        profile = Profile.from_json(path.read_text(encoding="utf-8"))
+
+        # Editor preserva workpiece/scaling_policy/gain_profiles e campos por segmento.
+        w.editor.load_profile(profile)
+        self.assertEqual(w.editor._update_validation_label(), [])
+        rebuilt = w.editor.build_profile(validate=True)
+        self.assertEqual(rebuilt.to_dict(), profile.to_dict())
+        self.assertTrue(rebuilt.scaling_policy.enabled)
+        self.assertEqual(len(rebuilt.gain_profiles), len(profile.gain_profiles))
+
+        # Seleciona o perfil escalonado no combo e confere o painel de geometria/prévia.
+        index = -1
+        for i in range(w.profile_combo.count()):
+            if "escalonado" in w.profile_combo.itemText(i).lower():
+                index = i
+                break
+        self.assertGreaterEqual(index, 0)
+        w.profile_combo.setCurrentIndex(index)
+        self.app.processEvents()
+        self.assertTrue(w.geom_scale_check.isChecked())
+        info = w.geom_info_label.text()
+        self.assertIn("4.624", info)
+        self.assertIn("0.984", info)
+        preview = w.geom_preview_label.text()
+        self.assertIn("AJUSTADO", preview)
+        self.assertIn("→", preview)  # diff valor_base → valor_ajustado
+        self.assertIn("Tempo total estimado", preview)
+        self.assertIn("Eixo médio", preview)
+        self.assertIn("óleo aquecido", preview)
+
+        configured, result = w._configured_profile_and_preview(profile)
+        self.assertEqual(result.adjusted_segments, [0, 1])
+        self.assertEqual(configured.segments[0].ramp_rate_c_h, 150.0)  # base intacto; engine escala
+        self.assertTrue(configured.scaling_policy.enabled)
+
+        # Desligar o escalonamento na UI volta aos valores-base e remove os ajustes.
+        w.geom_scale_check.setChecked(False)
+        self.app.processEvents()
+        self.assertIn("Escalonamento desligado", w.geom_preview_label.text())
+        _, result_off = w._configured_profile_and_preview(profile)
+        self.assertEqual(result_off.adjusted_segments, [])
+        w.geom_scale_check.setChecked(True)
+        self.app.processEvents()
 
     def test_profile_editor_loads_and_validates_saved_profile(self) -> None:
         from forno_app.core.profile import Profile

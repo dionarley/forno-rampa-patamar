@@ -2,22 +2,29 @@
 
 ## 1. Perfil JSON (`profiles/*.json`)
 
-Arquivo UTF-8, `schema_version = 1`. Escrito de forma atômica pelo
-`ProfileStore` (arquivo `.tmp` + `fsync` + `os.replace`).
+Arquivo UTF-8, `schema_version = 2` (versões `1` e `2` são aceitas na leitura; um
+arquivo v1 é migrado em memória para o schema atual com `workpiece = null`,
+`scaling_policy.enabled = false` e `scale_mode = "fixed"` nos segmentos). Escrito de
+forma atômica pelo `ProfileStore` (arquivo `.tmp` + `fsync` + `os.replace`).
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "name": "SAE 4140 — Normalização",
   "description": "Normalização de aço SAE 4140: aquecimento a 300 °C/h até 870 °C, patamar de 45 min e resfriamento natural até 100 °C.",
   "material": "SAE 4140",
   "max_temp_c": 1000.0,
+  "workpiece": null,
+  "scaling_policy": {"version": 1, "enabled": false},
+  "gain_profiles": [],
   "segments": [
     {
       "name": "Aquecimento e patamar de normalização",
       "target_c": 870.0,
       "ramp_rate_c_h": 300.0,
       "soak_min": 45.0,
+      "soak_delay_min": 0.0,
+      "scale_mode": "fixed",
       "controlled_cooling": false,
       "cooling_rate_c_h": 120.0,
       "cooling_end_c": 100.0
@@ -30,7 +37,7 @@ Arquivo UTF-8, `schema_version = 1`. Escrito de forma atômica pelo
 
 | Campo | Tipo | Unidade | Regra |
 |---|---|---|---|
-| `schema_version` | int | — | Deve ser `1`. |
+| `schema_version` | int | — | Deve ser `1` ou `2` (novos perfis são salvos como `2`). |
 | `name` | string | — | Obrigatório, não vazio. |
 | `description` | string | — | Opcional (padrão `""`). |
 | `material` | string | — | Opcional (padrão `""`). |
@@ -40,6 +47,11 @@ Arquivo UTF-8, `schema_version = 1`. Escrito de forma atômica pelo
 | `segments[].target_c` | number | °C | `0 < target_c ≤ max_temp_c`. |
 | `segments[].ramp_rate_c_h` | number | °C/h | `0 < taxa ≤ 6000` (100 °C/min). No editor pode ser digitada em °C/min; é convertida para °C/h ao salvar. |
 | `segments[].soak_min` | number | min | `0 ≤ soak_min ≤ 10000`. `0` elimina o patamar. |
+| `segments[].soak_delay_min` | number | min | Opcional (padrão `0`). Atraso antes de contar o patamar; com escalonamento ativo é recalculado por `soak_delay_per_in_min × seção_critica_in` (limitado a `soak_delay_max_min`). |
+| `segments[].scale_mode` | string | — | `fixed` (override explícito, não escalonar) ou `geometry` (aplicar a política à peça ativa). Padrão `fixed`. |
+| `workpiece` | object ou null | — | Opcional. Ver bloco `workpiece` abaixo. Obrigatório quando `scaling_policy.enabled = true`. |
+| `scaling_policy` | object ou null | — | Opcional. Política de escalonamento (padrão desativada). |
+| `gain_profiles` | array | — | Opcional. Faixas de ganho PID/SSR por massa/liga/geometria; se vazio, o motor usa as faixas padrão internas. |
 | `segments[].controlled_cooling` | bool | — | Permitido **somente no último segmento**. |
 | `segments[].cooling_rate_c_h` | number | °C/h | Usado quando `controlled_cooling=true`: `0 < taxa ≤ 6000`. |
 | `segments[].cooling_end_c` | number | °C | Se controlado: `20 ≤ cooling_end_c < target_c`. Se natural: `20 ≤ cooling_end_c ≤ 1200`. |
@@ -59,6 +71,53 @@ Arquivo UTF-8, `schema_version = 1`. Escrito de forma atômica pelo
     `PV ≤ cooling_end_c`.
 - Unidades: internamente as taxas são sempre °C/h; `Segment.ramp_rate_c_min` e
   `set_ramp_rate(valor, RateUnit.C_PER_MIN)` fazem a conversão (×60 / ÷60).
+
+### Bloco `workpiece`
+
+| Campo | Tipo | Unidade | Regra |
+|---|---|---|---|
+| `material_liga` | string | — | Obrigatório, ex.: `SAE_4140`. |
+| `geometria` | string | — | `cilindro_solido`, `tubo_oco`, `bloco` ou `custom`. |
+| `diametro_mm` | number | mm | Diâmetro externo (cilindro/tubo) ou lado A do bloco. |
+| `diametro_interno_mm` | number/null | mm | Obrigatório em `tubo_oco`; deve ser menor que `diametro_mm`. |
+| `comprimento_mm` | number | mm | Comprimento (ou lado B do bloco). |
+| `largura_mm`, `altura_mm` | number/null | mm | Opcionais para `bloco` (padrão: usa `diametro_mm` como lado quadrado). |
+| `volume_mm3` | number/null | mm³ | Obrigatório em `custom` sem sobrescrita de massa. |
+| `espessura_secao_mm` | number/null | mm | Se omitida: raio no cilindro, `(D−d)/2` no tubo, metade da menor dimensão no bloco. |
+| `densidade_kg_m3` | number | kg/m³ | Padrão `7850`. |
+| `massa_kg` + `massa_override` | number + bool | kg | Com `massa_override=true`, usa a massa informada; caso contrário calcula pelo volume × densidade. |
+
+Derivados (informativos no JSON): `massa_calculada_kg`, `espessura_secao_efetiva_mm`,
+`secao_critica_in` (`espessura_secao_efetiva_mm / 25,4`) e `massa_termica_relativa`
+(`massa_kg / 1 kg`). `gain_profile` (opcional) força um perfil de ganhos pelo nome.
+
+### Bloco `scaling_policy`
+
+Versão atual `version = 1`. Campos principais e padrões: `enabled=false`;
+patamar `soak_base_min=20`, `soak_min_per_in=15`, `soak_floor_min=10`,
+`soak_ceiling_min=480`, `soak_respect_base_min=true` (nunca reduz o patamar literal);
+rampa `ramp_cap_base_c_h=600`, `ramp_ref_thickness_mm=25`, `ramp_ref_mass_kg=1`,
+expoentes `0,7` (espessura) e `0,25` (massa), piso/teto `20/6000 °C/h`; resfriamento
+controlado com a mesma forma e base `300 °C/h`; atraso `soak_delay_per_in_min=0`,
+`soak_delay_max_min=60`; alerta de têmpera `quench_air_max_in=0,25` e
+`quench_oil_threshold_in=0,60`; `use_load_gain_profiles=true`.
+
+- **Patamar:** `max(soak_min_base, clamp(soak_base_min + soak_min_per_in × seção_in))`
+  (ou o valor calculado puro se `soak_respect_base_min=false`).
+- **Rampa/resfriamento:** `teto = base × (ref_espessura/espessura)^exp_t ×
+  (ref_massa/massa)^exp_m` limitado a `[piso, teto]`; a taxa final é `min(taxa_base,
+  teto)` (a política nunca acelera o perfil).
+- **Alertas:** `seção_in ≤ quench_air_max_in` → ar calmo; `≥ quench_oil_threshold_in`
+  → alerta para usar óleo aquecido/agitado; entre ambos → resfriamento rápido.
+
+### Bloco `gain_profiles`
+
+Lista de faixas `{name, min_mass_kg, max_mass_kg (null = sem teto), kp, ki, kd,
+ssr_window_s, material_liga?, geometria?}`. A seleção prioriza `workpiece.gain_profile`
+(nome exato), depois a faixa que contém a massa efetiva com maior especificidade
+(liga/geometria) e menor `min_mass_kg`. As faixas padrão internas vão de carga leve
+(até 0,5 kg) a muito pesada (> 25 kg). Os limites de sensor congelado/runaway do
+`SafetyConfig` são multiplicados por `min(4, max(1, massa_kg^0,35))`.
 
 ### Limites absolutos de segurança
 
@@ -94,6 +153,31 @@ timestamp_iso,elapsed_s,state,seg_idx,sp_c,pv_c,duty_pct,fault_code
 
 Gravação: `flush` a cada ~1 s, `fsync` a cada ~5 s e no fechamento; abertura em modo
 `append` (nunca sobrescreve logs anteriores; o cabeçalho só é escrito em arquivo novo).
+
+### Metadados laterais do ciclo (`<stem>.meta.json`)
+
+Ao iniciar cada perfil, o worker (e o simulador headless) grava ao lado do CSV um
+arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
+
+```json
+{
+  "schema_version": 1,
+  "csv_file": "forno_20261221_002115.csv",
+  "cycles": [
+    {
+      "timestamp_iso": "2026-12-21T00:21:15.538-03:00",
+      "controller_version": "0.1.0",
+      "profile": {"name": "…", "material": "SAE 4140", "schema_version": 2, "max_temp_c": 1000.0},
+      "workpiece": {"geometria": "cilindro_solido", "massa_kg": 4.624032, "secao_critica_in": 0.984252, "...": "..."},
+      "scaling": {"policy_enabled": true, "adjusted_segments": [0, 1], "changed_diffs": ["..."], "warnings": ["..."], "total_duration_s": 29572.1},
+      "effective_profile": {"schema_version": 2, "segments": ["..."]},
+      "effective_config": {"kp": 3.2, "ki": 0.04, "kd": 450.0, "ssr_window_s": 2.5, "gain_profile": "Eixo médio (2 a 8 kg)", "load_scale_factor": 1.71, "safety": {"...": "..."}, "workpiece": {"...": "..."}}
+    }
+  ]
+}
+```
+
+Cada novo ciclo no mesmo CSV acrescenta uma entrada em `cycles`.
 
 ---
 
@@ -145,7 +229,7 @@ Local padrão: `$XDG_DATA_HOME/forno-rampa-patamar/session_state.json` (ou
 {
   "timestamp_iso": "2026-12-20T22:10:00.000-03:00",
   "state": "SOAK",
-  "profile": { "schema_version": 1, "name": "…", "segments": [ … ] },
+  "profile": { "schema_version": 2, "name": "…", "segments": [ … ] },
   "seg_idx": 0,
   "elapsed_s": 7200.0,
   "pv_c": 868.9,

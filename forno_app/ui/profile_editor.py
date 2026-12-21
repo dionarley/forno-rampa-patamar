@@ -28,7 +28,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core.profile import Profile, RateUnit, Segment
+import copy
+
+from ..core.geometry import WorkpieceSpec
+from ..core.load_profiles import LoadGainProfile
+from ..core.profile import PROFILE_SCHEMA_VERSION, Profile, RateUnit, Segment
+from ..core.profile_scaler import ScalingPolicy, estimate_profile_duration_s, format_duration_pt, scale_profile
 from ..storage.profile_store import ProfileStore
 
 COL_NAME = 0
@@ -38,6 +43,8 @@ COL_SOAK = 3
 COL_CONTROLLED = 4
 COL_COOL_RATE = 5
 COL_COOL_END = 6
+COL_SCALE = 7
+COL_DELAY = 8
 
 SEGMENT_COLORS = ["#1971c2", "#2b8a3e", "#e8590c", "#9c36b5", "#0c8599", "#c2255c"]
 
@@ -60,10 +67,16 @@ def _parse_number(text: str) -> float:
 
 
 class PreviewPlot(QWidget):
-    def __init__(self, profile: Profile, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        profile: Profile,
+        parent: QWidget | None = None,
+        adjusted_segments: list[int] | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setMinimumSize(360, 240)
         self._profile = profile
+        self._adjusted = set(adjusted_segments or [])
         self._points = profile.preview_curve(start_temp_c=25.0, dt_s=15.0)
 
     def paintEvent(self, event) -> None:  # noqa: N802
@@ -130,8 +143,8 @@ class PreviewPlot(QWidget):
             seg_points = [(t, sp) for t, sp, sidx in points if sidx == idx]
             if len(seg_points) < 2:
                 continue
-            color = QColor(SEGMENT_COLORS[idx % len(SEGMENT_COLORS)])
-            pen = QPen(color, 2.2)
+            color = QColor("#e8590c" if idx in self._adjusted else SEGMENT_COLORS[idx % len(SEGMENT_COLORS)])
+            pen = QPen(color, 3.0 if idx in self._adjusted else 2.2)
             painter.setPen(pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             path = QPainterPath()
@@ -140,7 +153,7 @@ class PreviewPlot(QWidget):
                 path.lineTo(x_of(t), y_of(sp))
             painter.drawPath(path)
 
-        # Marcadores de segmento
+        # Marcadores de segmento (● = ajustado pela geometria/massa)
         last_seg = None
         for t, sp, sidx in points:
             if sidx != last_seg:
@@ -149,7 +162,8 @@ class PreviewPlot(QWidget):
                     painter.setPen(QPen(QColor("#868e96"), 1, Qt.PenStyle.DashLine))
                     painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
                     painter.setPen(QPen(QColor("#343a40")))
-                    painter.drawText(QPointF(x + 3, plot.top() + 12), f"Seg {sidx + 1}")
+                    suffix = " ●" if last_seg in self._adjusted else ""
+                    painter.drawText(QPointF(x + 3, plot.top() + 12), f"Seg {sidx + 1}{suffix}")
                 last_seg = sidx
 
         painter.setPen(QPen(QColor("#495057")))
@@ -163,48 +177,61 @@ class ProfilePreviewDialog(QDialog):
     def __init__(self, profile: Profile, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"Prévia da curva — {profile.name}")
-        self.resize(760, 560)
+        self.resize(760, 600)
         layout = QVBoxLayout(self)
-        summary = QLabel(self._summary_text(profile))
+        try:
+            result = scale_profile(profile)
+        except ValueError as exc:
+            result = None
+            error_text = f"<span style='color:#c92a2a;'>Prévia sem escalonamento: {exc}</span>"
+        else:
+            error_text = ""
+        shown = result.profile if result is not None else profile
+        adjusted = result.adjusted_segments if result is not None else []
+        summary = QLabel(self._summary_text(shown, result, error_text))
+        summary.setWordWrap(True)
         summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(summary)
-        layout.addWidget(PreviewPlot(profile, self), 1)
+        layout.addWidget(PreviewPlot(shown, self, adjusted_segments=adjusted), 1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
         buttons.accepted.connect(self.accept)
         layout.addWidget(buttons)
 
     @staticmethod
-    def _summary_text(profile: Profile) -> str:
+    def _summary_text(profile: Profile, result=None, error_text: str = "") -> str:
         start = 25.0
         lines = [f"<b>{profile.name}</b> — {profile.material or 'material não informado'} — T<sub>máx</sub> {profile.max_temp_c:g} °C"]
-        total = 0.0
+        if error_text:
+            lines.append(error_text)
+        if profile.workpiece is not None:
+            lines.append(f"Peça: {profile.workpiece.summary_pt()}")
+        adjusted = set(result.adjusted_segments) if result is not None else set()
         for i, seg in enumerate(profile.segments):
             prev = start if i == 0 else profile.segments[i - 1].target_c
             rate_s = seg.ramp_rate_c_h / 3600.0
             ramp_s = abs(seg.target_c - prev) / rate_s if rate_s > 0 else 0.0
-            soak_s = seg.soak_min * 60.0
-            total += ramp_s + soak_s
+            delay = max(0.0, float(getattr(seg, "soak_delay_min", 0.0)))
+            soak_s = (seg.soak_min + delay) * 60.0 if seg.soak_min > 0 else 0.0
             extra = ""
             if i == len(profile.segments) - 1 and seg.controlled_cooling:
                 cool_s = abs(seg.target_c - seg.cooling_end_c) / (seg.cooling_rate_c_h / 3600.0)
-                total += cool_s
                 extra = f" + resfriamento controlado {cool_s / 60.0:.0f} min até {seg.cooling_end_c:g} °C"
+            mark = " <span style='color:#e8590c;'><b>● ajustado</b></span>" if i in adjusted else ""
+            delay_txt = f" + atraso {delay:g} min" if delay > 0 else ""
+            mode_txt = " [geometria]" if getattr(seg, "scale_mode", "fixed") == "geometry" else " [fixo]"
             lines.append(
                 f"Seg {i + 1} — {seg.name}: {prev:g}→{seg.target_c:g} °C a {seg.ramp_rate_c_h:g} °C/h "
-                f"({ramp_s / 60.0:.1f} min) + patamar {seg.soak_min:g} min{extra}"
+                f"({ramp_s / 60.0:.1f} min) + patamar {seg.soak_min:g} min{delay_txt}{mode_txt}{extra}{mark}"
             )
-        if total >= 3600:
-            h = int(total // 3600)
-            m = int((total % 3600) // 60)
-            duration = f"{h} h {m:02d} min"
-        elif total >= 60:
-            m = int(total // 60)
-            s = int(round(total % 60))
-            duration = f"{m} min {s:02d} s"
-        else:
-            duration = f"{total:.0f} s"
+        duration = format_duration_pt(estimate_profile_duration_s(profile, start))
         lines.append(f"<b>Duração estimada das fases controladas: {duration}</b>")
+        if result is not None and result.changed_diffs:
+            lines.append("<b>Ajustes aplicados (valor base → ajustado):</b>")
+            for d in result.changed_diffs:
+                lines.append(f"• {d.format_pt()}")
+        if result is not None and result.quench_alert:
+            lines.append(f"<span style='color:#c92a2a;'><b>⚠ {result.quench_alert}</b></span>")
         return "<br>".join(lines)
 
 
@@ -216,6 +243,9 @@ class ProfileEditorWidget(QWidget):
         self.store = store
         self._unit = RateUnit.C_PER_H
         self._loading = False
+        self._workpiece: WorkpieceSpec | None = None
+        self._scaling_policy: ScalingPolicy = ScalingPolicy()
+        self._gain_profiles: list[LoadGainProfile] = []
         self._build_ui()
         self._add_row()
         self._update_validation_label()
@@ -256,7 +286,7 @@ class ProfileEditorWidget(QWidget):
         root.addWidget(info_box)
 
         # Tabela de segmentos
-        self.table = QTableWidget(0, 7)
+        self.table = QTableWidget(0, 9)
         self.table.setHorizontalHeaderLabels(
             [
                 "Nome",
@@ -266,12 +296,14 @@ class ProfileEditorWidget(QWidget):
                 "Resfr. controlado",
                 "Taxa resfr. (°C/h)",
                 "Temp. final resfr. (°C)",
+                "Ajuste (fixo/geometria)",
+                "Atraso patamar (min)",
             ]
         )
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.horizontalHeader().setSectionResizeMode(COL_NAME, QHeaderView.ResizeMode.Stretch)
-        for col in range(1, 7):
+        for col in range(1, 9):
             self.table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
         self.table.verticalHeader().setVisible(True)
         self.table.itemChanged.connect(self._on_item_changed)
@@ -397,6 +429,14 @@ class ProfileEditorWidget(QWidget):
             self.table.setItem(row, COL_CONTROLLED, ctrl)
             self.table.setItem(row, COL_COOL_RATE, self._make_item(_fmt_number(self._rate_in_current_unit(seg.cooling_rate_c_h), 3)))
             self.table.setItem(row, COL_COOL_END, self._make_item(_fmt_number(seg.cooling_end_c, 2)))
+            scale_item = self._make_item(getattr(seg, "scale_mode", "fixed"))
+            scale_item.setToolTip("'fixed' = override explícito (não escalonar); 'geometry' = escalonar pela peça ativa")
+            self.table.setItem(row, COL_SCALE, scale_item)
+            self.table.setItem(
+                row,
+                COL_DELAY,
+                self._make_item(_fmt_number(float(getattr(seg, "soak_delay_min", 0.0)), 2)),
+            )
         finally:
             self._loading = False
         self._update_cooling_cells()
@@ -517,11 +557,31 @@ class ProfileEditorWidget(QWidget):
             except ValueError:
                 cool_end = 80.0
 
+        raw_mode = (text(COL_SCALE) or "fixed").strip().lower()
+        if raw_mode in ("fixed", "fixo", "manual", "override"):
+            scale_mode = "fixed"
+        elif raw_mode in ("geometry", "geometria", "scaled", "escalonado", "auto"):
+            scale_mode = "geometry"
+        else:
+            raise ValueError(
+                f"Segmento {row + 1}: ajuste {raw_mode!r} inválido (use 'fixed' ou 'geometry')"
+            )
+        delay_text = text(COL_DELAY)
+        if delay_text:
+            try:
+                soak_delay = _parse_number(delay_text)
+            except ValueError as exc:
+                raise ValueError(f"Segmento {row + 1}: atraso de patamar inválido ({exc})") from exc
+        else:
+            soak_delay = 0.0
+
         return Segment(
             name=text(COL_NAME),
             target_c=target,
             ramp_rate_c_h=ramp,
             soak_min=soak,
+            soak_delay_min=soak_delay,
+            scale_mode=scale_mode,
             controlled_cooling=controlled,
             cooling_rate_c_h=cool_rate,
             cooling_end_c=cool_end,
@@ -535,6 +595,10 @@ class ProfileEditorWidget(QWidget):
             material=self.material_edit.text().strip(),
             max_temp_c=float(self.max_temp_spin.value()),
             segments=segments,
+            schema_version=PROFILE_SCHEMA_VERSION,
+            workpiece=copy.deepcopy(self._workpiece),
+            scaling_policy=copy.deepcopy(self._scaling_policy) if self._scaling_policy is not None else ScalingPolicy(),
+            gain_profiles=copy.deepcopy(self._gain_profiles),
         )
         if validate:
             errors = profile.validate()
@@ -543,6 +607,9 @@ class ProfileEditorWidget(QWidget):
         return profile
 
     def load_profile(self, profile: Profile) -> None:
+        self._workpiece = copy.deepcopy(profile.workpiece)
+        self._scaling_policy = copy.deepcopy(profile.scaling_policy) if profile.scaling_policy is not None else ScalingPolicy()
+        self._gain_profiles = copy.deepcopy(list(profile.gain_profiles or []))
         self._loading = True
         try:
             self.name_edit.setText(profile.name)

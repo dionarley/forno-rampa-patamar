@@ -1,0 +1,109 @@
+{
+  "schema_version": 2,
+  "name": "SAE 4140 — Têmpera (óleo) — eixo Ø50×300 escalonado",
+  "description": "Têmpera de eixo cilíndrico maciço SAE 4140 Ø50 mm × 300 mm (~4,62 kg) com escalonamento automático pela geometria/massa: rampas limitadas a ~123 °C/h, patamar do pré-aquecimento ampliado para ~35 min conforme seção crítica (0,984 in), atraso de patamar de ~4,9 min para estabilização do núcleo e alerta de meio de têmpera (seção ≥ 0,60 in exige óleo aquecido e agitado). ATENÇÃO: retirar a peça ao fim do patamar de austenitização e resfriar em óleo aquecido/agitado.",
+  "material": "SAE 4140",
+  "max_temp_c": 1000.0,
+  "workpiece": {
+    "material_liga": "SAE_4140",
+    "geometria": "cilindro_solido",
+    "diametro_mm": 50.0,
+    "diametro_interno_mm": null,
+    "comprimento_mm": 300.0,
+    "largura_mm": null,
+    "altura_mm": null,
+    "volume_mm3": null,
+    "espessura_secao_mm": null,
+    "densidade_kg_m3": 7850.0,
+    "massa_kg": 4.624,
+    "massa_override": false,
+    "gain_profile": null
+  },
+  "scaling_policy": {
+    "version": 1,
+    "enabled": true,
+    "soak_base_min": 20.0,
+    "soak_min_per_in": 15.0,
+    "soak_floor_min": 10.0,
+    "soak_ceiling_min": 480.0,
+    "soak_respect_base_min": true,
+    "ramp_cap_base_c_h": 180.0,
+    "ramp_ref_thickness_mm": 25.0,
+    "ramp_ref_mass_kg": 1.0,
+    "ramp_thickness_exponent": 0.7,
+    "ramp_mass_exponent": 0.25,
+    "ramp_floor_c_h": 20.0,
+    "ramp_ceiling_c_h": 6000.0,
+    "cooling_cap_base_c_h": 240.0,
+    "cooling_ref_thickness_mm": 25.0,
+    "cooling_ref_mass_kg": 1.0,
+    "cooling_thickness_exponent": 0.7,
+    "cooling_mass_exponent": 0.25,
+    "cooling_floor_c_h": 10.0,
+    "cooling_ceiling_c_h": 6000.0,
+    "soak_delay_per_in_min": 5.0,
+    "soak_delay_max_min": 60.0,
+    "quench_air_max_in": 0.25,
+    "quench_oil_threshold_in": 0.6,
+    "use_load_gain_profiles": true
+  },
+  "gain_profiles": [
+    {
+      "name": "Eixo leve (até 2 kg)",
+      "min_mass_kg": 0.0,
+      "max_mass_kg": 2.0,
+      "kp": 2.6,
+      "ki": 0.035,
+      "kd": 320.0,
+      "ssr_window_s": 2.0,
+      "material_liga": "SAE_4140",
+      "geometria": "cilindro_solido"
+    },
+    {
+      "name": "Eixo médio (2 a 8 kg)",
+      "min_mass_kg": 2.0,
+      "max_mass_kg": 8.0,
+      "kp": 3.2,
+      "ki": 0.04,
+      "kd": 450.0,
+      "ssr_window_s": 2.5,
+      "material_liga": "SAE_4140",
+      "geometria": "cilindro_solido"
+    },
+    {
+      "name": "Eixo pesado (acima de 8 kg)",
+      "min_mass_kg": 8.0,
+      "max_mass_kg": null,
+      "kp": 3.8,
+      "ki": 0.03,
+      "kd": 600.0,
+      "ssr_window_s": 3.5,
+      "material_liga": "SAE_4140",
+      "geometria": "cilindro_solido"
+    }
+  ],
+  "segments": [
+    {
+      "name": "Pré-aquecimento",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "soak_delay_min": 0.0,
+      "scale_mode": "geometry",
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização",
+      "target_c": 850.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 45.0,
+      "soak_delay_min": 0.0,
+      "scale_mode": "geometry",
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

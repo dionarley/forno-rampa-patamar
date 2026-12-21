@@ -33,12 +33,15 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 | Módulo | Responsabilidade |
 |---|---|
-| `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=1`), `preview_curve()` para a prévia teórica. |
+| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom. |
+| `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`, `preview_curve()`. |
+| `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`. |
+| `load_profiles.py` | `LoadGainProfile`, faixas padrão de ganhos/SSR por massa e `resolve_load_tuning()` para a peça ativa. |
 | `state_machine.py` | `FurnaceState` (`IDLE`, `RAMP`, `SOAK`, `COOL`, `HOLD`, `DONE`, `FAULT`), `ProfileRunner` (fases `RAMP`, `SOAK`, `COOL_CONTROLLED`, `COOL_NATURAL`), pausa/retomada, avanço manual de segmento, estimativa de tempo restante. |
 | `pid.py` | `PIDGains` e `PIDController`: PID posicional, derivada na medição com filtro de 1ª ordem (`τ = 10 s`), anti-windup condicional, saída 0–100 %. |
 | `ssr.py` | `TimeProportioner`: janela 1–5 s, liga o SSR nos primeiros `duty% × janela` segundos, quantização ao passo de amostragem com transporte de erro. |
-| `safety.py` | `SafetyMonitor`, `SafetyConfig`, `FaultCode`, `SensorReading` e `FAULT_DESCRIPTIONS_PT`. Falhas com latch até `reset()`. |
-| `engine.py` | `ControlEngine`: integra runner, PID, SSR e segurança; máquina de estados de topo; override manual; snapshot/restauração de configuração; `TelemetrySample`. |
+| `safety.py` | `SafetyMonitor`, `SafetyConfig` (com `scaled_for_mass()` para limites de sensor/runaway proporcionais à inércia), `FaultCode`, `SensorReading` e `FAULT_DESCRIPTIONS_PT`. Falhas com latch até `reset()`. |
+| `engine.py` | `ControlEngine`: integra runner, PID, SSR e segurança; aplica perfil escalado, ganhos por carga e limites de segurança por massa no `start()` sem alterar o perfil-base; `effective_config_dict()`, `cycle_metadata()`; override manual; snapshot/restauração; `TelemetrySample`. |
 
 ### `io/`
 
@@ -56,7 +59,8 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 ### `storage/`
 
 - `csv_logger.py`: CSV append-only com cabeçalho fixo de 8 colunas, `flush` a cada
-  ~1 s e `fsync` a cada ~5 s (e no `close()`), `nan` para valores não finitos.
+  ~1 s e `fsync` a cada ~5 s (e no `close()`), `nan` para valores não finitos; grava
+  metadados iniciais de cada ciclo em `<stem>.meta.json` (`write_metadata()`).
 - `profile_store.py`: repositório de perfis com escrita atômica (`tmp` + `fsync` +
   `os.replace`), importação/exportação.
 - `state_store.py`: snapshot atômico da sessão e `load_interrupted()` (snapshot com
@@ -66,13 +70,16 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
   agenda `check_interrupted_session()`.
-- `main_window.py`: painel esquerdo (conexão, perfil, execução, PID/SSR, override
-  manual, log), barra de telemetria, banner de falha e abas (gráfico ao vivo e editor).
+- `main_window.py`: painel esquerdo (conexão, perfil, peça/geometria e massa com prévia
+  recalculada/diffs e segmentos ajustados, execução, PID/SSR, override manual, log),
+  barra de telemetria, banner de falha e abas (gráfico ao vivo e editor).
 - `plot.py`: `FurnacePlot` em `QPainter` — PV, SP tracejado, duty com preenchimento e
   eixo direito 0–100 %, marcadores de segmento/transição, zoom com roda, pan com
   arraste, duplo clique volta ao acompanhamento ao vivo. Mantém todos os pontos em
   listas Python (o gráfico só desenha a janela visível, com *stride* adaptativo).
-- `profile_editor.py`: `ProfileEditorWidget`, `ProfilePreviewDialog`, `PreviewPlot`.
+- `profile_editor.py`: `ProfileEditorWidget` (inclui colunas de atraso e modo de ajuste
+  por segmento e preserva `workpiece`/`scaling_policy`/`gain_profiles`),
+  `ProfilePreviewDialog` (mostra a curva já escalonada e diffs), `PreviewPlot`.
 - `worker.py`: `EngineWorker(QThread)`.
 
 ## Máquina de estados
@@ -225,3 +232,20 @@ Integração em subpassos de ≤ 0,5 s. Em ordem 1 há uma única massa (`c_j_pe
 `frozen = True`, `heater_stuck_on = True`) para validar a supervisão de segurança
 e o comportamento da UI. O modelo é uma aproximação didática — não substitui ensaios
 térmicos no forno real (identificação de planta em bancada é recomendada).
+
+
+## Escalonamento por geometria/massa e segurança adaptativa
+
+No início do ciclo (`ControlEngine.start`), o perfil-base é validado e copiado; a cópia
+é passada por `scale_profile()`, que aplica a `ScalingPolicy` apenas aos segmentos com
+`scale_mode="geometry"` (segmentos `fixed` são overrides explícitos). O perfil-base
+nunca é mutado e o resultado escalonado, os diffs e os avisos ficam disponíveis para a
+UI e para o `cycle_metadata()`.
+
+Em seguida, `resolve_load_tuning()` escolhe a faixa de ganhos PID/SSR para o
+`WorkpieceSpec` ativo (ou mantém os ganhos-base do usuário) e `SafetyConfig.scaled_for_mass()`
+multiplica os tempos/limiares de sensor congelado, runaway e overshoot por
+`min(max_load_scale, max(1, massa_kg^load_lag_exponent))`. Os ganhos-base continuam em
+`EngineConfig`; um ciclo seguinte sem peça restaura ganhos, janela SSR e limites-base.
+O worker grava no `.meta.json` a peça, a seção crítica, os diffs, o perfil efetivo e os
+ganhos/limites aplicados.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import math
 from pathlib import Path
 from typing import Any
@@ -34,8 +35,15 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.engine import EngineConfig, TelemetrySample
+from ..core.geometry import GEOMETRY_LABELS_PT, GEOMETRY_TYPES, WorkpieceSpec
+from ..core.load_profiles import resolve_load_tuning
 from ..core.pid import PIDGains
 from ..core.profile import Profile
+from ..core.profile_scaler import (
+    ScalingPolicy,
+    format_duration_pt,
+    scale_profile,
+)
 from ..core.safety import SafetyConfig
 from ..core.state_machine import STATE_LABELS_PT, FurnaceState
 from ..io.serial_modbus import SerialModbusBackend
@@ -108,6 +116,7 @@ class MainWindow(QMainWindow):
         self._current_state = FurnaceState.IDLE.value
         self._last_sample: TelemetrySample | None = None
         self._just_loaded = False
+        self._loading_geometry = False
 
         self._build_ui()
         self._build_worker()
@@ -208,6 +217,142 @@ class MainWindow(QMainWindow):
         profile_layout.addWidget(self.profile_summary, 2, 0, 1, 2)
         left_layout.addWidget(profile_box)
 
+        # ---- Grupo: peça / geometria e massa ----------------------------------
+        geom_box = QGroupBox("Peça: geometria, massa e escalonamento")
+        geom_layout = QGridLayout(geom_box)
+        self.geom_material_edit = QLineEdit("SAE_4140")
+        self.geom_type_combo = QComboBox()
+        self._configure_compact_combo(self.geom_type_combo, 10)
+        for key in GEOMETRY_TYPES:
+            self.geom_type_combo.addItem(GEOMETRY_LABELS_PT.get(key, key), key)
+
+        def mm_spin(maximum: float = 5000.0, value: float = 0.0) -> QDoubleSpinBox:
+            spin = QDoubleSpinBox()
+            spin.setRange(0.0, maximum)
+            spin.setDecimals(2)
+            spin.setSingleStep(1.0)
+            spin.setSuffix(" mm")
+            spin.setValue(value)
+            return spin
+
+        self.geom_diam_spin = mm_spin(5000.0, 25.0)
+        self.geom_diam_int_spin = mm_spin(5000.0, 0.0)
+        self.geom_len_spin = mm_spin(5000.0, 100.0)
+        self.geom_width_spin = mm_spin(5000.0, 0.0)
+        self.geom_height_spin = mm_spin(5000.0, 0.0)
+        self.geom_thick_spin = mm_spin(5000.0, 0.0)
+        self.geom_volume_spin = QDoubleSpinBox()
+        self.geom_volume_spin.setRange(0.0, 1.0e9)
+        self.geom_volume_spin.setDecimals(1)
+        self.geom_volume_spin.setSuffix(" mm³")
+        self.geom_volume_spin.setValue(0.0)
+        self.geom_density_spin = QDoubleSpinBox()
+        self.geom_density_spin.setRange(100.0, 25000.0)
+        self.geom_density_spin.setDecimals(0)
+        self.geom_density_spin.setSingleStep(50.0)
+        self.geom_density_spin.setSuffix(" kg/m³")
+        self.geom_density_spin.setValue(7850.0)
+        self.geom_mass_spin = QDoubleSpinBox()
+        self.geom_mass_spin.setRange(0.0, 100000.0)
+        self.geom_mass_spin.setDecimals(3)
+        self.geom_mass_spin.setSingleStep(0.1)
+        self.geom_mass_spin.setSuffix(" kg")
+        self.geom_mass_spin.setValue(0.0)
+        self.geom_mass_spin.setToolTip("0 = massa calculada pela geometria/densidade; > 0 = sobrescrita explícita")
+        self.geom_soak_base_spin = QDoubleSpinBox()
+        self.geom_soak_base_spin.setRange(0.0, 480.0)
+        self.geom_soak_base_spin.setDecimals(1)
+        self.geom_soak_base_spin.setSuffix(" min")
+        self.geom_soak_base_spin.setValue(20.0)
+        self.geom_soak_per_in_spin = QDoubleSpinBox()
+        self.geom_soak_per_in_spin.setRange(0.0, 240.0)
+        self.geom_soak_per_in_spin.setDecimals(1)
+        self.geom_soak_per_in_spin.setSuffix(" min/in")
+        self.geom_soak_per_in_spin.setValue(15.0)
+        self.geom_delay_per_in_spin = QDoubleSpinBox()
+        self.geom_delay_per_in_spin.setRange(0.0, 120.0)
+        self.geom_delay_per_in_spin.setDecimals(2)
+        self.geom_delay_per_in_spin.setSuffix(" min/in")
+        self.geom_delay_per_in_spin.setValue(0.0)
+        self.geom_scale_check = QCheckBox("Escalonar perfil pela geometria/massa")
+        self.geom_info_label = QLabel("—")
+        self.geom_info_label.setWordWrap(True)
+        self.geom_info_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_preview_label = QLabel("—")
+        self.geom_preview_label.setWordWrap(True)
+        self.geom_preview_label.setTextFormat(Qt.TextFormat.RichText)
+        self.geom_preview_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
+
+        geom_layout.addWidget(QLabel("Liga:"), 0, 0)
+        geom_layout.addWidget(self.geom_material_edit, 0, 1)
+        geom_layout.addWidget(QLabel("Geometria:"), 1, 0)
+        geom_layout.addWidget(self.geom_type_combo, 1, 1)
+        geom_layout.addWidget(QLabel("Diâmetro / lado A:"), 2, 0)
+        geom_layout.addWidget(self.geom_diam_spin, 2, 1)
+        geom_layout.addWidget(QLabel("Diâmetro interno (tubo):"), 3, 0)
+        geom_layout.addWidget(self.geom_diam_int_spin, 3, 1)
+        geom_layout.addWidget(QLabel("Comprimento / lado B:"), 4, 0)
+        geom_layout.addWidget(self.geom_len_spin, 4, 1)
+        geom_layout.addWidget(QLabel("Largura (bloco, 0=diâm.):"), 5, 0)
+        geom_layout.addWidget(self.geom_width_spin, 5, 1)
+        geom_layout.addWidget(QLabel("Altura (bloco, 0=diâm.):"), 6, 0)
+        geom_layout.addWidget(self.geom_height_spin, 6, 1)
+        geom_layout.addWidget(QLabel("Volume (custom):"), 7, 0)
+        geom_layout.addWidget(self.geom_volume_spin, 7, 1)
+        geom_layout.addWidget(QLabel("Espessura seção (0=auto):"), 8, 0)
+        geom_layout.addWidget(self.geom_thick_spin, 8, 1)
+        geom_layout.addWidget(QLabel("Densidade:"), 9, 0)
+        geom_layout.addWidget(self.geom_density_spin, 9, 1)
+        geom_layout.addWidget(QLabel("Massa (0=calculada):"), 10, 0)
+        geom_layout.addWidget(self.geom_mass_spin, 10, 1)
+        geom_layout.addWidget(QLabel("Patamar base:"), 11, 0)
+        geom_layout.addWidget(self.geom_soak_base_spin, 11, 1)
+        geom_layout.addWidget(QLabel("Adicional por pol.:"), 12, 0)
+        geom_layout.addWidget(self.geom_soak_per_in_spin, 12, 1)
+        geom_layout.addWidget(QLabel("Atraso por pol.:"), 13, 0)
+        geom_layout.addWidget(self.geom_delay_per_in_spin, 13, 1)
+        geom_layout.addWidget(self.geom_scale_check, 14, 0, 1, 2)
+        geom_layout.addWidget(self.geom_info_label, 15, 0, 1, 2)
+        geom_layout.addWidget(self.geom_preview_label, 16, 0, 1, 2)
+        left_layout.addWidget(geom_box)
+        self._geom_widgets = [
+            self.geom_material_edit,
+            self.geom_type_combo,
+            self.geom_diam_spin,
+            self.geom_diam_int_spin,
+            self.geom_len_spin,
+            self.geom_width_spin,
+            self.geom_height_spin,
+            self.geom_volume_spin,
+            self.geom_thick_spin,
+            self.geom_density_spin,
+            self.geom_mass_spin,
+            self.geom_soak_base_spin,
+            self.geom_soak_per_in_spin,
+            self.geom_delay_per_in_spin,
+            self.geom_scale_check,
+        ]
+
+        for widget in (
+            self.geom_diam_spin,
+            self.geom_diam_int_spin,
+            self.geom_len_spin,
+            self.geom_width_spin,
+            self.geom_height_spin,
+            self.geom_volume_spin,
+            self.geom_thick_spin,
+            self.geom_density_spin,
+            self.geom_mass_spin,
+            self.geom_soak_base_spin,
+            self.geom_soak_per_in_spin,
+            self.geom_delay_per_in_spin,
+        ):
+            widget.valueChanged.connect(self._on_geometry_changed)
+        self.geom_material_edit.textChanged.connect(self._on_geometry_changed)
+        self.geom_type_combo.currentIndexChanged.connect(self._on_geometry_changed)
+        self.geom_scale_check.toggled.connect(self._on_geometry_changed)
+
         # ---- Grupo: execução --------------------------------------------------
         run_box = QGroupBox("Execução")
         run_layout = QGridLayout(run_box)
@@ -267,6 +412,8 @@ class MainWindow(QMainWindow):
         hint.setStyleSheet("color: #868e96; font-size: 11px;")
         pid_layout.addWidget(hint, 5, 0, 1, 2)
         left_layout.addWidget(pid_box)
+        for widget in (self.kp_spin, self.ki_spin, self.kd_spin, self.ssr_spin):
+            widget.valueChanged.connect(self._on_geometry_changed)
 
         # ---- Grupo: override manual ------------------------------------------
         manual_box = QGroupBox("Override manual de duty (somente IDLE)")
@@ -491,12 +638,172 @@ class MainWindow(QMainWindow):
                 return None
         return None
 
+    # ---- peça: geometria/massa e prévia escalonada ----------------------------
+    def _load_geometry_from_profile(self, profile: Profile) -> None:
+        self._loading_geometry = True
+        try:
+            wp = profile.workpiece
+            policy = profile.scaling_policy if profile.scaling_policy is not None else ScalingPolicy()
+            if wp is None:
+                wp = WorkpieceSpec()
+            liga = wp.material_liga or (profile.material.replace(" ", "_") if profile.material else "SAE_4140")
+            self.geom_material_edit.setText(liga)
+            idx = self.geom_type_combo.findData(wp.geometria)
+            self.geom_type_combo.setCurrentIndex(idx if idx >= 0 else 0)
+            self.geom_diam_spin.setValue(float(wp.diametro_mm or 0.0))
+            self.geom_diam_int_spin.setValue(float(wp.diametro_interno_mm or 0.0))
+            self.geom_len_spin.setValue(float(wp.comprimento_mm or 0.0))
+            self.geom_width_spin.setValue(float(wp.largura_mm or 0.0))
+            self.geom_height_spin.setValue(float(wp.altura_mm or 0.0))
+            self.geom_volume_spin.setValue(float(wp.volume_mm3 or 0.0))
+            self.geom_thick_spin.setValue(float(wp.espessura_secao_mm or 0.0))
+            self.geom_density_spin.setValue(float(wp.densidade_kg_m3 or 7850.0))
+            self.geom_mass_spin.setValue(float(wp.massa_kg) if wp.massa_override else 0.0)
+            self.geom_soak_base_spin.setValue(float(policy.soak_base_min))
+            self.geom_soak_per_in_spin.setValue(float(policy.soak_min_per_in))
+            self.geom_delay_per_in_spin.setValue(float(policy.soak_delay_per_in_min))
+            self.geom_scale_check.setChecked(bool(policy.enabled and profile.workpiece is not None))
+        finally:
+            self._loading_geometry = False
+        self._update_geometry_preview(profile)
+
+    def _panel_workpiece(self) -> WorkpieceSpec:
+        di = float(self.geom_diam_int_spin.value())
+        width = float(self.geom_width_spin.value())
+        height = float(self.geom_height_spin.value())
+        thick = float(self.geom_thick_spin.value())
+        vol = float(self.geom_volume_spin.value())
+        mass = float(self.geom_mass_spin.value())
+        spec = WorkpieceSpec(
+            material_liga=self.geom_material_edit.text().strip(),
+            geometria=str(self.geom_type_combo.currentData() or "cilindro_solido"),
+            diametro_mm=float(self.geom_diam_spin.value()),
+            diametro_interno_mm=di if di > 0.0 else None,
+            comprimento_mm=float(self.geom_len_spin.value()),
+            largura_mm=width if width > 0.0 else None,
+            altura_mm=height if height > 0.0 else None,
+            volume_mm3=vol if vol > 0.0 else None,
+            espessura_secao_mm=thick if thick > 0.0 else None,
+            densidade_kg_m3=float(self.geom_density_spin.value()),
+            massa_kg=mass if mass > 0.0 else None,
+        )
+        spec.validated()
+        return spec
+
+    def _configured_profile_and_preview(self, profile: Profile) -> tuple[Profile, Any]:
+        """Cópia do perfil com a peça/política do painel e prévia escalonada (não modifica o original)."""
+        configured = copy.deepcopy(profile)
+        policy = copy.deepcopy(profile.scaling_policy) if profile.scaling_policy is not None else ScalingPolicy()
+        policy.soak_base_min = float(self.geom_soak_base_spin.value())
+        policy.soak_min_per_in = float(self.geom_soak_per_in_spin.value())
+        policy.soak_delay_per_in_min = float(self.geom_delay_per_in_spin.value())
+        enabled = self.geom_scale_check.isChecked()
+        if enabled:
+            configured.workpiece = self._panel_workpiece()
+            policy.enabled = True
+        else:
+            # Mantém a peça carregada do JSON (se houver), mas desliga o escalonamento.
+            policy.enabled = False
+            if configured.workpiece is None:
+                configured.workpiece = None
+        configured.scaling_policy = policy
+        result = scale_profile(configured)
+        return configured, result
+
+    @Slot()
+    def _on_geometry_changed(self, *_args: Any) -> None:
+        if self._loading_geometry:
+            return
+        self._update_geometry_preview()
+
+    def _update_geometry_preview(self, profile: Profile | None = None) -> None:
+        if not hasattr(self, "geom_preview_label"):
+            return
+        if profile is None:
+            profile = self.current_profile()
+        if profile is None:
+            self.geom_info_label.setText("—")
+            self.geom_preview_label.setText("—")
+            return
+        try:
+            spec = self._panel_workpiece()
+            info = (
+                f"<b>{spec.material_liga}</b> — massa {spec.massa_efetiva_kg:.3f} kg "
+                f"({'sobrescrita' if spec.massa_override else 'calculada'}) • seção "
+                f"{spec.espessura_secao_efetiva_mm:.2f} mm ({spec.secao_critica_in:.3f} in) • "
+                f"massa térmica relativa {spec.massa_termica_relativa:.2f}×"
+            )
+            self.geom_info_label.setStyleSheet("color: #2b8a3e; font-size: 11px;")
+            self.geom_info_label.setText(info)
+        except ValueError as exc:
+            self.geom_info_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
+            self.geom_info_label.setText(f"Peça inválida: {exc}")
+        try:
+            configured, result = self._configured_profile_and_preview(profile)
+        except ValueError as exc:
+            self.geom_preview_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
+            self.geom_preview_label.setText(f"Prévia indisponível: {exc}")
+            return
+
+        base_segs = configured.segments
+        eff_segs = result.profile.segments
+        adjusted = set(result.adjusted_segments)
+        lines: list[str] = ["<b>Prévia recalculada</b>"]
+        for i, seg in enumerate(eff_segs):
+            base_seg = base_segs[i]
+            mark = " <span style='color:#e8590c;'><b>● AJUSTADO</b></span>" if i in adjusted else ""
+            text = (
+                f"Seg {i + 1}: {base_seg.target_c:g} °C @ {seg.ramp_rate_c_h:g} °C/h"
+                + (f" + patamar {seg.soak_min:g} min" if seg.soak_min > 0 else "")
+            )
+            if float(getattr(seg, "soak_delay_min", 0.0)) > 0.0:
+                text += f" (+atraso {seg.soak_delay_min:g} min)"
+            if i == len(eff_segs) - 1 and seg.controlled_cooling:
+                text += f" + resfr. {seg.cooling_rate_c_h:g} °C/h até {seg.cooling_end_c:g} °C"
+            if i in adjusted:
+                text = f"<span style='color:#e8590c;'>{text}</span>"
+            lines.append(text + mark)
+
+        if result.changed_diffs:
+            lines.append("<b>Ajustes (base → ajustado):</b>")
+            for diff in result.changed_diffs:
+                lines.append(f"• {diff.format_pt()}")
+        elif result.profile.scaling_policy.enabled:
+            lines.append("Escalonamento ativo, sem alterações nos valores-base.")
+        else:
+            lines.append("Escalonamento desligado — usando valores-base do perfil.")
+
+        if result.quench_alert:
+            lines.append(f"<span style='color:#c92a2a;'><b>⚠ {result.quench_alert}</b></span>")
+
+        gains, window, band = resolve_load_tuning(
+            configured, self._gains_from_widgets(), float(self.ssr_spin.value())
+        )
+        band_txt = band.name if band is not None else "ganhos manuais/UI"
+        factor = 1.0
+        if configured.workpiece is not None:
+            factor = SafetyConfig().load_scale_for_mass(configured.workpiece.massa_efetiva_kg)
+        lines.append(
+            f"Ganhos efetivos: Kp={gains.kp:g}, Ki={gains.ki:g}, Kd={gains.kd:g}, SSR={window:g} s ({band_txt}); "
+            f"limites de segurança ×{factor:.2f}"
+        )
+        lines.append(f"<b>Tempo total estimado (fases controladas): {format_duration_pt(result.total_duration_s)}</b>")
+        self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        self.geom_preview_label.setText("<br>".join(lines))
+
     @Slot(int)
     def _on_profile_selected(self, _index: int) -> None:
         profile = self.current_profile()
         if profile is None:
             self.profile_summary.setText("Nenhum perfil selecionado.")
+            self._loading_geometry = True
+            try:
+                self.geom_info_label.setText("—")
+                self.geom_preview_label.setText("—")
+            finally:
+                self._loading_geometry = False
             return
+        self._load_geometry_from_profile(profile)
         parts = [f"<b>{profile.name}</b>"]
         seg_bits = []
         for i, seg in enumerate(profile.segments):
@@ -508,6 +815,8 @@ class MainWindow(QMainWindow):
             seg_bits.append(bit)
         parts.append(" → ".join(seg_bits))
         parts.append(f"T<sub>máx</sub> do perfil: {profile.max_temp_c:g} °C")
+        if profile.scaling_policy is not None and profile.scaling_policy.enabled:
+            parts.append("<span style='color:#e8590c;'><b>Escalonamento por geometria/massa ativo</b></span>")
         self.profile_summary.setText("<br>".join(parts))
 
     @Slot()
@@ -606,8 +915,9 @@ class MainWindow(QMainWindow):
             return
         try:
             profile.validated()
+            configured, preview = self._configured_profile_and_preview(profile)
         except ValueError as exc:
-            QMessageBox.warning(self, "Iniciar", f"Perfil inválido:\n{exc}")
+            QMessageBox.warning(self, "Iniciar", f"Perfil/peça inválido:\n{exc}")
             return
         if not self._connected:
             QMessageBox.warning(self, "Iniciar", "Conecte o backend (simulador ou serial) antes de iniciar.")
@@ -620,17 +930,28 @@ class MainWindow(QMainWindow):
         extra = ""
         if self.backend_combo.currentData() == "sim":
             extra = f"\nAceleração da simulação: {self.time_scale_combo.currentText()}."
+        adjust_lines = preview.changed_lines_pt()
+        adjust_text = ""
+        if adjust_lines:
+            shown = adjust_lines[:10]
+            adjust_text = "\n\nAjustes de escalonamento (valor base → ajustado):\n" + "\n".join(f"• {ln}" for ln in shown)
+            if len(adjust_lines) > len(shown):
+                adjust_text += f"\n• ... e mais {len(adjust_lines) - len(shown)} ajustes."
+        elif configured.scaling_policy.enabled:
+            adjust_text = "\n\nEscalonamento ativo (sem alterações em relação aos valores-base)."
+        alert_text = f"\n\n⚠ {preview.quench_alert}" if preview.quench_alert else ""
+        total_text = f"\nTempo total estimado: {format_duration_pt(preview.total_duration_s)}."
         if not self._confirm(
             "Iniciar perfil",
-            f"Iniciar '{profile.name}'?\n\nO forno passará a aquecer conforme o perfil.{extra}\n"
+            f"Iniciar '{configured.name}'?\n\nO forno passará a aquecer conforme o perfil.{total_text}{adjust_text}{alert_text}{extra}\n\n"
             "Confirme que o corte físico independente (contator/termostato limite) está operante.",
         ):
             return
         self.fault_banner.setVisible(False)
-        self.plot.clear(profile.name, profile.max_temp_c)
+        self.plot.clear(configured.name, configured.max_temp_c)
         self.worker.set_gains(self._gains_from_widgets())
         self.worker.set_ssr_window(float(self.ssr_spin.value()))
-        self.worker.start_profile(profile)
+        self.worker.start_profile(configured)
         self.statusBar().showMessage(f"Perfil iniciado: {profile.name}", 5000)
         self._refresh_controls()
 
@@ -852,6 +1173,8 @@ class MainWindow(QMainWindow):
         self.profile_combo.setEnabled(idle_like)
         self.profile_reload_btn.setEnabled(idle_like)
         self.profile_edit_btn.setEnabled(idle_like)
+        for widget in getattr(self, "_geom_widgets", []):
+            widget.setEnabled(idle_like)
 
         manual_ok = connected and state == FurnaceState.IDLE.value
         self.manual_check.setEnabled(manual_ok)

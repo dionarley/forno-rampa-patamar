@@ -19,6 +19,10 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from .geometry import WorkpieceSpec
+from .load_profiles import LoadGainProfile
+from .profile_scaler import ScalingPolicy
+
 # Limites físicos/operacionais do forno (podem ser ajustados no perfil até este teto).
 HARD_MAX_TEMP_C = 1200.0
 MAX_RAMP_RATE_C_H = 6000.0  # 100 °C/min
@@ -26,6 +30,9 @@ MAX_SOAK_MIN = 10000.0
 MIN_COOL_END_C = 20.0
 DEFAULT_PROFILE_MAX_C = 1100.0
 DEFAULT_SOAK_TOLERANCE_C = 3.0
+PROFILE_SCHEMA_VERSION = 2
+SUPPORTED_PROFILE_SCHEMA_VERSIONS = (1, 2)
+SCALE_MODES = ("fixed", "geometry")
 
 
 class RateUnit(str, Enum):
@@ -49,6 +56,8 @@ class Segment:
     target_c: float = 100.0
     ramp_rate_c_h: float = 300.0
     soak_min: float = 0.0
+    soak_delay_min: float = 0.0
+    scale_mode: str = "fixed"  # "fixed" (literal/override) ou "geometry"
     controlled_cooling: bool = False
     cooling_rate_c_h: float = 120.0
     cooling_end_c: float = 80.0
@@ -96,6 +105,14 @@ class Segment:
             errors.append(f"{tag}: tempo de patamar inválido")
         elif not (0.0 <= self.soak_min <= MAX_SOAK_MIN):
             errors.append(f"{tag}: tempo de patamar {self.soak_min:g} min fora de [0, {MAX_SOAK_MIN:g}]")
+        if not _is_finite(self.soak_delay_min):
+            errors.append(f"{tag}: atraso de patamar inválido")
+        elif not (0.0 <= self.soak_delay_min <= MAX_SOAK_MIN):
+            errors.append(
+                f"{tag}: atraso de patamar {self.soak_delay_min:g} min fora de [0, {MAX_SOAK_MIN:g}]"
+            )
+        if self.scale_mode not in SCALE_MODES:
+            errors.append(f"{tag}: scale_mode {self.scale_mode!r} inválido (use {', '.join(SCALE_MODES)})")
         if self.controlled_cooling:
             if not is_last:
                 errors.append(f"{tag}: resfriamento controlado só é permitido no último segmento")
@@ -123,6 +140,8 @@ class Segment:
             "target_c": float(self.target_c),
             "ramp_rate_c_h": float(self.ramp_rate_c_h),
             "soak_min": float(self.soak_min),
+            "soak_delay_min": float(self.soak_delay_min),
+            "scale_mode": self.scale_mode,
             "controlled_cooling": bool(self.controlled_cooling),
             "cooling_rate_c_h": float(self.cooling_rate_c_h),
             "cooling_end_c": float(self.cooling_end_c),
@@ -136,6 +155,8 @@ class Segment:
             target_c = _as_float(data.get("target_c", 100.0), "target_c")
             ramp_rate_c_h = _as_float(data.get("ramp_rate_c_h", 300.0), "ramp_rate_c_h")
             soak_min = _as_float(data.get("soak_min", 0.0), "soak_min")
+            soak_delay = _as_float(data.get("soak_delay_min", 0.0), "soak_delay_min")
+            scale_mode = str(data.get("scale_mode", "fixed"))
             controlled = bool(data.get("controlled_cooling", False))
             cooling_rate = _as_float(data.get("cooling_rate_c_h", 120.0), "cooling_rate_c_h")
             cooling_end = _as_float(data.get("cooling_end_c", 80.0), "cooling_end_c")
@@ -147,6 +168,8 @@ class Segment:
             target_c=target_c,
             ramp_rate_c_h=ramp_rate_c_h,
             soak_min=soak_min,
+            soak_delay_min=soak_delay,
+            scale_mode=scale_mode,
             controlled_cooling=controlled,
             cooling_rate_c_h=cooling_rate,
             cooling_end_c=cooling_end,
@@ -160,12 +183,18 @@ class Profile:
     material: str = "SAE 4140"
     max_temp_c: float = DEFAULT_PROFILE_MAX_C
     segments: list[Segment] = field(default_factory=list)
-    schema_version: int = 1
+    schema_version: int = PROFILE_SCHEMA_VERSION
+    workpiece: WorkpieceSpec | None = None
+    scaling_policy: ScalingPolicy = field(default_factory=ScalingPolicy)
+    gain_profiles: list[LoadGainProfile] = field(default_factory=list)
 
     def validate(self) -> list[str]:
         errors: list[str] = []
-        if self.schema_version != 1:
-            errors.append(f"schema_version {self.schema_version!r} não suportado (esperado 1)")
+        if self.schema_version not in SUPPORTED_PROFILE_SCHEMA_VERSIONS:
+            errors.append(
+                f"schema_version {self.schema_version!r} não suportado "
+                f"(esperado {SUPPORTED_PROFILE_SCHEMA_VERSIONS})"
+            )
         if not isinstance(self.name, str) or not self.name.strip():
             errors.append("nome do perfil não pode ser vazio")
         if not _is_finite(self.max_temp_c):
@@ -176,6 +205,20 @@ class Profile:
             errors.append("perfil precisa de ao menos 1 segmento")
         for i, seg in enumerate(self.segments):
             errors.extend(seg.validate(i, is_last=(i == len(self.segments) - 1), max_temp_c=self.max_temp_c))
+        if self.workpiece is not None:
+            for msg in self.workpiece.validate():
+                errors.append(f"workpiece: {msg}")
+        if self.scaling_policy is None:
+            errors.append("scaling_policy ausente")
+        else:
+            for msg in self.scaling_policy.validate():
+                errors.append(msg)
+        if self.gain_profiles is not None:
+            for i, gp in enumerate(self.gain_profiles):
+                for msg in gp.validate():
+                    errors.append(f"gain_profiles[{i}]: {msg}")
+        if self.scaling_policy is not None and self.scaling_policy.enabled and self.workpiece is None:
+            errors.append("scaling_policy.enabled=true exige bloco 'workpiece' válido")
         return errors
 
     def validated(self) -> "Profile":
@@ -186,11 +229,14 @@ class Profile:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema_version": 1,
+            "schema_version": int(self.schema_version),
             "name": self.name,
             "description": self.description,
             "material": self.material,
             "max_temp_c": float(self.max_temp_c),
+            "workpiece": self.workpiece.to_dict() if self.workpiece is not None else None,
+            "scaling_policy": self.scaling_policy.to_dict() if self.scaling_policy is not None else None,
+            "gain_profiles": [gp.to_dict() for gp in (self.gain_profiles or [])],
             "segments": [s.to_dict() for s in self.segments],
         }
 
@@ -213,13 +259,40 @@ class Profile:
             version = int(data.get("schema_version", 1))
         except (TypeError, ValueError) as exc:
             raise ValueError("schema_version inválido") from exc
+        if version not in SUPPORTED_PROFILE_SCHEMA_VERSIONS:
+            raise ValueError(
+                f"schema_version {version!r} não suportado (esperado {SUPPORTED_PROFILE_SCHEMA_VERSIONS})"
+            )
+        # Migração transparente de perfis legados (schema 1) para o schema atual.
+        workpiece_data = data.get("workpiece")
+        workpiece: WorkpieceSpec | None = None
+        if workpiece_data is not None:
+            if not isinstance(workpiece_data, dict):
+                raise ValueError("'workpiece' deve ser um objeto JSON ou null")
+            workpiece = WorkpieceSpec.from_dict(workpiece_data)
+        scaling_data = data.get("scaling_policy")
+        if scaling_data is None:
+            scaling_policy = ScalingPolicy()
+        elif isinstance(scaling_data, dict):
+            scaling_policy = ScalingPolicy.from_dict(scaling_data)
+        else:
+            raise ValueError("'scaling_policy' deve ser um objeto JSON ou null")
+        gain_raw = data.get("gain_profiles", [])
+        if gain_raw is None:
+            gain_raw = []
+        if not isinstance(gain_raw, list):
+            raise ValueError("'gain_profiles' deve ser uma lista")
+        gain_profiles = [LoadGainProfile.from_dict(item) for item in gain_raw]
         profile = cls(
             name=str(data.get("name", "")),
             description=str(data.get("description", "")),
             material=str(data.get("material", "")),
             max_temp_c=max_temp,
             segments=segments,
-            schema_version=version,
+            schema_version=PROFILE_SCHEMA_VERSION,
+            workpiece=workpiece,
+            scaling_policy=scaling_policy,
+            gain_profiles=gain_profiles,
         )
         profile.validated()
         return profile
@@ -256,8 +329,8 @@ class Profile:
                     points.append((tk, spk, idx))
                 t += duration
                 sp = target
-            soak_s = float(seg.soak_min) * 60.0
-            if soak_s > 0.0:
+            if float(seg.soak_min) > 0.0:
+                soak_s = (float(seg.soak_min) + max(0.0, float(seg.soak_delay_min))) * 60.0
                 points.append((t, sp, idx))
                 t += soak_s
                 points.append((t, sp, idx))

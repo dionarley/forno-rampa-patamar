@@ -283,8 +283,17 @@ class EngineWorker(QThread):
         self._last_fault_emitted = ""
         self._last_state_emitted = ""
         self._last_completed_emitted = ""
+        self._write_cycle_metadata()
         self._save_snapshot()
         self._emit_state(engine.state.value)
+
+    def _write_cycle_metadata(self) -> None:
+        if self._logger is None:
+            return
+        try:
+            self._logger.write_metadata(self._engine.cycle_metadata())
+        except (OSError, ValueError, TypeError):
+            pass
 
     def _emit_state(self, state: str) -> None:
         if state != self._last_state_emitted:

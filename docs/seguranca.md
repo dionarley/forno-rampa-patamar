@@ -71,6 +71,15 @@ Os limites ficam em `SafetyConfig` (`forno_app/core/safety.py`):
 | `runaway_rise_c`, `runaway_max_duty_pct` | 8 °C, 5 % | Teste com aquecedor desligado ou duty manual baixo. |
 | `sp_overshoot_margin_c`, `sp_overshoot_time_s` | 30 °C, 10 s | Deve acomodar o overshoot normal do forno real; se o seu forno tem muita inércia, aumente a margem **com cautela** (nunca acima do que o limite físico permite). |
 
+Com uma peça ativa no perfil, `SafetyConfig.scaled_for_mass(massa_kg)` aumenta os
+limites dependentes de inércia/atraso térmico — `freeze_time_s`,
+`sp_overshoot_time_s`, `runaway_rise_c` e `sp_overshoot_margin_c` — por
+`min(4, max(1, massa_kg^0,35))` (cargas até a massa de referência de 1 kg não mudam).
+`hard_max_c`, `valid_max_c` e `overtemp_margin_c` **não** são relaxados. O fator
+aplicado é registrado no `.meta.json` do ciclo; ainda assim, valide em bancada com a
+massa real antes de operar o forno, pois o corte físico independente continua sendo a
+proteção final.
+
 O ganho padrão do PID foi sintonizado no simulador; em forno real, valide primeiro
 em temperaturas baixas e com carga limitada.
 

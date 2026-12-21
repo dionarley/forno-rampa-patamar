@@ -40,6 +40,8 @@ def run_simulation(
     start_reading = backend.read_temperature()
     engine.start(profile, start_reading.temp_c)
     logger = CsvLogger(log_dir, filename="headless_sim.csv") if log_dir else None
+    if logger is not None:
+        logger.write_metadata(engine.cycle_metadata())
     max_steps = int(max_hours * 3600.0 / dt_s)
     max_temp = start_reading.temp_c
     energy_wh = 0.0
@@ -79,7 +81,15 @@ def run_simulation(
         "energy_kwh": energy_wh / 1000.0,
         "wall_s": wall,
         "log_path": str(logger.path) if logger is not None else None,
+        "metadata_path": str(logger.metadata_path) if logger is not None else None,
         "samples": logger.rows_written if logger is not None else 0,
+        "workpiece": (
+            profile_workpiece.to_dict()
+            if (profile_workpiece := engine.profile.workpiece if engine.profile else None) is not None
+            else None
+        ),
+        "scaling": engine.scaling_result.to_dict() if engine.scaling_result else None,
+        "effective_config": engine.effective_config_dict(),
     }
     if not quiet:
         print(
