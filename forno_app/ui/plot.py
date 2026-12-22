@@ -34,9 +34,12 @@ def format_clock(seconds: float | None) -> str:
 
 
 def _axis_time(seconds: float, span_s: float) -> str:
+    """Rótulo do eixo de tempo: escala em horas para ciclos longos, min ou s."""
+    if span_s >= 36000:
+        return f"{seconds / 3600.0:.0f}h"
     if span_s >= 3600:
         return f"{seconds / 3600.0:.1f}h"
-    if span_s >= 80:
+    if span_s >= 120:
         return f"{seconds / 60.0:.0f}min"
     return f"{seconds:.0f}s"
 
@@ -59,8 +62,12 @@ class FurnacePlot(QWidget):
         self._sp: list[float] = []
         self._duty: list[float] = []
         self._markers: list[tuple[float, str]] = []
+        # Faixas sombreadas de tolerância do patamar: (t0, t1, alvo, tolerância).
+        self._bands: list[tuple[float, float, float, float]] = []
         self._last_seg_idx: int | None = None
         self._last_state: str | None = None
+        self._last_alarm_key = ""
+        self._last_fault_code = ""
         self._auto_follow = True
         self._auto_span_s = 3600.0
         self._view_t0 = 0.0
@@ -76,14 +83,60 @@ class FurnacePlot(QWidget):
         self._sp.clear()
         self._duty.clear()
         self._markers.clear()
+        self._bands.clear()
         self._last_seg_idx = None
         self._last_state = None
+        self._last_alarm_key = ""
+        self._last_fault_code = ""
         self._auto_follow = True
         self._view_t0 = 0.0
         self._view_t1 = 600.0
         self._drag = None
         self._profile_name = profile_name
         self._y_ceiling = float(y_ceiling) if y_ceiling and math.isfinite(y_ceiling) else 0.0
+        self.update()
+
+    @property
+    def soak_bands(self) -> list[tuple[float, float, float, float]]:
+        return list(self._bands)
+
+    @property
+    def markers(self) -> list[tuple[float, str]]:
+        return list(self._markers)
+
+    def set_profile(self, profile) -> None:
+        """Calcula as faixas sombreadas de tolerância dos patamares do perfil."""
+        bands: list[tuple[float, float, float, float]] = []
+        if profile is None:
+            self._bands = bands
+            self.update()
+            return
+        t = 0.0
+        sp = 25.0
+        for seg in getattr(profile, "segments", []):
+            target = float(getattr(seg, "target_c", 0.0))
+            if abs(target - sp) > 1e-9:
+                rate = max(float(getattr(seg, "ramp_rate_c_h", 1.0)), 1e-9)
+                t += abs(target - sp) / (rate / 3600.0)
+            sp = target
+            try:
+                soak_s = float(seg.soak_duration_effective_s)
+            except AttributeError:
+                soak_s = max(0.0, float(getattr(seg, "soak_min", 0.0))) * 60.0
+            if soak_s > 0.0:
+                delay_s = max(0.0, float(getattr(seg, "soak_delay_min", 0.0))) * 60.0
+                try:
+                    tol = float(seg.effective_soak_tolerance_c(3.0))
+                except AttributeError:
+                    tol = float(getattr(seg, "soak_tolerance_c", None) or 3.0)
+                bands.append((t + delay_s, t + delay_s + soak_s, target, max(0.0, tol)))
+                t += delay_s + soak_s
+            if bool(getattr(seg, "controlled_cooling", False)):
+                end_c = float(getattr(seg, "cooling_end_c", sp))
+                rate = max(float(getattr(seg, "cooling_rate_c_h", 1.0)), 1e-9)
+                t += abs(sp - end_c) / (rate / 3600.0)
+                sp = end_c
+        self._bands = bands
         self.update()
 
     def add_sample(self, sample: TelemetrySample) -> None:
@@ -108,6 +161,32 @@ class FurnacePlot(QWidget):
             label = "Rampa" if state == "RAMP" else "Patamar"
             if not self._markers or t - self._markers[-1][0] > 1e-6:
                 self._markers.append((t, label))
+        if state == "HOLD" and self._last_state != "HOLD":
+            reason = str(getattr(sample, "hold_reason", "") or "").strip()
+            label = "HOLD" + (f" ({reason})" if reason else "")
+            if not self._markers or t - self._markers[-1][0] > 1e-6:
+                self._markers.append((t, label))
+        alarm_key = f"{getattr(sample, 'guard_action', '')}:{getattr(sample, 'alarm_codes', '')}"
+        if alarm_key != self._last_alarm_key:
+            self._last_alarm_key = alarm_key
+            if getattr(sample, "alarm_codes", ""):
+                codes = str(sample.alarm_codes)
+                prefix = {
+                    "FAULT": "FALHA",
+                    "HOLD_SOAK": "HOLD",
+                    "NOTIFY_AUDIO_CMD": "ALARME",
+                    "LOG_ONLY": "LOG",
+                }.get(str(sample.guard_action), "ALARME")
+                label = f"{prefix}: {codes}"
+                if not self._markers or t - self._markers[-1][0] > 1e-6:
+                    self._markers.append((t, label))
+        fault_code = str(getattr(sample, "fault_code", "") or "")
+        if fault_code != self._last_fault_code:
+            self._last_fault_code = fault_code
+            if fault_code and state != "HOLD":
+                label = f"FALHA: {fault_code}"
+                if not self._markers or t - self._markers[-1][0] > 1e-6:
+                    self._markers.append((t, label))
         self._last_seg_idx = seg
         self._last_state = state
 
@@ -251,6 +330,27 @@ class FurnacePlot(QWidget):
                 self._profile_name,
             )
 
+        # Faixas sombreadas de tolerância dos patamares (cementação/ciclos longos)
+        for b_start, b_end, target, tol in self._bands:
+            if b_end < t0 or b_start > t1 or tol <= 0.0:
+                continue
+            vis_start = max(b_start, t0)
+            vis_end = min(b_end, t1)
+            if vis_end <= vis_start:
+                continue
+            x0 = x_of(vis_start)
+            x1 = x_of(vis_end)
+            y_hi = y_of(min(ymax, target + tol))
+            y_lo = y_of(max(0.0, target - tol))
+            band_rect = QRectF(x0, y_hi, max(1.0, x1 - x0), max(1.0, y_lo - y_hi))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(25, 113, 194, 26))
+            painter.drawRect(band_rect)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            band_pen = QPen(QColor(25, 113, 194, 110), 1, Qt.PenStyle.DotLine)
+            painter.setPen(band_pen)
+            painter.drawRect(band_rect)
+
         # Janela de índices visível (com uma amostra de folga de cada lado)
         i0 = max(0, bisect.bisect_left(self._t, t0) - 1)
         i1 = min(len(self._t), bisect.bisect_right(self._t, t1) + 1)
@@ -331,10 +431,19 @@ class FurnacePlot(QWidget):
         for tm, label in self._markers:
             if t0 <= tm <= t1:
                 x = x_of(tm)
-                pen = QPen(QColor("#868e96"), 1, Qt.PenStyle.DashLine)
+                upper = label.upper()
+                if "FALHA" in upper or "FAULT" in upper:
+                    marker_color = QColor("#c92a2a")
+                elif "HOLD" in upper:
+                    marker_color = QColor("#e8590c")
+                elif "ALARME" in upper or "LOG" in upper:
+                    marker_color = QColor("#b08900")
+                else:
+                    marker_color = QColor("#868e96")
+                pen = QPen(marker_color, 1, Qt.PenStyle.DashLine)
                 painter.setPen(pen)
                 painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
-                painter.setPen(QPen(QColor("#495057")))
+                painter.setPen(QPen(marker_color.darker(130)))
                 if x > plot.right() - 70:
                     rect = QRectF(x - 85, plot.top() + 3, 82, 14)
                     align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop

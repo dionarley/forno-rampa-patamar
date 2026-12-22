@@ -24,7 +24,7 @@ from typing import Any
 
 from PySide6.QtCore import QThread, Signal
 
-from ..core.engine import ControlEngine, EngineConfig, TelemetrySample
+from ..core.engine import ControlEngine, EngineConfig, TelemetrySample, compute_profile_hash
 from ..core.pid import PIDGains
 from ..core.profile import Profile
 from ..core.safety import FAULT_DESCRIPTIONS_PT, SensorReading
@@ -46,6 +46,8 @@ class EngineWorker(QThread):
     logPathChanged = Signal(str)
     errorOccurred = Signal(str)
     profileCompleted = Signal(str)          # nome do perfil
+    audioAlert = Signal(str)                # ação/código de alarme sonoro
+    guardRaised = Signal(str, str)          # ação, códigos de alarme
 
     def __init__(
         self,
@@ -53,6 +55,8 @@ class EngineWorker(QThread):
         log_dir: str | Path,
         state_store_path: str | Path,
         parent=None,
+        log_max_bytes: int | None = 5 * 1024 * 1024,
+        log_retention_files: int = 20,
     ) -> None:
         super().__init__(parent)
         self._engine = ControlEngine(config)
@@ -71,6 +75,13 @@ class EngineWorker(QThread):
         self._last_snapshot_t = 0.0
         self._snapshot_cleared = True
         self._last_comm_error: str | None = None
+        self._log_max_bytes = log_max_bytes
+        self._log_retention_files = int(log_retention_files)
+        self._sim_clock_s = 0.0
+        self._last_audio_key = ""
+        self._last_guard_key = ""
+        self._box_seal_ack = True
+        self._resume_mode = ""
 
     # ---- API chamada pela UI (thread principal) -----------------------------
     def connect_backend(self, backend: HardwareBackend) -> None:
@@ -79,8 +90,16 @@ class EngineWorker(QThread):
     def disconnect_backend(self) -> None:
         self._send("disconnect", None)
 
-    def start_profile(self, profile: Profile) -> None:
-        self._send("start", profile)
+    def start_profile(self, profile: Profile, box_seal_ack: bool = True) -> None:
+        self._send("start", (profile, bool(box_seal_ack)))
+
+    def resume_from_snapshot(
+        self,
+        snapshot: dict[str, Any],
+        mode: str = "resume",
+        box_seal_ack: bool = True,
+    ) -> None:
+        self._send("resume", (dict(snapshot), str(mode), bool(box_seal_ack)))
 
     def toggle_pause(self) -> None:
         self._send("toggle_pause", None)
@@ -143,7 +162,11 @@ class EngineWorker(QThread):
 
     def _open_logger(self) -> None:
         try:
-            self._logger = CsvLogger(self._log_dir)
+            self._logger = CsvLogger(
+                self._log_dir,
+                max_bytes=self._log_max_bytes,
+                retention_files=self._log_retention_files,
+            )
             self.logPathChanged.emit(str(self._logger.path))
         except OSError as exc:
             self._logger = None
@@ -181,7 +204,14 @@ class EngineWorker(QThread):
             self._close_backend()
             self.backendStatus.emit(False, "Desconectado")
         elif cmd == "start":
-            self._handle_start(arg)
+            if isinstance(arg, tuple) and len(arg) == 2:
+                profile, ack = arg
+                self._handle_start(profile, box_seal_ack=bool(ack))
+            else:
+                self._handle_start(arg)
+        elif cmd == "resume":
+            snapshot, mode, ack = arg
+            self._handle_resume(snapshot, mode=mode, box_seal_ack=bool(ack))
         elif cmd == "toggle_pause":
             if engine.state is FurnaceState.HOLD:
                 if engine.resume():
@@ -208,8 +238,18 @@ class EngineWorker(QThread):
         elif cmd == "reset_fault":
             if engine.reset_fault():
                 self._last_fault_emitted = ""
+                checkpoint = engine.process_checkpoint
+                if checkpoint:
+                    # Falha de processo (cementação): mantém checkpoint para
+                    # retomada/reinício manual após o reset; nunca religa sozinho.
+                    try:
+                        self._state_store.save(checkpoint)
+                        self._snapshot_cleared = False
+                    except OSError:
+                        pass
+                else:
+                    self._clear_snapshot()
                 self._emit_state(engine.state.value)
-                self._clear_snapshot()
             else:
                 self.errorOccurred.emit("não há falha ativa para resetar")
         elif cmd == "set_gains":
@@ -302,35 +342,184 @@ class EngineWorker(QThread):
                 pass
             self._backend = None
 
-    def _handle_start(self, profile: Profile) -> None:
-        engine = self._engine
-        if engine.state is FurnaceState.FAULT:
-            self.errorOccurred.emit("falha ativa: é necessário resetar a falha manualmente antes de iniciar")
-            return
-        if self._backend is None or not getattr(self._backend, "connected", False):
+    @staticmethod
+    def _read_reading(backend: HardwareBackend) -> SensorReading:
+        """Lê o canal de controle e anexa o canal auxiliar/carga (multiponto)."""
+        read_channels = getattr(backend, "read_channels", None)
+        if callable(read_channels):
+            channels = read_channels()
+            caps = None
+            caps_fn = getattr(backend, "capabilities", None)
+            if callable(caps_fn):
+                try:
+                    caps = caps_fn()
+                except Exception:
+                    caps = None
+            control_key = getattr(caps, "control_channel", None) or "pv_control"
+            if control_key not in channels:
+                for key in ("pv_control", "pv_carga", "pv_c"):
+                    if key in channels:
+                        control_key = key
+                        break
+            control = channels.get(control_key)
+            if control is None:
+                # Fallback para a leitura única do backend.
+                return backend.read_temperature()
+            aux_val = control.aux_temp_c
+            aux_fault = control.aux_fault
+            if aux_val is None and aux_fault is None:
+                aux_candidates = []
+                aux_keys = getattr(caps, "aux_channels", None) or ("pv_aux", "pv_carga")
+                aux_candidates.extend(list(aux_keys))
+                aux_candidates.extend(["pv_aux", "pv_carga", "pv_aux_c"])
+                for key in aux_candidates:
+                    if key in channels and key != control_key:
+                        aux = channels[key]
+                        if aux is not None:
+                            aux_val = aux.temp_c
+                            aux_fault = aux.fault
+                        break
+            return SensorReading(
+                temp_c=control.temp_c,
+                fault=control.fault,
+                aux_temp_c=aux_val,
+                aux_fault=aux_fault,
+            )
+        reading = backend.read_temperature()
+        # Backend legado simulado: expõe a câmara (T1) como auxiliar quando há 2ª ordem.
+        furnace = getattr(backend, "furnace", None)
+        if reading.aux_temp_c is None and reading.aux_fault is None and furnace is not None:
+            try:
+                aux_temp = furnace.t1_c if getattr(furnace, "order", 2) == 2 else furnace.true_temp_c
+                return SensorReading(
+                    temp_c=reading.temp_c,
+                    fault=reading.fault,
+                    aux_temp_c=float(aux_temp),
+                    aux_fault=None,
+                )
+            except Exception:
+                pass
+        return reading
+
+    def _prepare_backend(self) -> SensorReading | None:
+        backend = self._backend
+        if backend is None or not getattr(backend, "connected", False):
             self.errorOccurred.emit("backend desconectado: conecte o hardware (ou simulador) antes de iniciar")
-            return
-        # Valida tipo de termopar, faixa do driver e presença dos canais antes de iniciar.
-        validate = getattr(self._backend, "validate_channels", None)
+            return None
+        validate = getattr(backend, "validate_channels", None)
         if callable(validate):
             try:
                 validate()
             except Exception as exc:
                 self.errorOccurred.emit(f"validação de canais/termopar falhou: {exc}")
-                return
+                return None
         try:
-            reading = self._backend.read_temperature()
+            reading = self._read_reading(backend)
         except Exception as exc:
             self.errorOccurred.emit(f"falha de leitura ao iniciar: {exc}")
-            return
+            return None
         if reading.fault is not None or not math.isfinite(reading.temp_c):
             self.errorOccurred.emit("leitura de temperatura inválida: não é possível iniciar o perfil")
+            return None
+        return reading
+
+    def _handle_start(self, profile: Profile, box_seal_ack: bool = True) -> None:
+        engine = self._engine
+        if engine.state is FurnaceState.FAULT:
+            self.errorOccurred.emit("falha ativa: é necessário resetar a falha manualmente antes de iniciar")
+            return
+        if (
+            profile.carburizing is not None
+            and profile.carburizing.box_seal_required
+            and not box_seal_ack
+        ):
+            self.errorOccurred.emit("pré-voo de cementação: confirme a vedação da caixa antes de iniciar")
+            return
+        reading = self._prepare_backend()
+        if reading is None:
             return
         try:
-            engine.start(profile, reading.temp_c)
+            engine.start(profile, reading.temp_c, box_seal_ack=box_seal_ack)
         except (RuntimeError, ValueError) as exc:
             self.errorOccurred.emit(str(exc))
             return
+        self._box_seal_ack = bool(box_seal_ack)
+        self._sim_clock_s = 0.0
+        self._last_audio_key = ""
+        self._last_guard_key = ""
+        self._last_fault_emitted = ""
+        self._last_state_emitted = ""
+        self._last_completed_emitted = ""
+        self._write_cycle_metadata()
+        self._save_snapshot()
+        self._emit_state(engine.state.value)
+
+    def _handle_resume(
+        self,
+        snapshot: dict[str, Any],
+        *,
+        mode: str = "resume",
+        box_seal_ack: bool = True,
+    ) -> None:
+        """Retoma checkpoint: 'resume', 'restart_segment' ou 'discard'."""
+        engine = self._engine
+        if mode == "discard":
+            self._clear_snapshot()
+            self._emit_state(engine.state.value)
+            return
+        if mode not in ("resume", "restart_segment"):
+            self.errorOccurred.emit(f"modo de retomada desconhecido: {mode}")
+            return
+        if engine.state not in (FurnaceState.IDLE, FurnaceState.DONE):
+            self.errorOccurred.emit("aborte o ciclo atual antes de retomar um checkpoint")
+            return
+        if not isinstance(snapshot, dict):
+            self.errorOccurred.emit("checkpoint inválido")
+            return
+        profile_data = snapshot.get("profile")
+        if not isinstance(profile_data, dict):
+            self.errorOccurred.emit("checkpoint sem perfil válido")
+            return
+        try:
+            profile = Profile.from_dict(profile_data)
+        except (ValueError, TypeError) as exc:
+            self.errorOccurred.emit(f"perfil do checkpoint inválido: {exc}")
+            return
+        stored_hash = str(snapshot.get("profile_hash") or "")
+        calc_hash = compute_profile_hash(profile)
+        if stored_hash and stored_hash != calc_hash:
+            self.errorOccurred.emit(
+                "profile_hash do checkpoint não confere com o perfil salvo (perfil alterado?)"
+            )
+            return
+        if (
+            profile.carburizing is not None
+            and profile.carburizing.box_seal_required
+            and not box_seal_ack
+        ):
+            self.errorOccurred.emit("retomada de cementação exige nova confirmação de vedação da caixa")
+            return
+        reading = self._prepare_backend()
+        if reading is None:
+            return
+        engine.restore_config_from_snapshot(snapshot)
+        try:
+            engine.restore_from_snapshot(
+                snapshot,
+                reading.temp_c,
+                restart_segment=(mode == "restart_segment"),
+                box_seal_ack=box_seal_ack,
+            )
+        except (RuntimeError, ValueError) as exc:
+            self.errorOccurred.emit(str(exc))
+            return
+        self._box_seal_ack = bool(box_seal_ack)
+        try:
+            self._sim_clock_s = max(0.0, float(snapshot.get("elapsed_s") or 0.0))
+        except (TypeError, ValueError):
+            self._sim_clock_s = 0.0
+        self._last_audio_key = ""
+        self._last_guard_key = ""
         self._last_fault_emitted = ""
         self._last_state_emitted = ""
         self._last_completed_emitted = ""
@@ -402,32 +591,41 @@ class EngineWorker(QThread):
         if simulated:
             try:
                 backend.tick(dt_s)
-                reading = backend.read_temperature()
+                reading = self._read_reading(backend)
             except Exception as exc:
                 reading = SensorReading(temp_c=math.nan, fault="comm")
                 comm_error = str(exc)
-            sample = engine.step(reading, dt_s)
+            self._sim_clock_s += dt_s
+            sample = engine.step(reading, dt_s, monotonic_s=self._sim_clock_s)
             try:
                 self._apply_output(backend, sample)
             except Exception as exc:
-                sample = engine.step(SensorReading(temp_c=math.nan, fault="comm"), 0.0)
+                sample = engine.step(
+                    SensorReading(temp_c=math.nan, fault="comm"),
+                    0.0,
+                    monotonic_s=self._sim_clock_s,
+                )
                 comm_error = f"falha ao comandar SSR: {exc}"
         else:
             try:
-                reading = backend.read_temperature()
+                reading = self._read_reading(backend)
             except BackendError as exc:
                 reading = SensorReading(temp_c=math.nan, fault="comm")
                 comm_error = str(exc)
             except Exception as exc:
                 reading = SensorReading(temp_c=math.nan, fault="comm")
                 comm_error = str(exc)
-            sample = engine.step(reading, dt_s)
+            sample = engine.step(reading, dt_s, monotonic_s=time.monotonic())
             try:
                 # Em FAULT o passo acima já devolve duty/heater desligado (fail-safe).
                 self._apply_output(backend, sample)
             except Exception as exc:
                 # Falha ao comandar o SSR -> registra perda de comunicação e força FAULT.
-                sample = engine.step(SensorReading(temp_c=math.nan, fault="comm"), 0.0)
+                sample = engine.step(
+                    SensorReading(temp_c=math.nan, fault="comm"),
+                    0.0,
+                    monotonic_s=time.monotonic(),
+                )
                 comm_error = f"falha ao comandar SSR: {exc}"
 
         if comm_error and self._last_comm_error != comm_error:
@@ -481,6 +679,20 @@ class EngineWorker(QThread):
                 self.faultRaised.emit(sample.fault_code, desc)
         else:
             self._last_fault_emitted = ""
+
+        guard_key = f"{sample.guard_action}:{sample.alarm_codes}"
+        if sample.alarm_codes:
+            if guard_key != self._last_guard_key:
+                self._last_guard_key = guard_key
+                self.guardRaised.emit(sample.guard_action, sample.alarm_codes)
+            if sample.audio_alert:
+                audio_key = f"{sample.guard_action}:{sample.alarm_codes}"
+                if audio_key != self._last_audio_key:
+                    self._last_audio_key = audio_key
+                    self.audioAlert.emit(sample.alarm_codes or sample.guard_action)
+        else:
+            self._last_guard_key = ""
+            self._last_audio_key = ""
 
         if sample.event == "profile_complete" and sample.state == FurnaceState.DONE.value:
             key = f"{engine.profile.name if engine.profile is not None else ''}:{sample.elapsed_s:.0f}"
