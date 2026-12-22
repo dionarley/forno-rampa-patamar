@@ -312,5 +312,97 @@ class ShippedProfilesTests(unittest.TestCase):
                 names.add(profile.name)
 
 
+class MaterialApplicationTests(unittest.TestCase):
+    def test_grouping_by_application(self) -> None:
+        from forno_app.core.geometry import (
+            group_materials_by_application,
+            material_application_key,
+            material_application_label,
+        )
+
+        expected_key = {
+            "SAE 1020": "industrial",
+            "SAE_4140": "industrial",
+            "AISI_D2": "tool",
+            "AISI H13": "tool",
+            "AA_2024": "aero_aluminum",
+            "AA 6061": "aero_aluminum",
+            "17-4PH": "aero_steel",
+            "17-4 PH": "aero_steel",
+            "15-5PH": "aero_steel",
+            "300M": "aero_steel",
+            "A286": "aero_superalloy",
+            "Inconel 718": "aero_superalloy",
+            "Ti-6Al-4V": "aero_titanium",
+            "Liga_Exotica": "custom",
+        }
+        for name, key in expected_key.items():
+            with self.subTest(material=name):
+                self.assertEqual(material_application_key(name), key)
+        self.assertEqual(material_application_label("SAE 1020"), "Aços carbono e liga")
+        self.assertEqual(material_application_label("AISI D2"), "Aços ferramenta")
+        self.assertEqual(material_application_label("AA 7075"), "Aeronáutica (alumínio)")
+        self.assertEqual(material_application_label("300M"), "Aeronáutica (aços PH e 300M)")
+        self.assertEqual(material_application_label("Inconel 718"), "Aeronáutica (superligas)")
+        self.assertEqual(material_application_label("Ti-6Al-4V"), "Aeronáutica (titânio)")
+        self.assertEqual(material_application_label("Liga_Exotica"), "Outras ligas / personalizadas")
+
+        groups = group_materials_by_application([
+            "Ti-6Al-4V", "SAE_4140", "Inconel_718", "AISI_D2", "AA_6061",
+            "17-4PH", "Liga_Exotica", "SAE_1020", "A286", "",
+        ])
+        self.assertEqual(
+            [(key, label, names) for key, label, names in groups],
+            [
+                ("industrial", "Aços carbono e liga", ["SAE_1020", "SAE_4140"]),
+                ("tool", "Aços ferramenta", ["AISI_D2"]),
+                ("aero_aluminum", "Aeronáutica (alumínio)", ["AA_6061"]),
+                ("aero_steel", "Aeronáutica (aços PH e 300M)", ["17-4PH"]),
+                ("aero_superalloy", "Aeronáutica (superligas)", ["A286", "Inconel_718"]),
+                ("aero_titanium", "Aeronáutica (titânio)", ["Ti-6Al-4V"]),
+                ("custom", "Outras ligas / personalizadas", ["Liga_Exotica"]),
+            ],
+        )
+        self.assertEqual(group_materials_by_application([]), [])
+
+    def test_all_shipped_profile_materials_are_classified(self) -> None:
+        from pathlib import Path
+
+        from forno_app.core.geometry import material_application_key
+
+        expected_group = {
+            "SAE 1020": "industrial",
+            "SAE 1045": "industrial",
+            "SAE 4140": "industrial",
+            "SAE 4340": "industrial",
+            "SAE 5160": "industrial",
+            "SAE 52100": "industrial",
+            "AISI D2": "tool",
+            "AISI H13": "tool",
+            "AISI O1": "tool",
+            "AA 2024": "aero_aluminum",
+            "AA 6061": "aero_aluminum",
+            "AA 7075": "aero_aluminum",
+            "15-5PH": "aero_steel",
+            "17-4PH": "aero_steel",
+            "300M": "aero_steel",
+            "A286": "aero_superalloy",
+            "Inconel 718": "aero_superalloy",
+            "Ti-6Al-4V": "aero_titanium",
+        }
+        seen: set[str] = set()
+        profiles_dir = Path(__file__).resolve().parents[1] / "profiles"
+        for path in sorted(profiles_dir.glob("*.json")):
+            with self.subTest(profile=path.name):
+                profile = Profile.from_json(path.read_text(encoding="utf-8"))
+                seen.add(profile.material)
+                self.assertIn(profile.material, expected_group)
+                self.assertEqual(
+                    material_application_key(profile.material),
+                    expected_group[profile.material],
+                )
+        self.assertEqual(seen, set(expected_group))
+
+
 if __name__ == "__main__":
     unittest.main()

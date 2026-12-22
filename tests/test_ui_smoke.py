@@ -438,18 +438,40 @@ class UiSmokeTests(unittest.TestCase):
         from forno_app.storage.profile_store import ProfileStore
 
         w = self.window
-        # Todas as ligas dos perfis do repositório aparecem no combo e nos atalhos.
-        materials = [w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())]
-        expected = [
-            "15-5PH", "17-4PH", "300M",
-            "AA_2024", "AA_6061", "AA_7075",
-            "AISI_D2", "AISI_H13", "AISI_O1",
-            "A286", "Inconel_718", "Ti-6Al-4V",
-            "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160", "SAE_52100",
+        # Ligas dos perfis agrupadas por aplicação no combo (cabeçalhos
+        # desabilitados/não selecionáveis) e nos atalhos.
+        model = w.geom_material_combo.model()
+        entries = [
+            (
+                w.geom_material_combo.itemText(i),
+                bool(model.item(i).isEnabled()),
+                bool(model.item(i).isSelectable()),
+            )
+            for i in range(w.geom_material_combo.count())
         ]
-        for name in expected:
-            self.assertIn(name, materials)
-        self.assertEqual(sorted(materials), sorted(b.text() for b in w._material_buttons))
+        expected_sequence = [
+            "— Aços carbono e liga —",
+            "SAE_1020", "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160", "SAE_52100",
+            "— Aços ferramenta —",
+            "AISI_D2", "AISI_H13", "AISI_O1",
+            "— Aeronáutica (alumínio) —",
+            "AA_2024", "AA_6061", "AA_7075",
+            "— Aeronáutica (aços PH e 300M) —",
+            "15-5PH", "17-4PH", "300M",
+            "— Aeronáutica (superligas) —",
+            "A286", "Inconel_718",
+            "— Aeronáutica (titânio) —",
+            "Ti-6Al-4V",
+        ]
+        self.assertEqual([text for text, _enabled, _selectable in entries], expected_sequence)
+        headers = [text for text, enabled, selectable in entries if not (enabled and selectable)]
+        materials = [text for text, enabled, selectable in entries if enabled and selectable]
+        self.assertEqual([t for t in expected_sequence if t.startswith("—")], headers)
+        expected_buttons = [t for t in expected_sequence if not t.startswith("—")]
+        self.assertEqual(materials, expected_buttons)
+        self.assertEqual(expected_buttons, [b.text() for b in w._material_buttons])
+        expected_headers = [t.strip("— ") for t in expected_sequence if t.startswith("—")]
+        self.assertEqual(expected_headers, [lbl.text() for lbl in w._material_group_labels])
 
         # O perfil selecionado no início (AA 2024) define liga e densidade no painel.
         initial_profile = w.current_profile()
@@ -509,6 +531,15 @@ class UiSmokeTests(unittest.TestCase):
         self.assertGreaterEqual(w.geom_material_combo.findText("Inox_304"), 0)
         self.assertTrue(any(b.text() == "Inox_304" for b in w._material_buttons))
         self.assertEqual(w._current_material(), "Inox_304")
+        all_items = [w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())]
+        self.assertIn("— Outras ligas / personalizadas —", all_items)
+        self.assertIn("Outras ligas / personalizadas", [lbl.text() for lbl in w._material_group_labels])
+        # Os atalhos continuam funcionando depois do agrupamento.
+        inox_btn = next(b for b in w._material_buttons if b.text() == "Inox_304")
+        inox_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_material(), "Inox_304")
+        self.assertTrue(inox_btn.isChecked())
 
     def test_profile_selection_radio_methods_filter_by_material_and_piece_size(self) -> None:
         w = self.window
