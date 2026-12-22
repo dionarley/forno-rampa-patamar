@@ -246,6 +246,7 @@ class ProfileEditorWidget(QWidget):
         self._workpiece: WorkpieceSpec | None = None
         self._scaling_policy: ScalingPolicy = ScalingPolicy()
         self._gain_profiles: list[LoadGainProfile] = []
+        self._carburizing = None
         self._build_ui()
         self._add_row()
         self._update_validation_label()
@@ -419,7 +420,12 @@ class ProfileEditorWidget(QWidget):
         try:
             row = self.table.rowCount()
             self.table.insertRow(row)
-            self.table.setItem(row, COL_NAME, self._make_item(seg.name))
+            # Guarda o segmento completo no item de nome; campos de processo
+            # sem coluna própria na tabela (estratégia de patamar, supervisão
+            # multiponto etc.) sobrevivem ao roundtrip e à reordenação.
+            name_item = self._make_item(seg.name)
+            name_item.setData(Qt.ItemDataRole.UserRole, seg.to_dict())
+            self.table.setItem(row, COL_NAME, name_item)
             self.table.setItem(row, COL_TARGET, self._make_item(_fmt_number(seg.target_c, 2)))
             self.table.setItem(row, COL_RATE, self._make_item(_fmt_number(self._rate_in_current_unit(seg.ramp_rate_c_h), 3)))
             self.table.setItem(row, COL_SOAK, self._make_item(_fmt_number(seg.soak_min, 2)))
@@ -575,17 +581,29 @@ class ProfileEditorWidget(QWidget):
         else:
             soak_delay = 0.0
 
-        return Segment(
-            name=text(COL_NAME),
-            target_c=target,
-            ramp_rate_c_h=ramp,
-            soak_min=soak,
-            soak_delay_min=soak_delay,
-            scale_mode=scale_mode,
-            controlled_cooling=controlled,
-            cooling_rate_c_h=cool_rate,
-            cooling_end_c=cool_end,
+        name_item = self.table.item(row, COL_NAME)
+        stored = name_item.data(Qt.ItemDataRole.UserRole) if name_item is not None else None
+        payload = dict(stored) if isinstance(stored, dict) else {}
+        # As colunas editáveis prevalecem sobre os valores armazenados; a
+        # duração exata é sincronizada com o patamar em minutos editado.
+        payload.update(
+            {
+                "name": text(COL_NAME),
+                "target_c": target,
+                "ramp_rate_c_h": ramp,
+                "soak_min": soak,
+                "soak_duration_s": soak * 60.0,
+                "soak_delay_min": soak_delay,
+                "scale_mode": scale_mode,
+                "controlled_cooling": controlled,
+                "cooling_rate_c_h": cool_rate,
+                "cooling_end_c": cool_end,
+            }
         )
+        try:
+            return Segment.from_dict(payload)
+        except ValueError as exc:
+            raise ValueError(f"Segmento {row + 1}: {exc}") from exc
 
     def build_profile(self, validate: bool = True) -> Profile:
         segments = [self._row_to_segment(row) for row in range(self.table.rowCount())]
@@ -599,6 +617,7 @@ class ProfileEditorWidget(QWidget):
             workpiece=copy.deepcopy(self._workpiece),
             scaling_policy=copy.deepcopy(self._scaling_policy) if self._scaling_policy is not None else ScalingPolicy(),
             gain_profiles=copy.deepcopy(self._gain_profiles),
+            carburizing=copy.deepcopy(self._carburizing),
         )
         if validate:
             errors = profile.validate()
@@ -610,6 +629,7 @@ class ProfileEditorWidget(QWidget):
         self._workpiece = copy.deepcopy(profile.workpiece)
         self._scaling_policy = copy.deepcopy(profile.scaling_policy) if profile.scaling_policy is not None else ScalingPolicy()
         self._gain_profiles = copy.deepcopy(list(profile.gain_profiles or []))
+        self._carburizing = copy.deepcopy(getattr(profile, "carburizing", None))
         self._loading = True
         try:
             self.name_edit.setText(profile.name)

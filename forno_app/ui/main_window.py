@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import copy
 import math
+import time
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSettings, Qt, Slot
+from PySide6.QtCore import QSettings, Qt, QTimer, Slot
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -36,6 +37,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..core.carburizing import (
+    CASE_DEPTH_DISCLAIMER_PT,
+    DEFAULT_PREFLIGHT_ITEMS,
+    estimate_profile_case_depth_mm,
+)
 from ..core.engine import EngineConfig, TelemetrySample
 from ..core.geometry import (
     CAD_SOURCE_LABELS_PT,
@@ -78,6 +84,7 @@ from ..io.drivers import (
     create_driver,
     load_profiles as load_driver_profiles,
 )
+from ..storage.csv_logger import CsvLogger
 from ..storage.profile_store import ProfileStore
 from ..storage.state_store import StateStore
 from .cad_preview import CadPreviewWidget
@@ -170,6 +177,14 @@ class MainWindow(QMainWindow):
         # Catálogo completo de perfis (para filtrar por material / material+peça).
         self._profile_catalog: list[dict[str, Any]] = []
         self._populating_profiles = False
+        # Cementação em caixa: pré-voo, retomada pendente e espaço em disco.
+        self._preflight_checks: list[QCheckBox] = []
+        self._preflight_items_key: tuple[str, ...] | None = None
+        self._preflight_profile_name: str | None = None
+        self._pending_resume: tuple[dict[str, Any], str] | None = None
+        self._last_cycle_duration_s = 0.0
+        self._last_disk_refresh = 0.0
+        self._awaiting_fault_checkpoint = False
 
         self._build_ui()
         self._build_worker()
@@ -684,6 +699,58 @@ class MainWindow(QMainWindow):
         run_layout.addWidget(self.reset_btn, 3, 0, 1, 2)
         left_layout.addWidget(run_box)
 
+        # ---- Grupo: cementação em caixa (pré-voo) ----------------------------
+        carb_layout = QVBoxLayout()
+        self.section_carburizing = CollapsibleSection(
+            "Cementação em caixa (pré-voo)",
+            layout=carb_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="carburizing",
+        )
+        carb_box = self.section_carburizing
+        self.carb_status_label = QLabel("Selecione um perfil de cementação em caixa.")
+        self.carb_status_label.setWordWrap(True)
+        self.carb_status_label.setStyleSheet("color: #495057; font-size: 11px;")
+        carb_layout.addWidget(self.carb_status_label)
+        self.carb_checklist_title = QLabel("Checklist de pré-voo (obrigatório antes de iniciar):")
+        self.carb_checklist_title.setWordWrap(True)
+        self.carb_checklist_title.setStyleSheet("color: #495057; font-size: 11px; font-weight: bold;")
+        carb_layout.addWidget(self.carb_checklist_title)
+        self.carb_checklist_host = QWidget()
+        self.carb_checklist_layout = QVBoxLayout(self.carb_checklist_host)
+        self.carb_checklist_layout.setContentsMargins(0, 0, 0, 0)
+        self.carb_checklist_layout.setSpacing(2)
+        carb_layout.addWidget(self.carb_checklist_host)
+        self.carb_seal_ack_check = QCheckBox(
+            "Confirmo a vedação da caixa cementante e a folga de expansão antes de iniciar"
+        )
+        self.carb_seal_ack_check.setChecked(False)
+        self.carb_seal_ack_check.setStyleSheet("font-size: 11px;")
+        self.carb_seal_ack_check.setToolTip(
+            "A vedação (pasta/argila refratária), a folga de expansão e o corte físico independente "
+            "devem ser conferidos fisicamente a cada ciclo."
+        )
+        carb_layout.addWidget(self.carb_seal_ack_check)
+        self.carb_estimate_label = QLabel("")
+        self.carb_estimate_label.setWordWrap(True)
+        self.carb_estimate_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.carb_estimate_label.setStyleSheet("color: #1971c2; font-size: 11px;")
+        carb_layout.addWidget(self.carb_estimate_label)
+        self.carb_live_label = QLabel("")
+        self.carb_live_label.setWordWrap(True)
+        self.carb_live_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        carb_layout.addWidget(self.carb_live_label)
+        self.carb_disclaimer_label = QLabel(CASE_DEPTH_DISCLAIMER_PT)
+        self.carb_disclaimer_label.setWordWrap(True)
+        self.carb_disclaimer_label.setStyleSheet("color: #868e96; font-size: 10px;")
+        carb_layout.addWidget(self.carb_disclaimer_label)
+        self.disk_space_label = QLabel("Espaço em disco: —")
+        self.disk_space_label.setWordWrap(True)
+        self.disk_space_label.setStyleSheet("color: #495057; font-size: 11px;")
+        carb_layout.addWidget(self.disk_space_label)
+        left_layout.addWidget(carb_box)
+
         # ---- Grupo: PID / SSR -------------------------------------------------
         pid_layout = QGridLayout()
         self.section_pid = CollapsibleSection(
@@ -907,6 +974,8 @@ class MainWindow(QMainWindow):
         self.worker.logPathChanged.connect(self._on_log_path_changed)
         self.worker.errorOccurred.connect(self._on_error)
         self.worker.profileCompleted.connect(self._on_profile_completed)
+        self.worker.audioAlert.connect(self._on_audio_alert)
+        self.worker.guardRaised.connect(self._on_guard_raised)
         self.editor.profileSaved.connect(self._on_profile_saved)
 
     # ---- manipulação de perfis -------------------------------------------------
@@ -2101,6 +2170,7 @@ class MainWindow(QMainWindow):
         if profile is None:
             self.geom_info_label.setText("—")
             self.geom_preview_label.setText("—")
+            self._render_carburizing_panel(None)
             self._refresh_cad_control_states()
             return
         pending = self._cad_pending_inspection
@@ -2198,6 +2268,7 @@ class MainWindow(QMainWindow):
         lines.append(f"<b>Tempo total estimado (fases controladas): {format_duration_pt(result.total_duration_s)}</b>")
         self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
         self.geom_preview_label.setText("<br>".join(lines))
+        self._render_carburizing_panel(profile)
         self._refresh_cad_control_states()
 
     @Slot(int)
@@ -2209,11 +2280,15 @@ class MainWindow(QMainWindow):
             try:
                 self.geom_info_label.setText("—")
                 self.geom_preview_label.setText("—")
+                self.plot.set_profile(None)
+                self._render_carburizing_panel(None)
             finally:
                 self._loading_geometry = False
             return
         self._load_geometry_from_profile(profile)
         self._render_profile_summary(profile)
+        self.plot.set_profile(profile)
+        self._render_carburizing_panel(profile)
 
     def _render_profile_summary(self, profile: Profile) -> None:
         parts = [f"<b>{profile.name}</b>"]
@@ -2508,6 +2583,8 @@ class MainWindow(QMainWindow):
         self.conn_status_label.setText(message)
         self._refresh_hardware_field_states()
         self._refresh_controls()
+        if connected and self._pending_resume is not None:
+            QTimer.singleShot(0, self._continue_pending_resume)
 
     @Slot()
     def _on_time_scale_changed(self, _index: int) -> None:
@@ -2524,6 +2601,153 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.No,
         )
         return ans == QMessageBox.StandardButton.Yes
+
+    # ---- cementação em caixa: pré-voo, retomada e disco ----------------------
+    def _preflight_items_for(self, profile: Profile) -> list[str]:
+        carb = profile.carburizing
+        if carb is not None and carb.preflight_items:
+            return list(carb.preflight_items)
+        return list(DEFAULT_PREFLIGHT_ITEMS)
+
+    def _rebuild_preflight_checklist(self, items: list[str]) -> None:
+        key = tuple(items)
+        if key == self._preflight_items_key and self._preflight_checks:
+            return
+        self._preflight_items_key = key
+        for cb in self._preflight_checks:
+            self.carb_checklist_layout.removeWidget(cb)
+            cb.setParent(None)
+            cb.deleteLater()
+        self._preflight_checks = []
+        for text in items:
+            cb = QCheckBox(text)
+            cb.setChecked(False)
+            cb.setStyleSheet("font-size: 11px;")
+            self.carb_checklist_layout.addWidget(cb)
+            self._preflight_checks.append(cb)
+
+    def _reset_preflight_checks(self) -> None:
+        for cb in self._preflight_checks:
+            cb.setChecked(False)
+        self.carb_seal_ack_check.setChecked(False)
+
+    def _preflight_ready(self) -> bool:
+        return (
+            bool(self._preflight_checks)
+            and all(cb.isChecked() for cb in self._preflight_checks)
+            and self.carb_seal_ack_check.isChecked()
+        )
+
+    def _configured_carburizing_profile(
+        self, profile: Profile
+    ) -> tuple[Profile, float]:
+        """Perfil configurado (com peça/escalonamento) e duração total estimada."""
+        try:
+            configured, preview = self._configured_profile_and_preview(profile)
+            return configured, float(preview.total_duration_s)
+        except ValueError:
+            return profile, 0.0
+
+    def _render_carburizing_panel(self, profile: Profile | None) -> None:
+        if not hasattr(self, "carb_status_label"):
+            return
+        carb = profile.carburizing if profile is not None else None
+        is_carb = bool(profile is not None and (profile.is_carburizing or carb is not None))
+        for widget in (
+            self.carb_checklist_title,
+            self.carb_checklist_host,
+            self.carb_seal_ack_check,
+            self.carb_estimate_label,
+            self.carb_live_label,
+            self.carb_disclaimer_label,
+        ):
+            widget.setVisible(is_carb)
+        if not is_carb:
+            self.carb_live_label.setText("")
+        if profile is None or not is_carb:
+            self._preflight_profile_name = None
+            self._last_cycle_duration_s = 0.0
+            if profile is None:
+                self.carb_status_label.setText("Selecione um perfil de cementação em caixa.")
+            else:
+                duration_s = 0.0
+                try:
+                    _, duration_s = self._configured_carburizing_profile(profile)
+                except Exception:
+                    duration_s = 0.0
+                self._last_cycle_duration_s = duration_s
+                self.carb_status_label.setText(
+                    f"Perfil selecionado ('{profile.name}') não é de cementação em caixa; "
+                    "o pré-voo de cementação não se aplica."
+                )
+            self.carb_status_label.setStyleSheet("color: #495057; font-size: 11px;")
+            self._update_disk_space_label(self._last_cycle_duration_s)
+            return
+
+        items = self._preflight_items_for(profile)
+        self._rebuild_preflight_checklist(items)
+        if self._preflight_profile_name != profile.name:
+            self._preflight_profile_name = profile.name
+            self._reset_preflight_checks()
+
+        configured, duration_s = self._configured_carburizing_profile(profile)
+        self._last_cycle_duration_s = duration_s
+        depth_mm = estimate_profile_case_depth_mm(configured)
+        target = carb.case_depth_target_mm if carb is not None else None
+        target_txt = (
+            f" <span style='color:#2b8a3e;'>(alvo {target:.2f} mm)</span>"
+            if target is not None
+            else ""
+        )
+        n_seg = len(profile.segments)
+        self.carb_status_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        self.carb_status_label.setText(
+            f"<b>Ciclo de cementação em caixa:</b> {format_duration_pt(duration_s)} no total "
+            f"({n_seg} segmento{'s' if n_seg != 1 else ''}).<br>"
+            f"Camada cementada indicativa: <b>≈ {depth_mm:.2f} mm</b> {target_txt}<br>"
+            f"<span style='color:#868e96;'>d ∝ √t — confirmar por metalografia/amostra de teste.</span>"
+        )
+        strategies = sorted({str(seg.soak_strategy) for seg in profile.segments})
+        self.carb_estimate_label.setText(
+            f"Estratégia de patamar: {', '.join(strategies)} • "
+            f"duração exata em relógio monotônico (sem drift) • "
+            f"checkpoint atômico e retomada manual após queda de energia."
+        )
+        self._update_disk_space_label(duration_s)
+
+    def _update_disk_space_label(self, duration_s: float) -> None:
+        if not hasattr(self, "disk_space_label"):
+            return
+        free = CsvLogger.disk_free_bytes(self.logs_dir)
+        # CSV de 8 colunas ~ 90 B/linha a 4 Hz (CONTROL_PERIOD_S = 0,25 s).
+        csv_bytes_per_s = 90.0 * 4.0
+        estimate_bytes = int(max(0.0, float(duration_s)) * csv_bytes_per_s)
+        free_gb = free / 1e9
+        est_mb = estimate_bytes / 1e6
+        max_bytes = int(getattr(self.worker, "_log_max_bytes", 0) or 0)
+        retention = int(getattr(self.worker, "_log_retention_files", 0) or 0)
+        if max_bytes > 0:
+            rotation_txt = (
+                f"rotação a cada {max_bytes / 1e6:.1f} MB, retenção de {retention} arquivo(s)"
+            )
+        else:
+            rotation_txt = "sem rotação por tamanho"
+        low = free < max(200_000_000, estimate_bytes * 2)
+        text = (
+            f"Espaço em disco ({self.logs_dir}): {free_gb:.2f} GB livres • "
+            f"CSV estimado do ciclo: {est_mb:.1f} MB ({rotation_txt})."
+        )
+        if low:
+            text += (
+                " ⚠ Espaço em disco insuficiente para o ciclo com folga — "
+                "libere espaço ou altere o diretório de logs."
+            )
+        self.disk_space_label.setText(text)
+        self.disk_space_label.setStyleSheet(
+            "color: #c92a2a; font-size: 11px; font-weight: bold;"
+            if low
+            else "color: #495057; font-size: 11px;"
+        )
 
     @Slot()
     def _on_start_clicked(self) -> None:
@@ -2543,6 +2767,19 @@ class MainWindow(QMainWindow):
         if self._current_state == FurnaceState.FAULT.value:
             QMessageBox.warning(self, "Iniciar", "Falha ativa: verifique o forno e use 'Resetar falha' antes de iniciar.")
             return
+        is_carburizing = bool(profile.is_carburizing or configured.is_carburizing)
+        if is_carburizing:
+            self._render_carburizing_panel(profile)
+            if not self._preflight_ready():
+                if not self.section_carburizing.is_expanded():
+                    self.section_carburizing.toggle()
+                QMessageBox.warning(
+                    self,
+                    "Pré-voo de cementação em caixa",
+                    "Antes de iniciar o ciclo de cementação, marque todos os itens do checklist de "
+                    "pré-voo e confirme a vedação da caixa na seção 'Cementação em caixa (pré-voo)'.",
+                )
+                return
         if self.manual_check.isChecked():
             self.manual_check.setChecked(False)
         extra = ""
@@ -2558,6 +2795,13 @@ class MainWindow(QMainWindow):
         elif configured.scaling_policy.enabled:
             adjust_text = "\n\nEscalonamento ativo (sem alterações em relação aos valores-base)."
         alert_text = f"\n\n⚠ {preview.quench_alert}" if preview.quench_alert else ""
+        if is_carburizing:
+            depth_mm = estimate_profile_case_depth_mm(configured)
+            alert_text += (
+                f"\n\nPré-voo de cementação confirmado ({len(self._preflight_checks)} itens + vedação).\n"
+                f"Camada cementada indicativa: ≈ {depth_mm:.2f} mm (d ∝ √t).\n"
+                f"⚠ {CASE_DEPTH_DISCLAIMER_PT}"
+            )
         total_text = f"\nTempo total estimado: {format_duration_pt(preview.total_duration_s)}."
         if not self._confirm(
             "Iniciar perfil",
@@ -2567,9 +2811,18 @@ class MainWindow(QMainWindow):
             return
         self.fault_banner.setVisible(False)
         self.plot.clear(configured.name, configured.max_temp_c)
+        self.plot.set_profile(configured)
         self.worker.set_gains(self._gains_from_widgets())
         self.worker.set_ssr_window(float(self.ssr_spin.value()))
-        self.worker.start_profile(configured)
+        box_seal_ack = bool(
+            (not is_carburizing)
+            or (self.carb_seal_ack_check.isChecked() and self._preflight_ready())
+        )
+        self.worker.start_profile(configured, box_seal_ack=box_seal_ack)
+        if is_carburizing:
+            self._reset_preflight_checks()
+        self._last_disk_refresh = time.monotonic()
+        self._update_disk_space_label(float(preview.total_duration_s))
         self.statusBar().showMessage(f"Perfil iniciado: {profile.name}", 5000)
         self._refresh_controls()
 
@@ -2601,6 +2854,7 @@ class MainWindow(QMainWindow):
             "O perfil NÃO será retomado automaticamente. Deseja resetar para o estado Aguardando?",
         ):
             return
+        self._awaiting_fault_checkpoint = True
         self.worker.reset_fault()
 
     @Slot()
@@ -2690,6 +2944,19 @@ class MainWindow(QMainWindow):
     @Slot(str)
     def _on_log_path_changed(self, path: str) -> None:
         self.log_path_label.setText(path)
+        self._update_disk_space_label(self._last_cycle_duration_s)
+
+    @Slot(str)
+    def _on_audio_alert(self, text: str) -> None:
+        QApplication.beep()
+        self.statusBar().showMessage(f"Alarme sonoro de processo: {text}", 15000)
+
+    @Slot(str, str)
+    def _on_guard_raised(self, action: str, codes: str) -> None:
+        self.statusBar().showMessage(
+            f"Supervisão de processo: {codes} → {action} (verifique a carga e o forno)",
+            15000,
+        )
 
     # ---- sinais do worker -------------------------------------------------------------
     def _set_state_badge(self, state: str) -> None:
@@ -2721,6 +2988,9 @@ class MainWindow(QMainWindow):
             self._telem_value_labels["remaining"].setText("—")
             self._telem_value_labels["segment"].setText("—")
             self.fault_banner.setVisible(False)
+        if state == FurnaceState.IDLE.value and self._awaiting_fault_checkpoint:
+            self._awaiting_fault_checkpoint = False
+            QTimer.singleShot(0, self._check_resume_after_fault_reset)
         self._refresh_controls()
 
     @Slot(object)
@@ -2736,7 +3006,32 @@ class MainWindow(QMainWindow):
         vals["duty"].setText(f"{sample.duty_pct:.1f} %")
         vals["state"].setText(f"{STATE_LABELS_PT.get(sample.state, sample.state)} ({sample.state})")
         vals["remaining"].setText(format_clock(sample.remaining_s))
-        vals["segment"].setText(f"{sample.seg_idx + 1}" if sample.state in ("RAMP", "SOAK", "COOL", "HOLD") else "—")
+        seg_txt = f"{sample.seg_idx + 1}" if sample.state in ("RAMP", "SOAK", "COOL", "HOLD") else "—"
+        if sample.state == "HOLD" and sample.hold_reason:
+            seg_txt += f" ({sample.hold_reason})"
+        vals["segment"].setText(seg_txt)
+        if sample.state == "HOLD" and sample.hold_reason:
+            vals["state"].setText(f"HOLD — {sample.hold_reason}")
+        if hasattr(self, "carb_live_label"):
+            parts: list[str] = []
+            if sample.soak_duration_s > 0.0 and sample.state in ("SOAK", "HOLD"):
+                parts.append(
+                    f"Patamar: {sample.soak_accum_s:.0f} / {sample.soak_duration_s:.0f} s "
+                    f"(restante {format_clock(sample.soak_remaining_s)})"
+                )
+            if sample.guard_action or sample.alarm_codes:
+                action_txt = sample.guard_action or "—"
+                codes_txt = sample.alarm_codes or "—"
+                parts.append(f"Supervisão: {action_txt} • {codes_txt}")
+            if sample.state == "HOLD" and sample.hold_reason:
+                parts.append(f"Pausa: {sample.hold_reason}")
+            self.carb_live_label.setText(" | ".join(parts))
+            self.carb_live_label.setStyleSheet(
+                "color: #c92a2a; font-size: 11px; font-weight: bold;"
+                if sample.guard_action in ("FAULT", "HOLD_SOAK") or sample.state == "FAULT"
+                else "color: #495057; font-size: 11px;"
+            )
+            self.carb_live_label.setToolTip(" | ".join(parts))
         if sample.fault_code:
             vals["fault"].setText(sample.fault_code)
             vals["fault"].setStyleSheet("color: #c92a2a;")
@@ -2752,12 +3047,28 @@ class MainWindow(QMainWindow):
         manual_allowed = (sample.state == FurnaceState.IDLE.value) and self._connected
         if not manual_allowed and self.manual_check.isEnabled():
             self._refresh_controls()
+        now_mono = time.monotonic()
+        if now_mono - self._last_disk_refresh >= 5.0:
+            self._last_disk_refresh = now_mono
+            self._update_disk_space_label(self._last_cycle_duration_s)
 
     @Slot(str, str)
     def _on_fault_raised(self, code: str, description: str) -> None:
+        process_fault = code in (
+            "PROCESS_DEVIATION",
+            "LOAD_TEMP_DEVIATION",
+            "SENSOR_LAG",
+            "RUNAWAY_RATE",
+        )
+        extra = (
+            " Falha de supervisão de processo (cementação): o checkpoint foi preservado; após eliminar a "
+            "causa e resetar a falha manualmente, retome do último estado válido ou reinicie o segmento."
+            if process_fault
+            else ""
+        )
         self.fault_banner.setText(
             f"FALHA: {code} — {description}. Saída forçada em 0%. Verifique o forno, elimine a causa e use "
-            "'Resetar falha' (confirmação manual) para voltar a Aguardando."
+            f"'Resetar falha' (confirmação manual) para voltar a Aguardando.{extra}"
         )
         self.fault_banner.setVisible(True)
         QApplication.beep()
@@ -2816,6 +3127,164 @@ class MainWindow(QMainWindow):
             self.manual_spin.setEnabled(False)
 
     # ---- recuperação de sessão interrompida -------------------------------------------
+    def _check_resume_after_fault_reset(self) -> None:
+        """Após reset manual de falha de processo, oferece retomar/reiniciar/descartar."""
+        try:
+            snap = self.state_store.load_interrupted()
+        except Exception:
+            snap = None
+        if not snap or not isinstance(snap.get("profile"), dict):
+            return
+        try:
+            profile = Profile.from_dict(snap["profile"])
+        except (ValueError, TypeError):
+            return
+        if profile.is_carburizing or profile.carburizing is not None:
+            self._prompt_carburizing_resume(snap, profile)
+
+    def _discard_checkpoint(self, snap: dict[str, Any] | None = None) -> None:
+        self._pending_resume = None
+        try:
+            if self.worker.isRunning():
+                self.worker.resume_from_snapshot(dict(snap or {}), mode="discard", box_seal_ack=False)
+            else:
+                self.state_store.clear()
+        except Exception:
+            try:
+                self.state_store.clear()
+            except OSError:
+                pass
+        self.state_store.clear()
+        self.statusBar().showMessage("Checkpoint descartado; ciclo encerrado. O forno não será religado.", 10000)
+
+    def _continue_pending_resume(self) -> None:
+        pending = self._pending_resume
+        if pending is None or not self._connected:
+            return
+        self._pending_resume = None
+        snap, mode = pending
+        if not self._perform_resume(snap, mode):
+            # Confirmação de vedação recusada: mantém checkpoint para nova tentativa.
+            self._pending_resume = (snap, mode)
+
+    def _perform_resume(self, snap: dict[str, Any], mode: str) -> bool:
+        """Retoma ('resume') ou reinicia o segmento ('restart_segment') a partir do checkpoint."""
+        if mode not in ("resume", "restart_segment"):
+            return False
+        if not isinstance(snap, dict) or not isinstance(snap.get("profile"), dict):
+            self.statusBar().showMessage("Checkpoint inválido para retomada.", 10000)
+            return False
+        try:
+            profile = Profile.from_dict(snap["profile"])
+        except (ValueError, TypeError):
+            profile = None
+        if profile is None:
+            self.statusBar().showMessage("Perfil do checkpoint inválido; retomada cancelada.", 10000)
+            return False
+        if not self._connected:
+            self._pending_resume = (dict(snap), mode)
+            self.statusBar().showMessage(
+                "Retomada pendente: conecte o simulador/hardware para retomar o ciclo com segurança.",
+                12000,
+            )
+            return False
+        if profile.is_carburizing or profile.carburizing is not None:
+            mode_txt = "Retomar do último estado válido" if mode == "resume" else "Reiniciar segmento"
+            if not self._confirm(
+                "Retomada de cementação — vedação da caixa",
+                "⚠ A caixa cementante pode estar em alta temperatura após a queda de energia.\n\n"
+                "Antes de retomar, verifique fisicamente: vedação da caixa (pasta/argila refratária) sem "
+                "trincas ou vazamento de carvão, folga de expansão entre peças/caixa/resistências, "
+                "termopar íntegro e corte físico independente ativo. Use EPI adequado.\n\n"
+                f"Perfil: {profile.name}\nModo: {mode_txt}\n\n"
+                "O forno NÃO será religado automaticamente: só será comandado após esta confirmação. Continuar?",
+            ):
+                self.statusBar().showMessage("Retomada cancelada; checkpoint preservado.", 10000)
+                return False
+        try:
+            if self._current_state == FurnaceState.FAULT.value:
+                self.statusBar().showMessage(
+                    "Falha ativa: use 'Resetar falha' (confirmação manual) antes de retomar o checkpoint.",
+                    12000,
+                )
+                return False
+        except Exception:
+            pass
+        pid = snap.get("pid") or {}
+        try:
+            self.worker.restore_config(snap)
+            self.kp_spin.setValue(float(pid.get("kp", self.kp_spin.value())))
+            self.ki_spin.setValue(float(pid.get("ki", self.ki_spin.value())))
+            self.kd_spin.setValue(float(pid.get("kd", self.kd_spin.value())))
+            win = float(snap.get("ssr_window_s", self.ssr_spin.value()))
+            if 1.0 <= win <= 5.0:
+                self.ssr_spin.setValue(win)
+        except (TypeError, ValueError):
+            pass
+        self.fault_banner.setVisible(False)
+        _, duration_s = self._configured_carburizing_profile(profile)
+        self._last_cycle_duration_s = duration_s
+        self.plot.clear(profile.name, profile.max_temp_c)
+        self.plot.set_profile(profile)
+        self.worker.resume_from_snapshot(snap, mode=mode, box_seal_ack=True)
+        mode_txt = "último estado válido" if mode == "resume" else "reinício do segmento"
+        self.statusBar().showMessage(f"Retomando '{profile.name}' ({mode_txt})...", 10000)
+        self._reset_preflight_checks()
+        self._refresh_controls()
+        return True
+
+    def _ask_carburizing_resume_mode(
+        self, snap: dict[str, Any], profile: Profile
+    ) -> str:
+        """Diálogo de retomada pós-queda. Retorna 'resume', 'restart_segment' ou 'discard'."""
+        state_txt = STATE_LABELS_PT.get(str(snap.get("state", "")), str(snap.get("state", "?")))
+        elapsed_h = float(snap.get("elapsed_s") or 0.0) / 3600.0
+        try:
+            soak_s = max(0.0, float(snap.get("elapsed_soak_s") or 0.0))
+        except (TypeError, ValueError):
+            soak_s = 0.0
+        try:
+            seg_idx = int(snap.get("segment_idx", snap.get("seg_idx", 0)) or 0) + 1
+        except (TypeError, ValueError):
+            seg_idx = 1
+        seg_idx = max(1, min(len(profile.segments), seg_idx))
+        fault_state = str(snap.get("fault_state") or "")
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Ciclo de cementação interrompido")
+        box.setText(
+            "O controlador foi encerrado ou perdeu energia durante um ciclo de cementação em caixa.\n\n"
+            f"Perfil: {profile.name}\n"
+            f"Estado no último checkpoint: {state_txt}"
+            + (f" (falha: {fault_state})" if fault_state else "")
+            + f"\nSegmento: {seg_idx}/{len(profile.segments)} • tempo total decorrido: {elapsed_h:.2f} h\n"
+            f"Patamar acumulado no segmento: {format_clock(soak_s)} ({soak_s / 3600.0:.2f} h)\n\n"
+            "⚠ A caixa cementante pode estar em alta temperatura. Por segurança o forno NÃO será religado "
+            "automaticamente. Antes de retomar, verifique fisicamente a vedação/integridade da caixa, a folga "
+            "de expansão, o termopar e o corte físico independente.\n\n"
+            "• Retomar do último estado válido: preserva o acumulado do patamar e o integral do PID.\n"
+            "• Reiniciar segmento: recomeça o segmento atual a partir da temperatura medida.\n"
+            "• Descartar/Abortar: encerra o ciclo e remove o checkpoint."
+        )
+        resume_btn = box.addButton("Retomar do último estado válido", QMessageBox.ButtonRole.AcceptRole)
+        restart_btn = box.addButton("Reiniciar segmento", QMessageBox.ButtonRole.ActionRole)
+        discard_btn = box.addButton("Descartar/Abortar", QMessageBox.ButtonRole.DestructiveRole)
+        box.setDefaultButton(discard_btn)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is resume_btn:
+            return "resume"
+        if clicked is restart_btn:
+            return "restart_segment"
+        return "discard"
+
+    def _prompt_carburizing_resume(self, snap: dict[str, Any], profile: Profile) -> None:
+        mode = self._ask_carburizing_resume_mode(snap, profile)
+        if mode == "discard":
+            self._discard_checkpoint(snap)
+        else:
+            self._perform_resume(snap, mode)
+
     def check_interrupted_session(self) -> None:
         """Oferece restaurar perfil/ganhos de uma sessão interrompida. Nunca religa o forno."""
         snap: dict[str, Any] | None = None
@@ -2830,6 +3299,9 @@ class MainWindow(QMainWindow):
             profile = Profile.from_dict(profile_data) if isinstance(profile_data, dict) else None
         except (ValueError, TypeError):
             profile = None
+        if profile is not None and (profile.is_carburizing or profile.carburizing is not None):
+            self._prompt_carburizing_resume(snap, profile)
+            return
         state_txt = STATE_LABELS_PT.get(str(snap.get("state", "")), str(snap.get("state", "?")))
         name = profile.name if profile is not None else "?"
         elapsed_h = float(snap.get("elapsed_s") or 0.0) / 3600.0
