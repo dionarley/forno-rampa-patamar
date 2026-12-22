@@ -296,6 +296,129 @@ class ShippedProfilesTests(unittest.TestCase):
             self.assertIn("inerte", profile.description.lower())
             self.assertIn("vácuo", profile.description.lower())
 
+    def test_naval_materials_profiles_and_densities_are_available(self):
+        from pathlib import Path
+
+        from forno_app.core.geometry import known_material_density_kg_m3
+        from forno_app.core.profile import Profile
+
+        expected_density = {
+            "AA 5083": 2660.0,
+            "C70600": 8940.0,
+            "C71500": 8940.0,
+            "C46400": 8410.0,
+            "C95800": 7640.0,
+            "Duplex 2205": 7800.0,
+            "Superduplex 2507": 7800.0,
+            "Duplex_2205": 7800.0,
+            "316L": 8000.0,
+            "HY-80": 7870.0,
+            "HY-100": 7870.0,
+            "Monel 400": 8800.0,
+            "Monel_400": 8800.0,
+            "Monel K-500": 8440.0,
+        }
+        for material, density in expected_density.items():
+            with self.subTest(material=material):
+                self.assertEqual(known_material_density_kg_m3(material), density)
+
+        expected_counts = {
+            "AA 5083": 1,
+            "C46400": 1,
+            "C70600": 2,
+            "C71500": 2,
+            "C95800": 1,
+            "Duplex 2205": 1,
+            "Superduplex 2507": 1,
+            "316L": 1,
+            "HY-80": 2,
+            "HY-100": 2,
+            "Monel 400": 2,
+            "Monel K-500": 2,
+        }
+        by_material: dict[str, list[Profile]] = {key: [] for key in expected_counts}
+        profiles_dir = Path(__file__).resolve().parents[1] / "profiles"
+        for path in sorted(profiles_dir.glob("*.json")):
+            profile = Profile.from_json(path.read_text(encoding="utf-8"))
+            if profile.material in by_material:
+                by_material[profile.material].append(profile)
+        for material, minimum in expected_counts.items():
+            with self.subTest(material=material):
+                self.assertGreaterEqual(len(by_material[material]), minimum)
+
+        # AA 5083: recozimento pleno a 345 °C; aviso para não degradar H116/H321.
+        aa5083 = by_material["AA 5083"][0]
+        self.assertEqual([seg.target_c for seg in aa5083.segments], [345.0])
+        self.assertIn("H116", aa5083.description)
+        self.assertIn("corrosão", aa5083.description.lower())
+
+        # Cuproníqueis: recozimento a 775 °C e alívio de tensões a 350 °C.
+        for material in ("C70600", "C71500"):
+            profiles = by_material[material]
+            anneal = next(p for p in profiles if "Recozimento" in p.name)
+            stress = next(p for p in profiles if "Alívio" in p.name)
+            self.assertEqual([seg.target_c for seg in anneal.segments], [775.0])
+            self.assertEqual([seg.target_c for seg in stress.segments], [350.0])
+            self.assertIn("enxofre", anneal.description.lower())
+            self.assertEqual(anneal.segments[0].cooling_end_c, 40.0)
+
+        # Latão naval: alívio de tensões a 450 °C contra corrosão sob tensão.
+        c46400 = by_material["C46400"][0]
+        self.assertEqual([seg.target_c for seg in c46400.segments], [450.0])
+        self.assertIn("corrosão sob tensão", c46400.description.lower())
+
+        # Bronze alumínio-níquel C95800: recozimento de estabilização 675 °C/6 h.
+        c95800 = by_material["C95800"][0]
+        self.assertEqual([seg.target_c for seg in c95800.segments], [675.0])
+        self.assertEqual(c95800.segments[0].soak_min, 360.0)
+        self.assertIn("água do mar", c95800.description.lower())
+        self.assertIn("beta", c95800.description.lower())
+
+        # Inox duplex/superduplex e 316L: solubilização com retirada e água.
+        for material, target in (("Duplex 2205", 1050.0), ("Superduplex 2507", 1080.0), ("316L", 1060.0)):
+            profile = by_material[material][0]
+            with self.subTest(material=material):
+                self.assertEqual([seg.target_c for seg in profile.segments], [target])
+                self.assertEqual(profile.segments[0].soak_min, 60.0)
+                self.assertEqual(profile.segments[0].cooling_end_c, 30.0)
+                self.assertIn("água", profile.description.lower())
+                self.assertIn("retirar", profile.description.lower())
+        self.assertIn("sigma", by_material["Duplex 2205"][0].description.lower())
+        self.assertIn("sigma", by_material["Superduplex 2507"][0].description.lower())
+        self.assertIn("sensitização", by_material["316L"][0].description.lower())
+
+        # Aços navais HY-80/HY-100: têmpera em água + revenido obrigatório.
+        for material, temper, temper_min in (("HY-80", 650.0, 643.0), ("HY-100", 615.0, 607.0)):
+            profiles = by_material[material]
+            quench = next(p for p in profiles if "Têmpera" in p.name)
+            revenido = next(p for p in profiles if "Revenido" in p.name)
+            with self.subTest(material=material):
+                self.assertEqual([seg.target_c for seg in quench.segments], [650.0, 900.0])
+                self.assertEqual([seg.target_c for seg in revenido.segments], [temper])
+                self.assertGreaterEqual(revenido.segments[0].target_c, temper_min)
+                self.assertIn("água", quench.description.lower())
+                self.assertIn("obrigatório", revenido.description.lower())
+
+        # Monel 400: recozimento a 900 °C e alívio de tensões a 600 °C.
+        monel400 = by_material["Monel 400"]
+        self.assertEqual(
+            sorted(seg.target_c for p in monel400 for seg in p.segments), [600.0, 900.0]
+        )
+
+        # Monel K-500: solubilização 1000 °C/30 min em água e envelhecimento
+        # 595 °C/16 h com descida controlada a 12 °C/h até 480 °C.
+        k500 = by_material["Monel K-500"]
+        sol = next(p for p in k500 if "Solubilização" in p.name)
+        age = next(p for p in k500 if "Envelhecimento" in p.name)
+        self.assertEqual([seg.target_c for seg in sol.segments], [1000.0])
+        self.assertEqual(sol.segments[0].soak_min, 30.0)
+        self.assertEqual(sol.segments[0].cooling_end_c, 30.0)
+        self.assertEqual([seg.target_c for seg in age.segments], [595.0])
+        self.assertEqual(age.segments[0].soak_duration_effective_s, 960.0 * 60.0)
+        self.assertTrue(age.segments[0].controlled_cooling)
+        self.assertEqual(age.segments[0].cooling_rate_c_h, 12.0)
+        self.assertEqual(age.segments[0].cooling_end_c, 480.0)
+
     def test_all_shipped_profiles_validate_and_have_unique_names(self):
         from pathlib import Path
 
@@ -334,6 +457,19 @@ class MaterialApplicationTests(unittest.TestCase):
             "A286": "aero_superalloy",
             "Inconel 718": "aero_superalloy",
             "Ti-6Al-4V": "aero_titanium",
+            "AA 5083": "naval",
+            "AA_5083": "naval",
+            "C70600": "naval",
+            "C71500": "naval",
+            "C46400": "naval",
+            "C95800": "naval",
+            "Duplex 2205": "naval",
+            "Superduplex 2507": "naval",
+            "316L": "naval",
+            "HY-80": "naval",
+            "HY-100": "naval",
+            "Monel 400": "naval",
+            "Monel K-500": "naval",
             "Liga_Exotica": "custom",
         }
         for name, key in expected_key.items():
@@ -345,11 +481,13 @@ class MaterialApplicationTests(unittest.TestCase):
         self.assertEqual(material_application_label("300M"), "Aeronáutica (aços PH e 300M)")
         self.assertEqual(material_application_label("Inconel 718"), "Aeronáutica (superligas)")
         self.assertEqual(material_application_label("Ti-6Al-4V"), "Aeronáutica (titânio)")
+        self.assertEqual(material_application_label("C70600"), "Naval (ligas marítimas)")
+        self.assertEqual(material_application_label("Monel K-500"), "Naval (ligas marítimas)")
         self.assertEqual(material_application_label("Liga_Exotica"), "Outras ligas / personalizadas")
 
         groups = group_materials_by_application([
             "Ti-6Al-4V", "SAE_4140", "Inconel_718", "AISI_D2", "AA_6061",
-            "17-4PH", "Liga_Exotica", "SAE_1020", "A286", "",
+            "17-4PH", "Monel_400", "C70600", "Liga_Exotica", "SAE_1020", "A286", "",
         ])
         self.assertEqual(
             [(key, label, names) for key, label, names in groups],
@@ -360,6 +498,7 @@ class MaterialApplicationTests(unittest.TestCase):
                 ("aero_steel", "Aeronáutica (aços PH e 300M)", ["17-4PH"]),
                 ("aero_superalloy", "Aeronáutica (superligas)", ["A286", "Inconel_718"]),
                 ("aero_titanium", "Aeronáutica (titânio)", ["Ti-6Al-4V"]),
+                ("naval", "Naval (ligas marítimas)", ["C70600", "Monel_400"]),
                 ("custom", "Outras ligas / personalizadas", ["Liga_Exotica"]),
             ],
         )
@@ -389,6 +528,18 @@ class MaterialApplicationTests(unittest.TestCase):
             "A286": "aero_superalloy",
             "Inconel 718": "aero_superalloy",
             "Ti-6Al-4V": "aero_titanium",
+            "AA 5083": "naval",
+            "C70600": "naval",
+            "C71500": "naval",
+            "C46400": "naval",
+            "C95800": "naval",
+            "Duplex 2205": "naval",
+            "Superduplex 2507": "naval",
+            "316L": "naval",
+            "HY-80": "naval",
+            "HY-100": "naval",
+            "Monel 400": "naval",
+            "Monel K-500": "naval",
         }
         seen: set[str] = set()
         profiles_dir = Path(__file__).resolve().parents[1] / "profiles"

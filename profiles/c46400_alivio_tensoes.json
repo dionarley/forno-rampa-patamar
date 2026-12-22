@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "C46400 (Latão naval) — Alívio de tensões (450 °C)",
+  "description": "Alívio de tensões do latão naval UNS C46400 (CuZn39Sn1; ASTM B21/B171): 150 °C/h até 450 °C, patamar de 60 min e resfriamento natural até 60 °C. Reduz o risco de corrosão sob tensão em serviço marinho/amoniacal. Faixa recomendada: 427–593 °C (usar o extremo inferior); não exceder ~600 °C para não perder o encruamento. Retirar ao fim do patamar e resfriar ao ar.",
+  "material": "C46400",
+  "max_temp_c": 600.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de alívio de tensões",
+      "target_c": 450.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

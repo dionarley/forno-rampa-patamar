@@ -1,0 +1,27 @@
+{
+  "schema_version": 2,
+  "name": "HY-80 — Têmpera (água)",
+  "description": "Têmpera do aço naval de alta resistência HY-80 (MIL-S-16216 / NAVSEA T9074-BD-GIB-010/0300): 150 °C/h até 650 °C (equalização, 20 min), 200 °C/h até 900 °C (60 min) e resfriamento em água. ATENÇÃO: retirar a peça imediatamente ao fim do patamar e mergulhar em água agitada (≤ 27 °C); o forno apenas desliga e aguarda o resfriamento. Em seguida revenir a 650 °C (perfil Revenido 650 °C) para obter tenacidade.",
+  "material": "HY-80",
+  "max_temp_c": 1000.0,
+  "segments": [
+    {
+      "name": "Equalização a 650 °C",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização e patamar a 900 °C",
+      "target_c": 900.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "Monel K-500 — Solubilização (1000 °C)",
+  "description": "Solubilização (solution anneal) do Monel K-500 (UNS N05500; AMS 4676 / ASTM B865) antes do envelhecimento: 150 °C/h até 1000 °C, patamar de 30 min e resfriamento em água. ATENÇÃO: retirar a peça imediatamente ao fim do patamar e resfriar em água para evitar precipitação parcial; manter o tempo em temperatura mínimo (< 30 min) para limitar o crescimento de grão. Em seguida executar o envelhecimento a 595 °C (16 h).",
+  "material": "Monel K-500",
+  "max_temp_c": 1100.0,
+  "segments": [
+    {
+      "name": "Aquecimento, patamar de solubilização e aguardo",
+      "target_c": 1000.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 30.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 30.0
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "316L — Solubilização (1060 °C)",
+  "description": "Solubilização do inox austenítico AISI 316L (UNS S31603 / EN 1.4404; ASTM A240): 150 °C/h até 1060 °C, patamar de 60 min e resfriamento em água. Dissolve carbonetos e restaura a resistência à corrosão após solda ou conformação a frio. ATENÇÃO: retirar a peça ao fim do patamar e resfriar rapidamente (água; ar forçado em seções finas) para atravessar a faixa de sensitização (~425–850 °C). O 316L não endurece por tratamento térmico.",
+  "material": "316L",
+  "max_temp_c": 1150.0,
+  "segments": [
+    {
+      "name": "Aquecimento, patamar de solubilização e aguardo",
+      "target_c": 1060.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 30.0
+    }
+  ]
+}

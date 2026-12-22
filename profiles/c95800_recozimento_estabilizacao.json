@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "C95800 (Bronze alumínio-níquel) — Recozimento de estabilização (675 °C, 6 h)",
+  "description": "Recozimento de estabilização (temper anneal) do bronze alumínio-níquel fundido UNS C95800 (ASTM B148 / NAVSEA): 150 °C/h até 675 °C, patamar de 360 min (6 h) e resfriamento rápido. Melhora a resistência à corrosão em água do mar ao reduzir a fase beta. ATENÇÃO: retirar a peça ao fim do patamar e resfriar o mais rápido possível sem causar distorção ou trinca (ar forçado; água conforme a seção); hélices são isentas por norma.",
+  "material": "C95800",
+  "max_temp_c": 800.0,
+  "segments": [
+    {
+      "name": "Aquecimento, patamar de estabilização e aguardo",
+      "target_c": 675.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 360.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

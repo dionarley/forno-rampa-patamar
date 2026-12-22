@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "Duplex 2205 — Solubilização (1050 °C)",
+  "description": "Solubilização do inox duplex UNS S32205/S31803 (EN 1.4462; ASTM A240): 150 °C/h até 1050 °C, patamar de 60 min e resfriamento em água. ATENÇÃO: retirar a peça imediatamente ao fim do patamar e resfriar rapidamente em água (ar/óleo não são aceitos) para evitar a precipitação de fase sigma entre ~600–1000 °C. Faixa típica: 1020–1100 °C; atravessar a faixa crítica em segundos, não em minutos.",
+  "material": "Duplex 2205",
+  "max_temp_c": 1150.0,
+  "segments": [
+    {
+      "name": "Aquecimento, patamar de solubilização e aguardo",
+      "target_c": 1050.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 30.0
+    }
+  ]
+}

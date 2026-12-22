@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "AA 5083 — Recozimento pleno (O)",
+  "description": "Recozimento pleno da liga marítima AA 5083 (Al-Mg, não endurecível por precipitação; ASTM B928/B209): 150 °C/h até 345 °C, patamar de 60 min (apenas até toda a carga equalizar) e resfriamento natural até 60 °C. Produz o tempero O (mais macio). ATENÇÃO: não usar para recuperar os temperos marítimos H116/H321 — aquecimentos prolongados acima de ~65 °C degradam a resistência à corrosão intergranular; a taxa de resfriamento não é crítica.",
+  "material": "AA 5083",
+  "max_temp_c": 450.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de recozimento pleno",
+      "target_c": 345.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

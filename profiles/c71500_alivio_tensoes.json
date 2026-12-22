@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "C71500 (CuNi 70/30) — Alívio de tensões (350 °C)",
+  "description": "Alívio de tensões do cuproníquel 70/30 UNS C71500 (CuNi30Fe1Mn; ASTM B466/B171): 150 °C/h até 350 °C, patamar de 60 min e resfriamento natural até 60 °C. Faixa recomendada de alívio: 300–400 °C. Retirar ao fim do patamar e resfriar ao ar; não usar atmosfera com enxofre.",
+  "material": "C71500",
+  "max_temp_c": 450.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de alívio de tensões",
+      "target_c": 350.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

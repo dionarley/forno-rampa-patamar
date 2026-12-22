@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "Superduplex 2507 — Solubilização (1080 °C)",
+  "description": "Solubilização do inox superduplex UNS S32750 (EN 1.4410; ASTM A240): 150 °C/h até 1080 °C, patamar de 60 min e resfriamento em água. ATENÇÃO: retirar a peça imediatamente ao fim do patamar e resfriar rapidamente em água agitada (ar/óleo não são aceitos) para atravessar a faixa de precipitação de sigma (600–1000 °C); faixa típica: 1040–1120 °C. Não é endurecível por têmpera ou envelhecimento.",
+  "material": "Superduplex 2507",
+  "max_temp_c": 1180.0,
+  "segments": [
+    {
+      "name": "Aquecimento, patamar de solubilização e aguardo",
+      "target_c": 1080.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 30.0
+    }
+  ]
+}

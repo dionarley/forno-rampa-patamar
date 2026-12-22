@@ -462,6 +462,10 @@ class UiSmokeTests(unittest.TestCase):
             "A286", "Inconel_718",
             "— Aeronáutica (titânio) —",
             "Ti-6Al-4V",
+            "— Naval (ligas marítimas) —",
+            "316L", "AA_5083", "C46400", "C70600", "C71500", "C95800",
+            "Duplex_2205", "HY-100", "HY-80", "Monel_400", "Monel_K-500",
+            "Superduplex_2507",
         ]
         self.assertEqual([text for text, _enabled, _selectable in entries], expected_sequence)
         headers = [text for text, enabled, selectable in entries if not (enabled and selectable)]
@@ -504,6 +508,13 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(w._current_material(), "Ti-6Al-4V")
         self.assertTrue(ti_btn.isChecked())
         self.assertAlmostEqual(w.geom_density_spin.value(), 4430.0, places=3)
+        # Atalho de liga naval (Monel K-500) ajusta a densidade nominal 8440 kg/m³.
+        monel_btn = next(b for b in w._material_buttons if b.text() == "Monel_K-500")
+        monel_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_material(), "Monel_K-500")
+        self.assertTrue(monel_btn.isChecked())
+        self.assertAlmostEqual(w.geom_density_spin.value(), 8440.0, places=3)
         # Volta a AA 6061 para o teste de liga personalizada preservar 2700 kg/m³.
         btn.click()
         self.app.processEvents()

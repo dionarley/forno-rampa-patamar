@@ -86,6 +86,19 @@ _KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
     "A286": 7940.0,
     "INCONEL718": 8190.0,
     "TI6AL4V": 4430.0,
+    # Ligas navais (alumínio marítimo, cobre-níquel, bronzes, inox, aços HY e Monel).
+    "AA5083": 2660.0,
+    "C70600": 8940.0,
+    "C71500": 8940.0,
+    "C46400": 8410.0,
+    "C95800": 7640.0,
+    "DUPLEX2205": 7800.0,
+    "SUPERDUPLEX2507": 7800.0,
+    "316L": 8000.0,
+    "HY80": 7870.0,
+    "HY100": 7870.0,
+    "MONEL400": 8800.0,
+    "MONELK500": 8440.0,
 }
 MATERIAL_DENSITIES_KG_M3: dict[str, float] = dict(_KNOWN_MATERIAL_DENSITIES_KG_M3)
 
@@ -111,6 +124,18 @@ _MATERIAL_APPLICATIONS: dict[str, str] = {
     "A286": "aero_superalloy",
     "INCONEL718": "aero_superalloy",
     "TI6AL4V": "aero_titanium",
+    "AA5083": "naval",
+    "C70600": "naval",
+    "C71500": "naval",
+    "C46400": "naval",
+    "C95800": "naval",
+    "DUPLEX2205": "naval",
+    "SUPERDUPLEX2507": "naval",
+    "316L": "naval",
+    "HY80": "naval",
+    "HY100": "naval",
+    "MONEL400": "naval",
+    "MONELK500": "naval",
 }
 
 MATERIAL_APPLICATION_LABELS_PT: dict[str, str] = {
@@ -120,6 +145,7 @@ MATERIAL_APPLICATION_LABELS_PT: dict[str, str] = {
     "aero_steel": "Aeronáutica (aços PH e 300M)",
     "aero_superalloy": "Aeronáutica (superligas)",
     "aero_titanium": "Aeronáutica (titânio)",
+    "naval": "Naval (ligas marítimas)",
     "custom": "Outras ligas / personalizadas",
 }
 
@@ -130,6 +156,7 @@ MATERIAL_APPLICATION_ORDER: tuple[str, ...] = (
     "aero_steel",
     "aero_superalloy",
     "aero_titanium",
+    "naval",
     "custom",
 )
 

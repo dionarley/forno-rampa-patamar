@@ -2,9 +2,12 @@
 
 Aplicação desktop Linux (x86_64) em **Python + PySide6 (Qt Widgets)** para controle de
 rampa/patamar de um forno elétrico de tratamentos térmicos — normalização, recozimento,
-têmpera, revenido, **cementação em caixa (pack carburizing, ciclos de 12–48+ h)** e
+têmpera, revenido, **cementação em caixa (pack carburizing, ciclos de 12–48+ h)**,
 **ligas aeronáuticas** (aços PH e 300M, superligas de níquel A286/Inconel 718 e titânio
-Ti-6Al-4V) de aços como o **SAE 4140** e o **SAE 1020** (até ~1000–1100 °C).
+Ti-6Al-4V) e **ligas navais** (alumínio marítimo AA 5083, cobre-níquel C70600/C71500,
+latão naval C46400, bronze alumínio-níquel C95800, inox duplex 2205/superduplex 2507 e
+316L, aços HY-80/HY-100 e Monel 400/K-500) — para aços como o **SAE 4140** e o
+**SAE 1020** (até ~1000–1180 °C).
 
 O sistema foi projetado para rodar em hardware modesto, **sem nuvem e sem GPU**, com
 gráfico próprio em `QPainter` (sem Matplotlib/pyqtgraph), logging CSV append-only com
@@ -69,8 +72,10 @@ para desenvolver e validar o controle antes de ligar o forno real.
   materiais de todos os perfis e atalhos clicáveis para cada liga, ambos **agrupados por
   aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100), aços ferramenta
   (AISI D2/H13/O1), aeronáutica — alumínio (AA 2024/6061/7075), aços PH e 300M
-  (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V); ligas
-  personalizadas/de novos perfis ficam em **Outras ligas / personalizadas**. No combo os
+  (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V) — e naval
+  (AA 5083, C70600/C71500, C46400, C95800, duplex 2205, superduplex 2507, 316L, HY-80,
+  HY-100, Monel 400 e Monel K-500); ligas personalizadas/de novos perfis ficam em
+  **Outras ligas / personalizadas**. No combo os
   cabeçalhos de grupo são itens desabilitados/não selecionáveis, e os mesmos grupos
   aparecem como títulos no painel de atalhos. Ao escolher uma liga conhecida, a densidade
   nominal é sugerida automaticamente e continua editável.
@@ -511,6 +516,64 @@ mapeadas no painel Peça.
 >   atmosfera protetora para peças acabadas.
 > - **Óleo de têmpera**: 300M exige óleo agitado; risco de incêndio e queimadura —
 >   mantenha o óleo dentro da faixa de uso, longe de umidade e com extintor adequado.
+
+### Ligas navais — cobre-níquel, bronzes, inox, aços HY, Monel e alumínio 5083
+
+Perfis de ponto de partida para aplicações navais/marítimas baseados em ASTM B466/B171
+(C70600/C71500), ASTM B21/B171 (C46400), ASTM B148/NAVSEA (C95800), ASTM B928/B209
+(AA 5083), ASTM A240 (duplex 2205, superduplex 2507, 316L), NAVSEA
+T9074-BD-GIB-010/0300 e MIL-S-16216/MIL-S-23008 (HY-80/HY-100), ASTM B164/B564
+(Monel 400) e AMS 4676/ASTM B865 (Monel K-500). Confirme sempre a especificação da peça,
+a seção crítica e o meio de resfriamento antes de executar; as densidades nominais
+(2660, 8940, 8410, 7640, 7800, 8000, 7870, 8800 e 8440 kg/m³) já estão mapeadas no
+painel Peça.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `aa5083_recozimento.json` | AA 5083 — Recozimento pleno (O) | 150 °C/h até 345 °C | 60 min | natural até 60 °C (taxa não crítica) |
+| `c70600_alivio_tensoes.json` | C70600 (CuNi 90/10) — Alívio de tensões (350 °C) | 150 °C/h até 350 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `c70600_recozimento.json` | C70600 (CuNi 90/10) — Recozimento (775 °C) | 150 °C/h até 775 °C | 60 min | retirar e resfriar rapidamente (água/ar forçado); forno aguarda 40 °C |
+| `c71500_alivio_tensoes.json` | C71500 (CuNi 70/30) — Alívio de tensões (350 °C) | 150 °C/h até 350 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `c71500_recozimento.json` | C71500 (CuNi 70/30) — Recozimento (775 °C) | 150 °C/h até 775 °C | 60 min | retirar e resfriar rapidamente (água/ar forçado); forno aguarda 40 °C |
+| `c46400_alivio_tensoes.json` | C46400 (Latão naval) — Alívio de tensões (450 °C) | 150 °C/h até 450 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `c95800_recozimento_estabilizacao.json` | C95800 (Bronze alumínio-níquel) — Recozimento de estabilização (675 °C, 6 h) | 150 °C/h até 675 °C | 360 min (6 h) | retirar e resfriar o mais rápido possível sem distorção (ar forçado/água) |
+| `duplex2205_solubilizacao.json` | Duplex 2205 — Solubilização (1050 °C) | 150 °C/h até 1050 °C | 60 min | retirar e resfriar em água (forno aguarda 30 °C) |
+| `superduplex2507_solubilizacao.json` | Superduplex 2507 — Solubilização (1080 °C) | 150 °C/h até 1080 °C | 60 min | retirar e resfriar em água agitada (forno aguarda 30 °C) |
+| `ss316l_solubilizacao.json` | 316L — Solubilização (1060 °C) | 150 °C/h até 1060 °C | 60 min | retirar e resfriar em água (forno aguarda 30 °C) |
+| `hy80_tempera_agua.json` | HY-80 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 900 °C | 20 min + 60 min | retirar e mergulhar em água agitada (≤ 27 °C) |
+| `hy80_revenido_650.json` | HY-80 — Revenido 650 °C | 250 °C/h até 650 °C | 60 min | retirar e resfriar ao ar (80 °C) |
+| `hy100_tempera_agua.json` | HY-100 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 900 °C | 20 min + 60 min | retirar e mergulhar em água agitada (≤ 27 °C) |
+| `hy100_revenido_615.json` | HY-100 — Revenido 615 °C | 250 °C/h até 615 °C | 60 min | retirar e resfriar ao ar (80 °C) |
+| `monel400_alivio_tensoes.json` | Monel 400 — Alívio de tensões (600 °C) | 150 °C/h até 600 °C | 60 min | retirar e resfriar ao ar (80 °C) |
+| `monel400_recozimento.json` | Monel 400 — Recozimento (900 °C) | 150 °C/h até 900 °C | 60 min | retirar e resfriar rapidamente (água; ar em seções grossas) |
+| `monelk500_solubilizacao.json` | Monel K-500 — Solubilização (1000 °C) | 150 °C/h até 1000 °C | 30 min | retirar e resfriar em água (forno aguarda 30 °C) |
+| `monelk500_envelhecimento_595.json` | Monel K-500 — Envelhecimento 595 °C (16 h) | 150 °C/h até 595 °C | 960 min (16 h) | descida controlada a 12 °C/h até 480 °C e então retirar e resfriar ao ar |
+
+> ⚠️ **Segurança — ligas navais**:
+> - **Resfriamento em água**: solubilização de duplex/superduplex/316L, têmpera de
+>   HY-80/HY-100, recozimento de cobre-níquel/Monel e têmpera de 17-4PH/15-5PH exigem
+>   retirada imediata da peça ao fim do patamar e imersão em água (ou óleo, quando
+>   indicado). Peça a 900–1100 °C e água geram vapor/explosão por vapor e risco grave de
+>   queimadura: use EPI (luvas térmicas, protetor facial, avental), ferramentas secas,
+>   recipiente metálico firme e área ventilada; nunca introduza peça úmida no forno.
+> - **Cobre-níquel, latão naval e bronze**: aqueça em atmosfera neutra/levemente
+>   redutora e **isenta de enxofre**, com a peça desengraxada. O C46400 deve ser aliviado
+>   no extremo inferior da faixa 427–593 °C para não perder encruamento; o C95800 exige
+>   675 °C por no mínimo 6 h e resfriamento o mais rápido possível sem distorcer/trincar.
+> - **Duplex 2205 / superduplex 2507**: o resfriamento em água é obrigatório (ar/óleo não
+>   são aceitos) para atravessar em segundos a faixa de precipitação de fase sigma
+>   (~600–1000 °C); faixas típicas de solubilização 1020–1100 °C e 1040–1120 °C.
+> - **316L**: retire e resfrie rapidamente para evitar sensitização (~425–850 °C) e faça
+>   passivação/limpeza após o tratamento; o aço não endurece por têmpera.
+> - **HY-80 / HY-100**: a têmpera em água agitada (≤ 27 °C) forma martensita frágil; o
+>   revenido é **obrigatório** em seguida (HY-80 ≥ 643 °C em fundidos; HY-100 607–621 °C
+>   conforme o produto). Nunca use a peça temperada sem revenir.
+> - **Monel K-500**: só envelheça material previamente solubilizado a 1000 °C e resfriado
+>   em água (≤ 30 min em temperatura para não crescer grão); o envelhecimento é 595 °C
+>   por 16 h com descida controlada a 12 °C/h até 480 °C.
+> - **AA 5083**: o recozimento pleno (345 °C) produz o tempero O e **não recupera** os
+>   temperos marítimos H116/H321 — exposição prolongada acima de ~65 °C degrada a
+>   resistência à corrosão intergranular.
 
 ---
 

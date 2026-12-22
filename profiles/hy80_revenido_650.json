@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "HY-80 — Revenido 650 °C",
+  "description": "Revenido do aço naval HY-80 temperado em água (MIL-S-23008 / NAVSEA): 250 °C/h até 650 °C, patamar de 60 min e resfriamento natural/ao ar até 80 °C. O revenido é obrigatório após a têmpera (mínimo 643 °C em peças fundidas e 635 °C em forjados; não exceder ~685 °C). Retirar ao fim do patamar e resfriar ao ar (ou em água, conforme a especificação).",
+  "material": "HY-80",
+  "max_temp_c": 750.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 250.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "C71500 (CuNi 70/30) — Recozimento (775 °C)",
+  "description": "Recozimento de recristalização do cuproníquel 70/30 UNS C71500 (ASTM B466/B171): 150 °C/h até 775 °C, patamar de 60 min (3–5 min/mm de seção) e resfriamento rápido. ATENÇÃO: retirar a peça ao fim do patamar e resfriar rapidamente (água ou ar forçado) para atravessar sem lentidão a faixa de 400–600 °C; usar atmosfera neutra/levemente redutora, isenta de enxofre, e desengraxar a peça antes. Faixa típica: 650–850 °C.",
+  "material": "C71500",
+  "max_temp_c": 900.0,
+  "segments": [
+    {
+      "name": "Aquecimento, patamar de recozimento e aguardo",
+      "target_c": 775.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 40.0
+    }
+  ]
+}

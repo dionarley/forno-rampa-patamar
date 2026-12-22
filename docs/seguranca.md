@@ -254,6 +254,13 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
       fim do patamar. Prepare EPI (luvas, face shield, avental) e recipiente/extintor
       adequados — óleo quente e peça a ~850 °C representam risco de queimadura e
       incêndio.
+- [ ] O mesmo vale para **resfriamento em água** (têmpera de aços HY-80/HY-100 e de ligas
+      aeronáuticas PH, solubilização de inox duplex/superduplex/316L, recozimento de
+      cobre-níquel e Monel): retire a peça imediatamente ao fim do patamar e mergulhe-a
+      em água agitada com EPI, ferramentas secas e recipiente estável; água em contato
+      com peça a 900–1100 °C pode gerar vapor/explosão. Perfis de ligas navais (C95800,
+      C46400, duplex 2507, Monel K-500 etc.) exigem, além do forno, o meio de
+      resfriamento e a atmosfera indicados na descrição de cada perfil.
 - [ ] Registrar ganhos finais, limites de segurança e ajuste do termostato de limite
       no livro de manutenção do forno.
 

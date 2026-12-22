@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "Monel 400 — Recozimento (900 °C)",
+  "description": "Recozimento de recristalização do Monel 400 (UNS N04400; ASTM B164/B564): 150 °C/h até 900 °C, patamar de 60 min e resfriamento rápido. Restaura a ductilidade após trabalho a frio. ATENÇÃO: retirar a peça ao fim do patamar e resfriar rapidamente (água; ar em seções grossas). Usar atmosfera seca, isenta de enxofre (levemente redutora) e manter o tempo mínimo em temperatura para limitar o crescimento de grão (3–5 min/mm de seção).",
+  "material": "Monel 400",
+  "max_temp_c": 1000.0,
+  "segments": [
+    {
+      "name": "Aquecimento, patamar de recozimento e aguardo",
+      "target_c": 900.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 40.0
+    }
+  ]
+}
