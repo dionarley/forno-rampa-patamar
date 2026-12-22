@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "A286 — Envelhecimento 718 °C (16 h)",
+  "description": "Envelhecimento da liga A286 já solubilizada e resfriada rapidamente (AMS 5732): 150 °C/h até 718 °C, patamar de 16 h (960 min) e resfriamento ao ar. Produz endurecimento por precipitação de fase gama linha. Não usar em material que não tenha sido solubilizado previamente. Retirar ao fim do patamar e resfriar ao ar.",
+  "material": "A286",
+  "max_temp_c": 800.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de envelhecimento",
+      "target_c": 718.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 960.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

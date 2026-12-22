@@ -2,8 +2,9 @@
 
 Aplicação desktop Linux (x86_64) em **Python + PySide6 (Qt Widgets)** para controle de
 rampa/patamar de um forno elétrico de tratamentos térmicos — normalização, recozimento,
-têmpera, revenido e **cementação em caixa (pack carburizing, ciclos de 12–48+ h)** de
-aços como o **SAE 4140** e o **SAE 1020** (até ~1000–1100 °C).
+têmpera, revenido, **cementação em caixa (pack carburizing, ciclos de 12–48+ h)** e
+**ligas aeronáuticas** (aços PH e 300M, superligas de níquel A286/Inconel 718 e titânio
+Ti-6Al-4V) de aços como o **SAE 4140** e o **SAE 1020** (até ~1000–1100 °C).
 
 O sistema foi projetado para rodar em hardware modesto, **sem nuvem e sem GPU**, com
 gráfico próprio em `QPainter` (sem Matplotlib/pyqtgraph), logging CSV append-only com
@@ -66,8 +67,9 @@ para desenvolver e validar o controle antes de ligar o forno real.
 - **Painel de peça mais limpo**: seções laterais colapsáveis (estado expandido/recolhido
   lembrado em `QSettings`), combo de liga editável preenchido dinamicamente com os
   materiais de todos os perfis e atalhos clicáveis para cada liga; ao escolher uma liga
-  conhecida (AA 2024/6061/7075, AISI D2/H13/O1, SAE 1020/1045/4140/4340/5160/52100), a
-  densidade nominal é sugerida automaticamente e continua editável.
+  conhecida (15-5PH/17-4PH/300M, A286, Inconel 718, Ti-6Al-4V, AA 2024/6061/7075,
+  AISI D2/H13/O1, SAE 1020/1045/4140/4340/5160/52100), a densidade nominal é sugerida
+  automaticamente e continua editável.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
@@ -467,6 +469,44 @@ resfriamento em água** (o forno não executa o *quench*); o envelhecimento arti
 > mantenha o óleo de têmpera longe de umidade e dentro da faixa de uso. Após o
 > resfriamento, seque as peças de alumínio antes de voltar ao forno para o
 > envelhecimento (umidade dentro do forno é perigosa).
+
+### Ligas aeronáuticas — aços PH/300M, superligas de níquel e titânio
+
+Perfis de ponto de partida baseados em AMS 5643 (17-4PH), AMS 5659 (15-5PH),
+AMS 6417/6419 (300M), AMS 5731/5732 (A286), AMS 5662/5663 (Inconel 718) e
+AMS 4911 (Ti-6Al-4V). Confirme sempre a especificação da peça e a seção crítica antes
+de executar; as densidades nominais (7800, 7850, 7940, 8190 e 4430 kg/m³) já estão
+mapeadas no painel Peça.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `ph174_solubilizacao.json` | 17-4PH — Solubilização (Condição A) | 150 °C/h até 1040 °C | 60 min | retirar e resfriar rapidamente abaixo de 32 °C (forno aguarda 30 °C) |
+| `ph174_envelhecimento_h900.json` | 17-4PH — Envelhecimento H900 | 150 °C/h até 482 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `ph174_envelhecimento_h1025.json` | 17-4PH — Envelhecimento H1025 | 150 °C/h até 552 °C | 240 min (4 h) | retirar e resfriar ao ar (60 °C) |
+| `ph155_solubilizacao.json` | 15-5PH — Solubilização (Condição A) | 150 °C/h até 1040 °C | 30 min | retirar e resfriar rapidamente abaixo de 32 °C (forno aguarda 30 °C) |
+| `ph155_envelhecimento_h900.json` | 15-5PH — Envelhecimento H900 | 150 °C/h até 482 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `alloy_a286_solubilizacao.json` | A286 — Solubilização (982 °C) | 150 °C/h até 982 °C | 60 min | retirar e resfriar rapidamente em óleo/água |
+| `alloy_a286_envelhecimento_718.json` | A286 — Envelhecimento 718 °C (16 h) | 150 °C/h até 718 °C | 960 min (16 h) | retirar e resfriar ao ar (60 °C) |
+| `inconel718_solubilizacao.json` | Inconel 718 — Solubilização (980 °C) | 150 °C/h até 980 °C | 60 min | retirar e resfriar rapidamente (ar forçado/óleo/água) |
+| `inconel718_envelhecimento_duplo.json` | Inconel 718 — Envelhecimento duplo (720/620 °C) | 150 °C/h até 720 °C; descida a 50 °C/h até 620 °C | 480 min (8 h) + 480 min (8 h) | retirar e resfriar ao ar (60 °C) |
+| `steel300m_tempera_oleo.json` | 300M — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 871 °C | 20 min + 60 min | retirar e mergulhar em óleo agitado |
+| `steel300m_revenido_302.json` | 300M — Revenido 302 °C | 250 °C/h até 302 °C | 120 min (duplo: repetir) | retirar e resfriar ao ar (80 °C) |
+| `ti6al4v_alivio_tensoes.json` | Ti-6Al-4V — Alívio de tensões (595 °C) | 150 °C/h até 595 °C | 120 min | lento no forno/ar (100 °C) — **somente vácuo/argônio** |
+| `ti6al4v_recozimento.json` | Ti-6Al-4V — Recozimento (705 °C) | 150 °C/h até 705 °C | 120 min | lento no forno (100 °C) — **somente vácuo/argônio** |
+
+> ⚠️ **Segurança — ligas aeronáuticas**:
+> - **Titânio (Ti-6Al-4V)**: acima de ~425–600 °C absorve oxigênio e nitrogênio do ar
+>   (camada alfa frágil) e pode inflamar. Use **exclusivamente forno a vácuo ou com
+>   atmosfera inerte limpa** (argônio); nunca execute estes perfis em forno a ar comum.
+> - **Solubilização rápida**: os perfis de 17-4PH/15-5PH exigem retirada imediata ao fim
+>   do patamar e resfriamento rápido até abaixo de 32 °C para formar martensita; deixar
+>   resfriar lentamente no forno compromete o envelhecimento. Nos demais aços/superligas,
+>   retire a peça ao fim do patamar e faça o *quench* conforme a seção.
+> - **Inconel 718**: a descida 720 → 620 °C a ~50 °C/h é feita por rampa descendente de
+>   setpoint; valide em bancada se o forno consegue segurar essa taxa. Use vácuo ou
+>   atmosfera protetora para peças acabadas.
+> - **Óleo de têmpera**: 300M exige óleo agitado; risco de incêndio e queimadura —
+>   mantenha o óleo dentro da faixa de uso, longe de umidade e com extintor adequado.
 
 ---
 

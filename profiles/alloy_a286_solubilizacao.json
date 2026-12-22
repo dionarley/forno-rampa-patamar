@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "A286 — Solubilização (982 °C)",
+  "description": "Solubilização da liga aeronáutica A286 (UNS S66286 / AMS 5731): 150 °C/h até 982 °C, patamar de 60 min e resfriamento rápido. Retirar ao fim do patamar e resfriar rapidamente em óleo ou água conforme a seção (AMS 5731) para manter a solubilidade dos elementos endurecedores. Em seguida realizar o envelhecimento a 718 °C por 16 h (AMS 5732). Esta solubilização a 982 °C prioriza resistência à fluência; a variante a 899 °C/2 h não está incluída.",
+  "material": "A286",
+  "max_temp_c": 1050.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de solubilização",
+      "target_c": 982.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

@@ -79,6 +79,13 @@ _KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
     "SAE4340": 7850.0,
     "SAE5160": 7850.0,
     "SAE52100": 7810.0,
+    # Ligas aeronáuticas (aços PH e 300M, superligas de níquel e titânio).
+    "155PH": 7800.0,
+    "174PH": 7800.0,
+    "300M": 7850.0,
+    "A286": 7940.0,
+    "INCONEL718": 8190.0,
+    "TI6AL4V": 4430.0,
 }
 MATERIAL_DENSITIES_KG_M3: dict[str, float] = dict(_KNOWN_MATERIAL_DENSITIES_KG_M3)
 

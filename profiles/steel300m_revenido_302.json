@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "300M — Revenido 302 °C",
+  "description": "Revenido do aço 300M temperado em óleo (AMS 6417 / AMS 6419): 250 °C/h até 302 °C, patamar de 120 min e resfriamento ao ar. Fazer dois revenidos consecutivos (repetir este ciclo) para aliviar tensões e obter tenacidade. Não usar temperaturas acima de ~315 °C se a resistência máxima for requerida. Retirar ao fim do patamar e resfriar ao ar.",
+  "material": "300M",
+  "max_temp_c": 400.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 302.0,
+      "ramp_rate_c_h": 250.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 2,
+  "name": "300M — Têmpera (óleo)",
+  "description": "Têmpera do aço aeronáutico de alta resistência 300M (AMS 6417 / AMS 6419): 150 °C/h até 650 °C (equalização, 20 min), 200 °C/h até 871 °C (60 min) e resfriamento em óleo. ATENÇÃO: retirar a peça imediatamente ao fim do patamar e mergulhar em óleo agitado; o forno apenas desliga e aguarda o resfriamento. Em seguida temperar duas vezes a 302 °C por 2 h (perfil Revenido 302 °C, repetir o ciclo).",
+  "material": "300M",
+  "max_temp_c": 1000.0,
+  "segments": [
+    {
+      "name": "Equalização a 650 °C",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização e patamar a 871 °C",
+      "target_c": 871.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

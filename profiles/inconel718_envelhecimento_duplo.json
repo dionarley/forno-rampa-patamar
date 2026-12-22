@@ -1,0 +1,27 @@
+{
+  "schema_version": 2,
+  "name": "Inconel 718 — Envelhecimento duplo (720/620 °C)",
+  "description": "Envelhecimento duplo do Inconel 718 já solubilizado (AMS 5662 / AMS 5663): 150 °C/h até 720 °C, patamar de 8 h (480 min), descida controlada do setpoint a 50 °C/h até 620 °C, segundo patamar de 8 h (480 min) e resfriamento ao ar. Manter a descida em ~50 °C/h entre 720 e 620 °C (não resfriar rapidamente nessa faixa). O perfil executa a descida como rampa descendente de setpoint; validar a capacidade de controle do forno em ensaio. Retirar ao final e resfriar ao ar.",
+  "material": "Inconel 718",
+  "max_temp_c": 800.0,
+  "segments": [
+    {
+      "name": "Primeiro envelhecimento a 720 °C",
+      "target_c": 720.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 480.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Segundo envelhecimento a 620 °C (descida 50 °C/h)",
+      "target_c": 620.0,
+      "ramp_rate_c_h": 50.0,
+      "soak_min": 480.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

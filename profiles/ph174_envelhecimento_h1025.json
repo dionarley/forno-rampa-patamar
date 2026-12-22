@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "17-4PH — Envelhecimento H1025",
+  "description": "Envelhecimento H1025 do 17-4PH a partir da Condição A (solubilizado e resfriado abaixo de 32 °C): 150 °C/h até 552 °C, patamar de 240 min (4 h) e resfriamento ao ar. Combina boa resistência (mín. ~1070 MPa de tração e ~35 HRC, AMS 5643) com tenacidade e resistência à corrosão superiores ao H900. Não envelhecer material que não esteja na Condição A. Retirar ao fim do patamar e resfriar ao ar.",
+  "material": "17-4PH",
+  "max_temp_c": 650.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de envelhecimento H1025",
+      "target_c": 552.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 240.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

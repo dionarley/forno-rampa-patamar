@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "Ti-6Al-4V — Alívio de tensões (595 °C)",
+  "description": "Alívio de tensões de titânio Ti-6Al-4V (Grau 5, UNS R56400): 150 °C/h até 595 °C, patamar de 120 min e resfriamento lento no forno/ar. ATENÇÃO: titânio acima de ~425–600 °C absorve oxigênio e nitrogênio do ar (camada alfa frágil) e pode inflamar; usar somente forno a vácuo ou com atmosfera inerte limpa (argônio), nunca forno a ar comum. Confirmar tempo/temperatura conforme AMS 4911/AMS 6931 e a seção da peça.",
+  "material": "Ti-6Al-4V",
+  "max_temp_c": 700.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de alívio de tensões",
+      "target_c": 595.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 100.0
+    }
+  ]
+}

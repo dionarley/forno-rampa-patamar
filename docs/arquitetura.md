@@ -230,7 +230,8 @@ saída = clamp(P + I + D, 0, 100)
   sintonizados no `SimulatedFurnace` (2ª ordem, 3,5 kW, τ térmica de dezenas de
   minutos) com os perfis SAE 4140. Resultado verificado: normalização (870 °C) atinge
   o pico ~879 °C (~1 % de overshoot) e o patamar assenta em 870 ± 1,5 °C; todos os
-  perfis terminam em `DONE`. **Ajuste em bancada para o forno real** — a planta real
+  perfis terminam em `DONE` (incluindo os ciclos longos de cementação e os perfis
+  aeronáuticos de duas etapas). **Ajuste em bancada para o forno real** — a planta real
   tem massa térmica, potência e atraso diferentes.
 - O PID é resetado (integral e derivada) quando o aquecedor é desligado
   (resfriamento natural), ao entrar em `DONE`, em `FAULT` e ao iniciar/abortar.

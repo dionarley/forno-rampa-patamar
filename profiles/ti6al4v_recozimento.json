@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "Ti-6Al-4V — Recozimento (705 °C)",
+  "description": "Recozimento de titânio Ti-6Al-4V (Grau 5): 150 °C/h até 705 °C, patamar de 120 min e resfriamento lento no forno (para máxima ductilidade) até ~100 °C. ATENÇÃO: mesmo risco de oxidação/absorção de intersticiais e inflamabilidade do titânio; usar exclusivamente vácuo ou atmosfera inerte limpa, nunca forno a ar. O patamar mínimo é de ~1 h após toda a seção atingir a temperatura (AMS 4911); ajustar à espessura.",
+  "material": "Ti-6Al-4V",
+  "max_temp_c": 800.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de recozimento",
+      "target_c": 705.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 100.0
+    }
+  ]
+}

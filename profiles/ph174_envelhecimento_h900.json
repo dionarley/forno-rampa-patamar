@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "17-4PH — Envelhecimento H900",
+  "description": "Envelhecimento H900 do 17-4PH a partir da Condição A (solubilizado e resfriado abaixo de 32 °C): 150 °C/h até 482 °C, patamar de 60 min e resfriamento ao ar. Produz alta resistência (mín. ~1310 MPa de tração e ~40 HRC, AMS 5643). Não envelhecer material que não esteja na Condição A. Retirar ao fim do patamar e resfriar ao ar até temperatura ambiente.",
+  "material": "17-4PH",
+  "max_temp_c": 600.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de envelhecimento H900",
+      "target_c": 482.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

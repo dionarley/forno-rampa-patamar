@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "Inconel 718 — Solubilização (980 °C)",
+  "description": "Solubilização da superliga de níquel Inconel 718 (UNS N07718 / AMS 5662 / AMS 5663): 150 °C/h até 980 °C, patamar de 60 min e resfriamento rápido. Retirar ao fim do patamar e resfriar rapidamente (ar forçado; óleo ou água conforme a seção) para manter os elementos endurecedores em solução. Em seguida realizar o envelhecimento duplo (perfil 720/620 °C). Para peças acabadas, usar forno a vácuo ou atmosfera protetora; validar conforme AMS 2774/AMS 5663.",
+  "material": "Inconel 718",
+  "max_temp_c": 1050.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de solubilização",
+      "target_c": 980.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

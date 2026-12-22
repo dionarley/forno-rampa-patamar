@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "15-5PH — Solubilização (Condição A)",
+  "description": "Solubilização de aço inoxidável endurecível por precipitação 15-5PH (UNS S15500 / AMS 5659): 150 °C/h até 1040 °C, patamar de 30 min e resfriamento rápido. ATENÇÃO: retirar a peça ao fim do patamar e resfriar rapidamente (ar forçado; óleo ou polímero conforme a seção) até abaixo de 32 °C para completa transformação em martensita — não deixar resfriar lentamente dentro do forno. Em seguida realizar o envelhecimento (perfil H900). Ajustar o patamar à seção conforme AMS 5659.",
+  "material": "15-5PH",
+  "max_temp_c": 1100.0,
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de solubilização",
+      "target_c": 1040.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 30.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 30.0
+    }
+  ]
+}
