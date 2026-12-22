@@ -2,7 +2,8 @@
 
 Aplicação desktop Linux (x86_64) em **Python + PySide6 (Qt Widgets)** para controle de
 rampa/patamar de um forno elétrico de tratamentos térmicos — normalização, recozimento,
-têmpera e revenido de aços como o **SAE 4140** (até ~900–1100 °C).
+têmpera, revenido e **cementação em caixa (pack carburizing, ciclos de 12–48+ h)** de
+aços como o **SAE 4140** e o **SAE 1020** (até ~1000–1100 °C).
 
 O sistema foi projetado para rodar em hardware modesto, **sem nuvem e sem GPU**, com
 gráfico próprio em `QPainter` (sem Matplotlib/pyqtgraph), logging CSV append-only com
@@ -90,9 +91,38 @@ para desenvolver e validar o controle antes de ligar o forno real.
   comunicação serial. Em `FAULT` o duty é forçado a 0 %, o motivo é registrado no CSV e
   a retomada fica travada até **confirmação manual** — o perfil não é retomado
   automaticamente.
+- **Cementação em caixa e ciclos longos** (`core/carburizing.py` + `Command` no motor):
+  - perfis compostos (aquecimento → difusão longa → resfriamento controlado/em caixa →
+    reaquecimento e têmpera → revenido) com bloco opcional `carburizing`, `schema_version: 2`;
+  - patamar de duração **exata em segundos** (`soak_duration_s`) contado por relógio
+    monotônico (`time.monotonic()`), sem deriva em 12–48+ h; estratégias `strict_soak`
+    (zera o progresso ao sair da banda de tolerância) e `accumulated_soak` (preserva o
+    acumulado, com pausa automática em desvios graves);
+  - **supervisão multiponto** (`PV_controle` + `PV_carga`/`PV_aux`): limites por segmento
+    de `deviation_warn`/`deviation_crit`, `delta_t_max`, `SENSOR_LAG` (atraso do termopar
+    de carga em relação ao controle) e runaway por `dPV/dt`; ações configuráveis
+    `LOG_ONLY`, `NOTIFY_AUDIO_CMD`, `HOLD_SOAK` (pausa automática que preserva o
+    progresso e retoma sozinha ao voltar à banda) e `FAULT` (sempre com latch/reset
+    manual), com precedência `FAULT > HOLD_SOAK > NOTIFY_AUDIO_CMD > LOG_ONLY`;
+  - **checkpoint atômico** (`session_state.json` com `profile_hash` SHA-256,
+    `segment_idx`, `elapsed_soak_s`, `pid_integral`, `last_pv`, `fault_state` e
+    `box_seal_ack`) e retomada manual pós-queda ou pós-falha de processo: **Retomar do
+    último estado válido**, **Reiniciar segmento** ou **Descartar/Abortar**; o forno
+    nunca religa sozinho e a vedação é confirmada novamente;
+  - **pré-voo obrigatório** na UI (checklist dinâmico do perfil: caixa vedada, folga de
+    expansão, termopar íntegro, corte físico independente ativo + confirmação de
+    vedação), duração total formatada, **estimativa indicativa de camada** (`d ∝ √t`
+    com fator de Arrhenius aproximado, com aviso explícito de que só metalografia/amostra
+    de teste confirma), faixas sombreadas de tolerância e marcadores de
+    `HOLD`/alarme/`FAULT` no gráfico, escala de tempo em horas e indicador de espaço em
+    disco (alerta se livre < 200 MB ou < 2× o CSV estimado do ciclo);
+  - **rotação e retenção de CSV** por tamanho (5 MB, 20 arquivos) em segundo plano, sem
+    perder linhas nem bloquear o laço de controle; exemplo de ciclo longo em
+    `profiles/sae1020_cementacao_caixa_ciclo_longo.json` (~38 h).
 - **Persistência**:
   - CSV append-only com as colunas obrigatórias
-    `timestamp_iso,elapsed_s,state,seg_idx,sp_c,pv_c,duty_pct,fault_code`;
+    `timestamp_iso,elapsed_s,state,seg_idx,sp_c,pv_c,duty_pct,fault_code` e rotação por
+    tamanho com retenção (`<stem>.rotNNNN.csv` + `.meta.json` copiado);
   - perfis JSON (`schema_version = 2`, com leitura retrocompatível de perfis
     `schema_version = 1`), incluindo blocos opcionais `workpiece`, `scaling_policy` e
     `gain_profiles`;
@@ -136,6 +166,7 @@ forno-rampa-patamar/
 │   ├── core/                  # sem Qt: regras de controle e segurança
 │   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, massa térmica relativa
 │   │   ├── profile.py         # Profile/Segment, validação, JSON (v2 + legado v1), preview_curve
+│   │   ├── carburizing.py     # cementação em caixa: supervisor multiponto, estratégias de patamar, camada e checklist
 │   │   ├── profile_scaler.py  # ScalingPolicy, scale_profile, diffs, alerta de têmpera
 │   │   ├── load_profiles.py   # perfis de ganho PID/SSR por faixa de carga/peça
 │   │   ├── state_machine.py   # ProfileRunner, FurnaceState (RAMP/SOAK/COOL/HOLD/…)
@@ -273,14 +304,25 @@ Fluxo típico:
    correspondente no início do ciclo e registra os ganhos efetivos no `.meta.json`.
 4. **Iniciar**: confirme o diálogo (inclui o resumo do tempo estimado, os diffs de
    escalonamento, eventual alerta de meio de têmpera e o lembrete do corte físico
-   independente). O
+   independente). Para **cementação em caixa**, abra a seção **Cementação em caixa
+   (pré-voo)**, marque todo o checklist (vedação da caixa, folga de expansão, termopar
+   íntegro, corte físico independente testado) e a confirmação de vedação: sem isso o
+   início é bloqueado. O painel mostra a duração total, a camada estimada (indicativa,
+   d ∝ √t), o espaço em disco com alerta de insuficiência e o status ao vivo do
+   patamar/supervisão (`soak_accum_s`, restante, `guard_action` e códigos de alarme). O
    gráfico e a barra de telemetria passam a atualizar em tempo real; o CSV é gravado no
-   diretório de logs configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`).
+   diretório de logs configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`) e
+   rotacionado a cada 5 MB mantendo os 20 arquivos mais recentes.
 5. **Pausar/Retomar** congela o setpoint (`HOLD`) e pausa os temporizadores de patamar;
    **Avançar segmento** pula para o próximo; **Abortar** encerra e vai para `IDLE`.
 6. Em **FAULT** o duty vai a 0 %, o banner vermelho mostra código e descrição, e o botão
    **Resetar falha (confirmação manual)** só libera após o diálogo de confirmação —
-   voltando para `IDLE` sem retomar o perfil.
+   voltando para `IDLE` sem retomar o perfil. Em falhas de processo de cementação
+   (`PROCESS_DEVIATION`, `LOAD_TEMP_DEVIATION`, `SENSOR_LAG`, `RUNAWAY_RATE`) o
+   checkpoint é preservado e, após o reset, a UI oferece **Retomar do último estado
+   válido** (com nova confirmação de vedação), **Reiniciar segmento** ou **Descartar**.
+   Após queda de energia ou fechamento com ciclo ativo, a abertura da UI faz a mesma
+   oferta; o forno nunca religa automaticamente.
 7. **Override manual** de duty (0–100 %) só é habilitado em `IDLE` com backend conectado.
 
 ### Importação CAD (STL/DXF/SVG/STEP)
@@ -353,7 +395,11 @@ ganhos e segurança adaptativos por massa, JSON legado v1 e metadados laterais d
 importação CAD (STL fechado/aberto/invertido, DXF/SVG em anel com furo, unidades
 mm/cm/in/px, fator de forma e override de seção, fallback de STEP sem dependência,
 STEP multi-corpo simulado, roundtrip JSON pós-movimento do arquivo) e fluxo assíncrono
-do painel CAD na UI.
+do painel CAD na UI. `tests/test_carburizing.py` cobre cementação em caixa: deriva zero
+em patamar de 48 h, estratégias `strict_soak`/`accumulated_soak`, supervisão multiponto
+(`HOLD_SOAK`/`FAULT`/runaway/`delta_t_max`/atraso), checkpoint atômico e retomada
+(hash, vedação, reinício/descarte), rotação/retenção de CSV sem perda de linhas, pré-voo,
+gráfico (faixas/marcadores), roundtrip do editor e diálogo de retomada na UI.
 
 ---
 
@@ -381,7 +427,8 @@ conforme a norma, a seção da peça, o meio de resfriamento e o forno real. O p
 
 | Arquivo | Perfil | Rampa | Patamar | Resfriamento |
 |---|---|---|---|---|
-| `sae1020_cementacao_caixa.json` | SAE 1020 — Cementação em caixa (longo patamar) | 150 °C/h até 900 °C | 360 min (6 h) a 900 °C | natural (retirar a caixa; seguir para têmpera) |
+| `sae1020_cementacao_caixa.json` | SAE 1020 — Cementação em caixa (longo patamar) | 150 °C/h até 900 °C | 360 min (6 h) a 900 °C (`strict_soak`) | natural (retirar a caixa; seguir para têmpera) |
+| `sae1020_cementacao_caixa_ciclo_longo.json` | SAE 1020 — Cementação em caixa (ciclo longo 24 h + têmpera e revenido) | 150 °C/h até 900 °C; reaquecimento 150 °C/h até 880 °C (após resfriamento controlado a 600 °C) | difusão 24 h (`accumulated_soak`, 86 400 s exatos) + austenitização 45 min + revenido 60 min a 180 °C | controlado 120 °C/h até 600 °C; controlado 400 °C/h até 100 °C ao final (~38 h no total) |
 | `sae1020_tempera_agua.json` | SAE 1020 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 880 °C | 20 + 30 min | retirar e resfriar em água agitada |
 | `sae1020_revenido_180.json` | SAE 1020 — Revenido 180 °C | 250 °C/h até 180 °C | 60 min | natural até 80 °C |
 | `sae1045_tempera_agua.json` | SAE 1045 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 830 °C | 20 + 30 min | retirar e resfriar em água (óleo em seções > ~25 mm) |

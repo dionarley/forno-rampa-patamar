@@ -36,14 +36,15 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 | Módulo | Responsabilidade |
 |---|---|
 | `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). |
-| `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`, `preview_curve()`. |
-| `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`. |
+| `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()`. |
+| `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e recalcula `soak_duration_s` ao escalonar. |
+| `carburizing.py` | Domínio de cementação em caixa: `CarburizingConfig`, `SoakStrategy` (`strict_soak`/`accumulated_soak`), `GuardAction` (`LOG_ONLY`/`NOTIFY_AUDIO_CMD`/`HOLD_SOAK`/`FAULT`), `CarburizingSupervisor` multiponto (`PV_controle` × `PV_aux`/carga: desvio, `delta_t_max`, atraso de sensor, runaway `dPV/dt`), mapeamento para `FaultCode`, estimativa indicativa de camada (`d ∝ √t` + Arrhenius) e checklist de pré-voo. |
 | `load_profiles.py` | `LoadGainProfile`, faixas padrão de ganhos/SSR por massa e `resolve_load_tuning()` para a peça ativa. |
-| `state_machine.py` | `FurnaceState` (`IDLE`, `RAMP`, `SOAK`, `COOL`, `HOLD`, `DONE`, `FAULT`), `ProfileRunner` (fases `RAMP`, `SOAK`, `COOL_CONTROLLED`, `COOL_NATURAL`), pausa/retomada, avanço manual de segmento, estimativa de tempo restante. |
-| `pid.py` | `PIDGains` e `PIDController`: PID posicional, derivada na medição com filtro de 1ª ordem (`τ = 10 s`), anti-windup condicional, saída 0–100 %. |
+| `state_machine.py` | `FurnaceState` (`IDLE`, `RAMP`, `SOAK`, `COOL`, `HOLD`, `DONE`, `FAULT`), `ProfileRunner` (fases `RAMP`, `SOAK`, `COOL_CONTROLLED`, `COOL_NATURAL`), pausa/retomada, avanço manual de segmento, estimativa de tempo restante. Patamares contam por âncora monotônica (`monotonic_s`) e fecham exatos em `soak_duration_s`; `strict_soak` zera o acumulado ao sair da banda, `accumulated_soak` preserva; resfriamento controlado é permitido em segmentos intermediários quando há `carburizing`; `snapshot_state()`/`restore_state(restart_segment=...)`. |
+| `pid.py` | `PIDGains` e `PIDController`: PID posicional, derivada na medição com filtro de 1ª ordem (`τ = 10 s`), anti-windup condicional, saída 0–100 %; `restore(integral, prev_measurement)` para retomada sem *kick*. |
 | `ssr.py` | `TimeProportioner`: janela 1–5 s, liga o SSR nos primeiros `duty% × janela` segundos, quantização ao passo de amostragem com transporte de erro. |
 | `safety.py` | `SafetyMonitor`, `SafetyConfig` (com `scaled_for_mass()` para limites de sensor/runaway proporcionais à inércia), `FaultCode`, `SensorReading` e `FAULT_DESCRIPTIONS_PT`. Falhas com latch até `reset()`. |
-| `engine.py` | `ControlEngine`: integra runner, PID, SSR e segurança; aplica perfil escalado, ganhos por carga e limites de segurança por massa no `start()` sem alterar o perfil-base; `effective_config_dict()`, `cycle_metadata()`; override manual; snapshot/restauração; `TelemetrySample`. |
+| `engine.py` | `ControlEngine`: integra runner, PID, SSR, segurança e `CarburizingSupervisor`; aplica perfil escalado, ganhos por carga e limites de segurança por massa no `start()` sem alterar o perfil-base; `compute_profile_hash()` (SHA-256 do `profile.to_dict()` canônico), `start(..., box_seal_ack)`, `restore_from_snapshot(..., restart_segment, box_seal_ack)`, `process_checkpoint`; `effective_config_dict()`, `cycle_metadata()`; override manual; snapshot/restauração; `TelemetrySample` com `guard_action`/`alarm_codes`/`hold_reason`/`soak_*`/`audio_alert`. |
 
 ### `io/`
 
@@ -113,6 +114,11 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 - `csv_logger.py`: CSV append-only com cabeçalho fixo de 8 colunas, `flush` a cada
   ~1 s e `fsync` a cada ~5 s (e no `close()`), `nan` para valores não finitos; grava
   metadados iniciais de cada ciclo em `<stem>.meta.json` (`write_metadata()`).
+  Rotação opcional por tamanho (`max_bytes`, padrão do worker 5 MB): o arquivo ativo é
+  renomeado para `<stem>.rotNNNN.csv` e um novo arquivo com cabeçalho é aberto em modo
+  append, sem descartar linhas nem bloquear o laço; um thread daemon copia os metadados
+  para a parte rotacionada e aplica `retention_files` (padrão 20). `disk_free_bytes()`
+  consulta `shutil.disk_usage()` para o indicador de espaço da UI.
 - `profile_store.py`: repositório de perfis com escrita atômica (`tmp` + `fsync` +
   `os.replace`), importação/exportação.
 - `state_store.py`: snapshot atômico da sessão e `load_interrupted()` (snapshot com
@@ -145,10 +151,17 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   eixo direito 0–100 %, marcadores de segmento/transição, zoom com roda, pan com
   arraste, duplo clique volta ao acompanhamento ao vivo. Mantém todos os pontos em
   listas Python (o gráfico só desenha a janela visível, com *stride* adaptativo).
+  `set_profile(profile)` alimenta as faixas sombreadas de tolerância dos patamares
+  (`soak_bands`: início, fim, alvo, tolerância) e os marcadores de `HOLD`, alarmes e
+  `FAULT`; o eixo de tempo usa `s`/`min`/`h` conforme a janela (ciclos longos em horas).
 - `profile_editor.py`: `ProfileEditorWidget` (inclui colunas de atraso e modo de ajuste
-  por segmento e preserva `workpiece`/`scaling_policy`/`gain_profiles`),
-  `ProfilePreviewDialog` (mostra a curva já escalonada e diffs), `PreviewPlot`.
-- `worker.py`: `EngineWorker(QThread)`.
+  por segmento e preserva `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`
+  e todos os campos de processo/supervisão dos segmentos no roundtrip e na
+  reordenação), `ProfilePreviewDialog` (mostra a curva já escalonada e diffs),
+  `PreviewPlot`.
+- `worker.py`: `EngineWorker(QThread)` com fila thread-safe, subpassos de simulação,
+  retomada/checkpoint, leitura multiponto (`read_channels()`) e sinais `audioAlert` e
+  `guardRaised`.
 
 ## Máquina de estados
 
@@ -170,20 +183,29 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 - `ProfileRunner.start(profile, pv)` inicia na fase `RAMP` do segmento 0 com
   `setpoint = pv` (sem degrau). A cada `tick(pv, dt)`:
   - **RAMP**: `sp` varia a `ramp_rate_c_h` até `target_c`; ao atingir, passa a `SOAK`
-    (ou direto para resfriamento, se `soak_min == 0` e for o último segmento).
-  - **SOAK**: conta `soak_min` **apenas enquanto `|pv − sp| ≤ soak_tolerance_c` (3 °C
-    padrão)**; ao completar, vai para o próximo segmento ou para o resfriamento.
-  - **COOL controlado** (último segmento com `controlled_cooling=true`): `sp` desce a
-    `cooling_rate_c_h` a partir do alvo até `cooling_end_c`; `heater_allowed=True` (o
-    PID só aquece, então segura a queda limitando a perda); termina em `DONE` quando
-    `sp` chega a `cooling_end_c` e `pv ≤ cooling_end_c + 2 °C` (`cool_tolerance_c`).
+    (ou direto para resfriamento, se `soak_min == 0` e não houver segmento seguinte).
+  - **SOAK**: `SP = target_c` por `soak_duration_s` (ou `soak_min × 60`); quando o
+    chamador fornece `monotonic_s`, o progresso é a diferença de marcas monotônicas a
+    partir de uma âncora, fechando **exatamente** em `duration_s`. O cronômetro só
+    avança dentro da banda `soak_tolerance_c` (padrão 3 °C): `strict_soak` zera o
+    acumulado ao sair da banda (evento `soak_reset`); `accumulated_soak` mantém o
+    acumulado. Ao completar, segue para o próximo segmento ou para o resfriamento.
+    O atraso opcional `soak_delay_min` é contado antes do patamar.
+  - **COOL controlado** (último segmento, ou intermediário em perfis com
+    `carburizing`): `sp` desce a `cooling_rate_c_h` a partir do alvo até
+    `cooling_end_c`; `heater_allowed=True` (o PID só aquece, então segura a queda
+    limitando a perda); ao chegar em `cooling_end_c` conclui o segmento (`DONE` ou
+    inicia o segmento seguinte a partir de `cooling_end_c`).
   - **COOL natural**: `heater_allowed=False` (duty 0), `sp = cooling_end_c`; aguarda
-    `pv ≤ cooling_end_c` → `DONE`.
+    `pv ≤ cooling_end_c` → `DONE` (ou próximo segmento em perfil de cementação).
 - `pause()` guarda o `sp` e pausa os temporizadores; `resume()` retoma de onde parou
   com `dt=0` para não dar salto. `advance_segment()` encerra o segmento atual e inicia
-  o próximo a partir do `sp` corrente (evita degrau).
-- Tempo restante: soma das rampas e patamares restantes (e do resfriamento controlado,
-  quando houver) usando o `sp`/`pv` correntes.
+  o próximo a partir do `sp` corrente (evita degrau). `snapshot_state()` guarda fase,
+  segmento, acumulado do patamar, âncora, atraso e razão de pausa; `restore_state(...,
+  restart_segment=...)` restaura sem religar o forno (`restart_segment=True` zera o
+  acumulado do segmento atual).
+- Tempo restante: soma das rampas, patamares e resfriamentos controlados restantes
+  usando o `sp`/`pv` correntes; `soak_remaining_s` isola o que falta do patamar.
 
 ## Controle
 
@@ -272,18 +294,87 @@ Condições monitoradas:
   `backend.tick`, leitura, `engine.step` e `write_duty` — PID e segurança mantêm a
   mesma resolução do modo 1×; apenas o último sample do bloco é publicado.
 - **Snapshot**: ao iniciar e a cada ~5 s em estado ativo, o worker salva o snapshot
-  atômico; em `DONE`, `abort` ou `reset_fault` limpa o snapshot. Ao fechar a janela
-  com perfil ativo, o worker salva o snapshot e desliga o backend.
+  atômico; em `DONE` limpa o snapshot. Em `abort` e `reset_fault` (quando não há
+  checkpoint de processo pendente) também limpa; em falha de processo
+  (`PROCESS_DEVIATION`, `LOAD_TEMP_DEVIATION`, `SENSOR_LAG`, `RUNAWAY_RATE`) o
+  `ControlEngine` preserva `process_checkpoint` (estado do runner, integral do PID,
+  `last_pv`, `profile_hash`, `elapsed_soak_s`) e o worker o salva no `StateStore`, de
+  modo que a retomada/restart/descarte é oferecida após o reset manual. Ao fechar a
+  janela com perfil ativo, o worker salva o snapshot e desliga o backend.
+- **Cementação em caixa na UI**: a seção colapsável **Cementação em caixa (pré-voo)**
+  mostra checklist dinâmico (`carburizing.preflight_items` ou padrão), confirmação de
+  vedação (`box_seal_ack`), duração total formatada, estratégias de patamar, camada
+  estimada com disclaimer, espaço em disco (alerta se livre < 200 MB ou < 2× a
+  estimativa de CSV do ciclo) e status ao vivo (`soak_accum_s`/restante/`guard_action`/
+  `alarm_codes`/`hold_reason`). O início exige checklist + vedação; após iniciar, os
+  checkboxes são zerados. Sinais `audioAlert` e `guardRaised` do worker tocam o beep e
+  atualizam a barra de status. O worker lê o canal de controle + auxiliar via
+  `read_channels()` e publica `TelemetrySample` com os campos de guarda/patamar.
 
 ## Recuperação após queda de energia
 
 O snapshot (`StateStore`) guarda estado, perfil, segmento, tempo decorrido, PV/SP,
-ganhos e janela SSR. Na próxima abertura, `MainWindow.check_interrupted_session()`
-verifica `load_interrupted()` e mostra um diálogo informando perfil, estado e tempo,
-com as opções **Restaurar perfil e ganhos** (carrega o perfil no editor e aplica
-ganhos/janela ao motor, sem aquecer) ou **Descartar**. O forno **nunca** é religado
-automaticamente; após uma queda, o operador deve verificar fisicamente o forno e
-reiniciar o perfil manualmente. O CSV é append-only, então o log anterior permanece.
+ganhos e janela SSR. Para perfis de cementação em caixa, o checkpoint inclui ainda
+`profile_hash` (SHA-256 canônico), `segment_idx`, `elapsed_soak_s`, `pid_integral`,
+`last_pv`, `fault_state`, `box_seal_ack`, `pv_aux_c` e o estado completo do runner.
+Na próxima abertura, `MainWindow.check_interrupted_session()` verifica
+`load_interrupted()` e mostra um diálogo informando perfil, estado e tempo:
+
+- **perfis comuns**: **Restaurar perfil e ganhos** (carrega o perfil no editor e aplica
+  ganhos/janela ao motor, sem aquecer) ou **Descartar**;
+- **perfis de cementação**: **Retomar do último estado válido** (restaura segmento,
+  acumulado do patamar, integral do PID e último PV; exige nova confirmação de vedação
+  e só age após conectar ao backend), **Reiniciar segmento** (mesma restauração, mas
+  zera o progresso do patamar atual) ou **Descartar/Abortar** (remove o checkpoint).
+  Se a UI ainda não estiver conectada, a escolha fica pendente até a conexão. Após
+  falha de processo e reset manual, a mesma oferta aparece ao voltar a `IDLE`. O estado
+  restaurado nunca é `FAULT` sem reset e nenhuma dessas ações religa o forno
+  automaticamente; o operador deve inspecionar o forno, a caixa e a carga antes de
+  retomar.
+
+O CSV é append-only com rotação por tamanho; as linhas dos ciclos anteriores
+permanecem nos arquivos `.rotNNNN.csv` (e os metadados do ciclo, incluindo
+`profile_hash`, `box_seal_ack` e `carburizing`, ficam em `<stem>.meta.json`).
+
+## Cementação em caixa (pack carburizing)
+
+Perfis de cementação usam `schema_version: 2` com o bloco opcional `carburizing` e
+campos opcionais por segmento (`soak_duration_s`, `soak_strategy`,
+`soak_tolerance_c`, `deviation_warn_c`, `deviation_crit_c`, `delta_t_max_c`,
+`max_dpvdt_c_min`, `sensor_lag_max_s` e as cinco ações `*_action`). O bloco
+`carburizing` define `box_seal_required`, `require_aux_sensor`, itens de pré-voo e os
+parâmetros da estimativa de camada (`case_depth_k_mm_sqrt_h`, `case_depth_ref_temp_c`,
+`activation_energy_j_mol`, `case_depth_target_mm`).
+
+No passo de controle, depois do runner e do PID e antes de emitir a amostra, o motor
+alimenta `CarburizingSupervisor.evaluate()` com `PV_controle`, `PV_aux` (canal de
+carga/auxiliar), estado de falha do auxiliar, `dt_s`, segmento ativo, fase, setpoint,
+duty anterior e latch de `HOLD_SOAK`. O supervisor:
+
+1. suaviza `dPV/dt` e detecta `RUNAWAY_DPVDT` quando a subida excede
+   `max_dpvdt_c_min` com pouco/no aquecimento (duty ≤ 5 %) ou em resfriamento/`HOLD`;
+2. em `SOAK`, compara `|PV − target|` com `deviation_warn_c` (`DEVIATION_WARN`) e
+   `deviation_crit_c` (`DEVIATION_CRIT`);
+3. com termopar auxiliar, compara `|PV_controle − PV_aux|` com `delta_t_max_c`
+   (`DELTA_T_MAX`) e reporta `AUX_SENSOR_FAULT` em leitura inválida;
+4. detecta `SENSOR_LAG` quando `PV_aux` fica atrasado em relação ao controle por
+   `sensor_lag_max_s` durante `SOAK`/`RAMP`;
+5. agrega pela ação mais severa (`FAULT > HOLD_SOAK > NOTIFY_AUDIO_CMD > LOG_ONLY`)
+   e devolve `GuardDecision` com códigos, detalhe, `delta_t`, inclinação, `is_new` e
+   `audio`.
+
+Ações no motor: `LOG_ONLY` apenas registra `guard_action`/`alarm_codes` na amostra;
+`NOTIFY_AUDIO_CMD` aciona beep/alerta na UI; `HOLD_SOAK` pausa o runner com razão
+`HOLD_SOAK:<códigos>` (estado `HOLD`), preserva o acumulado e retoma automaticamente
+quando a condição cessa (o latch evita re-disparo imediato); `FAULT` mapeia o alarme
+para `FaultCode` (`PROCESS_DEVIATION`, `LOAD_TEMP_DEVIATION`, `SENSOR_LAG`,
+`RUNAWAY_RATE`), entra em `FAULT` com latch, forçando duty 0 %, e salva o checkpoint
+de processo para a retomada manual após o reset.
+
+A **estimativa de camada** integra a exposição difusiva dos patamares:
+`d ≈ k · √(Σ t_i · f(T_i)²)`, com `f(T) = exp(−Q/(2R)·(1/T − 1/T_ref))` (d ∝ √t).
+É apenas indicativa (não modela teor de carbono do meio, exaustão do carvão ou
+geometria); a UI exibe o aviso para confirmar por metalografia/amostra de teste.
 
 ## Modelo do simulador
 

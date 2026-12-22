@@ -57,6 +57,10 @@ automaticamente: o motor volta para `IDLE` e é necessário iniciar novamente.
 | `THERMAL_RUNAWAY` (4b) | Em `COOL`/`DONE` com duty anterior ≤ 5 %, subida ≥ **8 °C** a partir do mínimo observado. | Ex.: SSR preso ligado ou fonte de calor externa. |
 | `OVERTEMP` | `pv > 1150 °C` (teto absoluto) ou `pv > max_temp_c do perfil + 20 °C`. | Limite de software; **não substitui** o termostato de limite. |
 | `COMM_LOSS` | Timeout, CRC inválido, exceção Modbus, eco inválido ou falha ao comandar o SSR; também exceção no backend. | `SerialModbusBackend` → `BackendError` → worker registra leitura `fault="comm"`. Se o forno continuar aquecendo por falha do SSR, o watchdog do MCU e o corte físico atuam. |
+| `PROCESS_DEVIATION` | Supervisão de processo: em `SOAK`, desvio crítico `|PV − target| > deviation_crit_c` (ou falha/desvio sem mapeamento específico) com ação `FAULT`. | Só em perfis com `carburizing`/regras de processo; `HOLD_SOAK` é a ação padrão para desvio crítico. Checkpoint preservado para retomada manual após reset. |
+| `LOAD_TEMP_DEVIATION` | `|PV_controle − PV_aux/carga| > delta_t_max_c` (`DELTA_T_MAX`) ou termopar de carga/auxiliar inválido/ausente quando `require_aux_sensor=true` (`AUX_SENSOR_FAULT`), com ação `FAULT`. | Indica gradiente caixa/carga, termopar de carga mal posicionado ou canal auxiliar defeituoso. |
+| `SENSOR_LAG` | `PV_carga`/auxiliar atrasado em relação ao controle (`PV_controle − PV_aux > deviation_warn_c`) por `sensor_lag_max_s` em `RAMP`/`SOAK`, com ação configurada. | Padrão `HOLD_SOAK`; use para detectar termopar de carga solto/fora da carga. |
+| `RUNAWAY_RATE` | `dPV/dt > max_dpvdt_c_min` com duty anterior ≤ 5 % ou em resfriamento/`HOLD` (`RUNAWAY_DPVDT`), com ação `FAULT`. | Complementa `THERMAL_RUNAWAY`: detecta subida anormal mesmo abaixo do limiar de temperatura. |
 
 ### Ajuste dos limites
 
@@ -93,7 +97,48 @@ em temperaturas baixas e com carga limitada.
   integridade do contator. Não há redundância de termopar: para maior segurança, use
   um segundo termopar/limite dedicado ao corte físico.
 - Em queda de energia/reinício, o forno **não** é religado automaticamente; a UI
-  apenas oferece restaurar perfil e ganhos no editor (ver `docs/arquitetura.md`).
+  apenas oferece restaurar perfil e ganhos no editor (perfis comuns) ou retomar o
+  checkpoint de cementação mediante nova confirmação de vedação e escolha explícita do
+  operador (ver `docs/arquitetura.md`).
+
+---
+
+## 2b. Segurança em cementação em caixa (pack carburizing)
+
+Ciclos de cementação em caixa duram de 6 h a 48+ h a ~900–950 °C, com uma mistura
+carburante (carvão/coque + ativador, ex.: carbonato de bário) dentro de uma caixa
+metálica vedada com pasta/argila refratária. Riscos específicos e regras:
+
+- **Monóxido de carbono e atmosfera redutora**: o meio carburante gera CO/CO₂ dentro
+  da caixa. Trabalhe em área ventilada, sem fontes de ignição próximo ao forno, e só
+  abra a caixa **fria** (abaixo de ~100–150 °C), em local ventilado, com luvas e
+  proteção facial. Nunca abra a caixa quente perto do operador.
+- **Vedação sem vaso de pressão**: vede com pasta/argila refratária deixando caminho
+  de alívio (a caixa não pode ser um recipiente hermético fechado); expansão térmica
+  e umidade do meio podem gerar pressão. Pré-aqueça/seque o meio conforme prática do
+  fornecedor, use EPI e mantenha distância durante o aquecimento inicial.
+- **Folga de expansão**: peças, caixa e resistências não podem se tocar; a caixa precisa
+  de folga para dilatar e para o fluxo de calor. O checklist de pré-voo da UI cobre
+  vedação, folga de expansão, termopar de controle e corte físico independente — ele
+  **não** é decorativo e não pode ser marcado sem inspeção física.
+- **Supervisão multiponto**: use o termopar de controle dentro da câmara/carga e, se
+  disponível, um segundo termopar de carga/auxiliar (`PV_carga`/`PV_aux`) para detectar
+  atraso térmico ou gradiente excessivo (`delta_t_max_c`). `HOLD_SOAK` pausa a contagem
+  do patamar preservando o progresso; `FAULT` (desvio crítico, runaway `dPV/dt`,
+  `delta_t_max`, atraso de sensor) trava a saída em 0 % e exige reset manual.
+- **Queda de energia / falha de processo**: o checkpoint atômico permite **retomar do
+  último estado válido** ou **reiniciar o segmento**, mas **nunca** religa o forno
+  sozinho. Antes de retomar, inspecione fisicamente o forno, a caixa, a vedação e a
+  carga; confirme novamente a vedação na UI. Se houver dúvida sobre a integridade da
+  caixa ou do termopar, descarte e reinicie o ciclo.
+- **Estimativa de camada**: a profundidade exibida (`d ∝ √t` com fator de Arrhenius
+  aproximado) é apenas **indicativa**; depende do meio, do teor de carbono, da
+  temperatura real e da exaustão do carvão. Confirme por metalografia ou amostra de
+  teste acompanhando a carga. Não use a estimativa como garantia de especificação.
+- **Disco e auditoria**: ciclos longos geram muitos dados; a UI alerta se o espaço
+  livre for insuficiente (< 200 MB ou < 2× o CSV estimado do ciclo). A rotação a cada
+  5 MB mantém os 20 arquivos mais recentes e nunca descarta linhas silenciosamente;
+  monitore o indicador e faça backup dos logs.
 
 ---
 
@@ -211,6 +256,26 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
       incêndio.
 - [ ] Registrar ganhos finais, limites de segurança e ajuste do termostato de limite
       no livro de manutenção do forno.
+
+### Etapa 5 — Cementação em caixa (bancada / simulação)
+
+- [ ] Antes de qualquer ciclo real, validar no simulador: carregar o perfil de ciclo
+      longo, conferir o pré-voo (checklist bloqueando o início), a duração total, as
+      faixas sombreadas e a estimativa de camada com o aviso de metalografia.
+- [ ] Simular queda de energia/saída forçada no meio do patamar e conferir que, ao
+      reabrir, o forno permanece desligado e a UI oferece **Retomar do último estado
+      válido**, **Reiniciar segmento** e **Descartar/Abortar**, exigindo nova
+      confirmação de vedação; validar que recusar a confirmação mantém o checkpoint
+      sem religar o forno.
+- [ ] Simular falha de processo (`delta_t_max`, atraso de sensor, desvio crítico ou
+      runaway) e confirmar `FAULT` com duty 0 %, latch até reset manual e oferta de
+      retomada somente após o reset.
+- [ ] Em bancada com carga simulada/forno vazio, testar o canal auxiliar (se usado),
+      o beep de alarme, `HOLD_SOAK` com retomada automática e o indicador de espaço em
+      disco; confirmar a rotação do CSV sem perda de linhas.
+- [ ] Só então executar um ciclo real curto com caixa vedada, folga de expansão
+      conferida, termopar de controle/carga posicionados e corte físico independente
+      testado; acompanhar o primeiro aquecimento à distância e registrar os desvios.
 
 ---
 
