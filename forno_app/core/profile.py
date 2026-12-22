@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from .carburizing import GUARD_ACTIONS, SOAK_STRATEGIES, CarburizingConfig
 from .geometry import WorkpieceSpec
 from .load_profiles import LoadGainProfile
 from .profile_scaler import ScalingPolicy
@@ -27,6 +28,7 @@ from .profile_scaler import ScalingPolicy
 HARD_MAX_TEMP_C = 1200.0
 MAX_RAMP_RATE_C_H = 6000.0  # 100 °C/min
 MAX_SOAK_MIN = 10000.0
+MAX_SOAK_DURATION_S = MAX_SOAK_MIN * 60.0
 MIN_COOL_END_C = 20.0
 DEFAULT_PROFILE_MAX_C = 1100.0
 DEFAULT_SOAK_TOLERANCE_C = 3.0
@@ -61,6 +63,33 @@ class Segment:
     controlled_cooling: bool = False
     cooling_rate_c_h: float = 120.0
     cooling_end_c: float = 80.0
+    # --- cementação em caixa / processos longos (opcionais) -----------------
+    # Duração exata do patamar em segundos; se None, usa soak_min*60. Quando
+    # informada no JSON prevalece sobre soak_min (que é sincronizado em from_dict).
+    soak_duration_s: float | None = None
+    soak_strategy: str = "strict_soak"  # "strict_soak" | "accumulated_soak"
+    soak_tolerance_c: float | None = None  # tolerância de contagem do patamar (°C)
+    deviation_warn_c: float = 10.0
+    deviation_crit_c: float = 25.0
+    delta_t_max_c: float = 40.0
+    max_dpvdt_c_min: float = 40.0
+    sensor_lag_max_s: float = 600.0
+    warn_action: str = "NOTIFY_AUDIO_CMD"
+    crit_action: str = "HOLD_SOAK"
+    runaway_action: str = "FAULT"
+    delta_t_action: str = "FAULT"
+    sensor_lag_action: str = "HOLD_SOAK"
+
+    @property
+    def soak_duration_effective_s(self) -> float:
+        if self.soak_duration_s is not None:
+            return max(0.0, float(self.soak_duration_s))
+        return max(0.0, float(self.soak_min) * 60.0)
+
+    def effective_soak_tolerance_c(self, default_c: float = 3.0) -> float:
+        if self.soak_tolerance_c is not None:
+            return max(0.0, float(self.soak_tolerance_c))
+        return max(0.0, float(default_c))
 
     # ---- taxa em unidades alternativas -------------------------------------
     @property
@@ -88,7 +117,14 @@ class Segment:
         self.cooling_rate_c_h = c_min_to_c_h(value) if unit == RateUnit.C_PER_MIN else float(value)
 
     # ---- validação ----------------------------------------------------------
-    def validate(self, index: int = 0, is_last: bool = True, max_temp_c: float = DEFAULT_PROFILE_MAX_C) -> list[str]:
+    def validate(
+        self,
+        index: int = 0,
+        is_last: bool = True,
+        max_temp_c: float = DEFAULT_PROFILE_MAX_C,
+        *,
+        allow_intermediate_cooling: bool = False,
+    ) -> list[str]:
         errors: list[str] = []
         tag = f"Segmento {index + 1}"
         if not isinstance(self.name, str) or not self.name.strip():
@@ -111,11 +147,50 @@ class Segment:
             errors.append(
                 f"{tag}: atraso de patamar {self.soak_delay_min:g} min fora de [0, {MAX_SOAK_MIN:g}]"
             )
+        if self.soak_duration_s is not None:
+            if not _is_finite(self.soak_duration_s):
+                errors.append(f"{tag}: soak_duration_s inválido")
+            elif not (0.0 <= float(self.soak_duration_s) <= MAX_SOAK_DURATION_S):
+                errors.append(
+                    f"{tag}: soak_duration_s {self.soak_duration_s:g} s fora de [0, {MAX_SOAK_DURATION_S:g}]"
+                )
+        if self.soak_strategy not in SOAK_STRATEGIES:
+            errors.append(
+                f"{tag}: soak_strategy {self.soak_strategy!r} inválido (use {', '.join(SOAK_STRATEGIES)})"
+            )
+        if self.soak_tolerance_c is not None:
+            if not _is_finite(self.soak_tolerance_c) or not (0.0 < float(self.soak_tolerance_c) <= 100.0):
+                errors.append(f"{tag}: soak_tolerance_c deve estar em (0, 100] °C")
+        if not _is_finite(self.deviation_warn_c) or float(self.deviation_warn_c) <= 0.0:
+            errors.append(f"{tag}: deviation_warn_c deve ser > 0")
+        elif not _is_finite(self.deviation_crit_c) or float(self.deviation_crit_c) < float(self.deviation_warn_c):
+            errors.append(f"{tag}: deviation_crit_c deve ser >= deviation_warn_c")
+        if not _is_finite(self.delta_t_max_c) or float(self.delta_t_max_c) <= 0.0:
+            errors.append(f"{tag}: delta_t_max_c deve ser > 0")
+        if not _is_finite(self.max_dpvdt_c_min) or float(self.max_dpvdt_c_min) <= 0.0:
+            errors.append(f"{tag}: max_dpvdt_c_min deve ser > 0")
+        if not _is_finite(self.sensor_lag_max_s) or float(self.sensor_lag_max_s) < 0.0:
+            errors.append(f"{tag}: sensor_lag_max_s deve ser >= 0")
+        for field_name in (
+            "warn_action",
+            "crit_action",
+            "runaway_action",
+            "delta_t_action",
+            "sensor_lag_action",
+        ):
+            value = getattr(self, field_name)
+            if value not in GUARD_ACTIONS:
+                errors.append(
+                    f"{tag}: {field_name} {value!r} inválido (use {', '.join(GUARD_ACTIONS)})"
+                )
         if self.scale_mode not in SCALE_MODES:
             errors.append(f"{tag}: scale_mode {self.scale_mode!r} inválido (use {', '.join(SCALE_MODES)})")
         if self.controlled_cooling:
-            if not is_last:
-                errors.append(f"{tag}: resfriamento controlado só é permitido no último segmento")
+            if not is_last and not allow_intermediate_cooling:
+                errors.append(
+                    f"{tag}: resfriamento controlado só é permitido no último segmento "
+                    "(ou em segmento intermediário de perfil de cementação em caixa)"
+                )
             if not _is_finite(self.cooling_rate_c_h):
                 errors.append(f"{tag}: taxa de resfriamento inválida")
             elif not (0.0 < self.cooling_rate_c_h <= MAX_RAMP_RATE_C_H):
@@ -140,7 +215,22 @@ class Segment:
             "target_c": float(self.target_c),
             "ramp_rate_c_h": float(self.ramp_rate_c_h),
             "soak_min": float(self.soak_min),
+            "soak_duration_s": float(self.soak_duration_effective_s),
             "soak_delay_min": float(self.soak_delay_min),
+            "soak_strategy": self.soak_strategy,
+            "soak_tolerance_c": (
+                float(self.soak_tolerance_c) if self.soak_tolerance_c is not None else None
+            ),
+            "deviation_warn_c": float(self.deviation_warn_c),
+            "deviation_crit_c": float(self.deviation_crit_c),
+            "delta_t_max_c": float(self.delta_t_max_c),
+            "max_dpvdt_c_min": float(self.max_dpvdt_c_min),
+            "sensor_lag_max_s": float(self.sensor_lag_max_s),
+            "warn_action": self.warn_action,
+            "crit_action": self.crit_action,
+            "runaway_action": self.runaway_action,
+            "delta_t_action": self.delta_t_action,
+            "sensor_lag_action": self.sensor_lag_action,
             "scale_mode": self.scale_mode,
             "controlled_cooling": bool(self.controlled_cooling),
             "cooling_rate_c_h": float(self.cooling_rate_c_h),
@@ -155,12 +245,36 @@ class Segment:
             target_c = _as_float(data.get("target_c", 100.0), "target_c")
             ramp_rate_c_h = _as_float(data.get("ramp_rate_c_h", 300.0), "ramp_rate_c_h")
             soak_min = _as_float(data.get("soak_min", 0.0), "soak_min")
+            soak_duration_raw = data.get("soak_duration_s")
+            soak_duration_s = (
+                None
+                if soak_duration_raw is None
+                else _as_float(soak_duration_raw, "soak_duration_s")
+            )
+            if soak_duration_s is not None:
+                # soak_duration_s é a fonte exata; soak_min acompanha para exibição.
+                soak_min = soak_duration_s / 60.0
             soak_delay = _as_float(data.get("soak_delay_min", 0.0), "soak_delay_min")
             scale_mode = str(data.get("scale_mode", "fixed"))
             controlled = bool(data.get("controlled_cooling", False))
             cooling_rate = _as_float(data.get("cooling_rate_c_h", 120.0), "cooling_rate_c_h")
             cooling_end = _as_float(data.get("cooling_end_c", 80.0), "cooling_end_c")
             name = str(data.get("name", "Segmento"))
+            soak_strategy = str(data.get("soak_strategy", "strict_soak"))
+            tolerance_raw = data.get("soak_tolerance_c")
+            soak_tolerance_c = (
+                None if tolerance_raw is None else _as_float(tolerance_raw, "soak_tolerance_c")
+            )
+            deviation_warn = _as_float(data.get("deviation_warn_c", 10.0), "deviation_warn_c")
+            deviation_crit = _as_float(data.get("deviation_crit_c", 25.0), "deviation_crit_c")
+            delta_t_max = _as_float(data.get("delta_t_max_c", 40.0), "delta_t_max_c")
+            max_dpvdt = _as_float(data.get("max_dpvdt_c_min", 40.0), "max_dpvdt_c_min")
+            sensor_lag = _as_float(data.get("sensor_lag_max_s", 600.0), "sensor_lag_max_s")
+            warn_action = str(data.get("warn_action", "NOTIFY_AUDIO_CMD"))
+            crit_action = str(data.get("crit_action", "HOLD_SOAK"))
+            runaway_action = str(data.get("runaway_action", "FAULT"))
+            delta_t_action = str(data.get("delta_t_action", "FAULT"))
+            sensor_lag_action = str(data.get("sensor_lag_action", "HOLD_SOAK"))
         except (TypeError, ValueError) as exc:
             raise ValueError(f"segmento inválido: {exc}") from exc
         return cls(
@@ -173,6 +287,19 @@ class Segment:
             controlled_cooling=controlled,
             cooling_rate_c_h=cooling_rate,
             cooling_end_c=cooling_end,
+            soak_duration_s=soak_duration_s,
+            soak_strategy=soak_strategy,
+            soak_tolerance_c=soak_tolerance_c,
+            deviation_warn_c=deviation_warn,
+            deviation_crit_c=deviation_crit,
+            delta_t_max_c=delta_t_max,
+            max_dpvdt_c_min=max_dpvdt,
+            sensor_lag_max_s=sensor_lag,
+            warn_action=warn_action,
+            crit_action=crit_action,
+            runaway_action=runaway_action,
+            delta_t_action=delta_t_action,
+            sensor_lag_action=sensor_lag_action,
         )
 
 
@@ -187,6 +314,38 @@ class Profile:
     workpiece: WorkpieceSpec | None = None
     scaling_policy: ScalingPolicy = field(default_factory=ScalingPolicy)
     gain_profiles: list[LoadGainProfile] = field(default_factory=list)
+    carburizing: CarburizingConfig | None = None
+
+    @property
+    def is_carburizing(self) -> bool:
+        """True para perfis com bloco ``carburizing`` ou regras de processo próprias.
+
+        Não usa a mera presença de ``soak_duration_s`` (que :meth:`Segment.to_dict`
+        sempre serializa): perfis comuns salvos/reabertos continuam sendo perfis
+        comuns, sem pré-voo de cementação nem supervisão multiponto.
+        """
+        if self.carburizing is not None:
+            return True
+        defaults = Segment()
+        for seg in self.segments:
+            if seg.soak_tolerance_c is not None:
+                return True
+            for field_name in (
+                "soak_strategy",
+                "deviation_warn_c",
+                "deviation_crit_c",
+                "delta_t_max_c",
+                "max_dpvdt_c_min",
+                "sensor_lag_max_s",
+                "warn_action",
+                "crit_action",
+                "runaway_action",
+                "delta_t_action",
+                "sensor_lag_action",
+            ):
+                if getattr(seg, field_name) != getattr(defaults, field_name):
+                    return True
+        return False
 
     def validate(self) -> list[str]:
         errors: list[str] = []
@@ -203,8 +362,19 @@ class Profile:
             errors.append(f"max_temp_c {self.max_temp_c:g} °C fora da faixa [50, {HARD_MAX_TEMP_C:g}] °C")
         if not self.segments:
             errors.append("perfil precisa de ao menos 1 segmento")
+        allow_intermediate = self.carburizing is not None
         for i, seg in enumerate(self.segments):
-            errors.extend(seg.validate(i, is_last=(i == len(self.segments) - 1), max_temp_c=self.max_temp_c))
+            errors.extend(
+                seg.validate(
+                    i,
+                    is_last=(i == len(self.segments) - 1),
+                    max_temp_c=self.max_temp_c,
+                    allow_intermediate_cooling=allow_intermediate,
+                )
+            )
+        if self.carburizing is not None:
+            for msg in self.carburizing.validate():
+                errors.append(msg)
         if self.workpiece is not None:
             for msg in self.workpiece.validate():
                 errors.append(f"workpiece: {msg}")
@@ -237,6 +407,7 @@ class Profile:
             "workpiece": self.workpiece.to_dict() if self.workpiece is not None else None,
             "scaling_policy": self.scaling_policy.to_dict() if self.scaling_policy is not None else None,
             "gain_profiles": [gp.to_dict() for gp in (self.gain_profiles or [])],
+            "carburizing": self.carburizing.to_dict() if self.carburizing is not None else None,
             "segments": [s.to_dict() for s in self.segments],
         }
 
@@ -283,6 +454,13 @@ class Profile:
         if not isinstance(gain_raw, list):
             raise ValueError("'gain_profiles' deve ser uma lista")
         gain_profiles = [LoadGainProfile.from_dict(item) for item in gain_raw]
+        carb_raw = data.get("carburizing")
+        if carb_raw is None:
+            carburizing = None
+        elif isinstance(carb_raw, dict):
+            carburizing = CarburizingConfig.from_dict(carb_raw)
+        else:
+            raise ValueError("'carburizing' deve ser um objeto JSON ou null")
         profile = cls(
             name=str(data.get("name", "")),
             description=str(data.get("description", "")),
@@ -293,6 +471,7 @@ class Profile:
             workpiece=workpiece,
             scaling_policy=scaling_policy,
             gain_profiles=gain_profiles,
+            carburizing=carburizing,
         )
         profile.validated()
         return profile
@@ -329,12 +508,13 @@ class Profile:
                     points.append((tk, spk, idx))
                 t += duration
                 sp = target
-            if float(seg.soak_min) > 0.0:
-                soak_s = (float(seg.soak_min) + max(0.0, float(seg.soak_delay_min))) * 60.0
+            soak_eff_s = seg.soak_duration_effective_s
+            if soak_eff_s > 0.0:
+                soak_s = soak_eff_s + max(0.0, float(seg.soak_delay_min)) * 60.0
                 points.append((t, sp, idx))
                 t += soak_s
                 points.append((t, sp, idx))
-            if idx == len(self.segments) - 1 and seg.controlled_cooling:
+            if seg.controlled_cooling:
                 end_c = float(seg.cooling_end_c)
                 rate_per_s = max(seg.cooling_rate_c_h, 1e-9) / 3600.0
                 duration = abs(sp - end_c) / rate_per_s

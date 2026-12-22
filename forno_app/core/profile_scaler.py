@@ -389,9 +389,14 @@ def estimate_profile_duration_s(profile: Any, start_temp_c: float = 25.0) -> flo
             rate = max(float(seg.ramp_rate_c_h), 1e-9)
             total += abs(target - sp) / (rate / 3600.0)
         sp = target
-        if float(seg.soak_min) > 0.0:
-            total += (float(seg.soak_min) + max(0.0, float(getattr(seg, "soak_delay_min", 0.0)))) * 60.0
-        if idx == len(segments) - 1 and bool(seg.controlled_cooling):
+        soak_eff_s = 0.0
+        if hasattr(seg, "soak_duration_effective_s"):
+            soak_eff_s = float(seg.soak_duration_effective_s)
+        else:
+            soak_eff_s = max(0.0, float(getattr(seg, "soak_min", 0.0))) * 60.0
+        if soak_eff_s > 0.0:
+            total += soak_eff_s + max(0.0, float(getattr(seg, "soak_delay_min", 0.0))) * 60.0
+        if bool(seg.controlled_cooling):
             end = float(seg.cooling_end_c)
             rate = max(float(seg.cooling_rate_c_h), 1e-9)
             total += abs(sp - end) / (rate / 3600.0)
@@ -446,6 +451,19 @@ def scale_profile(
             controlled_cooling=bool(seg.controlled_cooling),
             cooling_rate_c_h=float(seg.cooling_rate_c_h),
             cooling_end_c=float(seg.cooling_end_c),
+            soak_duration_s=copy.deepcopy(getattr(seg, "soak_duration_s", None)),
+            soak_strategy=str(getattr(seg, "soak_strategy", "strict_soak")),
+            soak_tolerance_c=getattr(seg, "soak_tolerance_c", None),
+            deviation_warn_c=float(getattr(seg, "deviation_warn_c", 10.0)),
+            deviation_crit_c=float(getattr(seg, "deviation_crit_c", 25.0)),
+            delta_t_max_c=float(getattr(seg, "delta_t_max_c", 40.0)),
+            max_dpvdt_c_min=float(getattr(seg, "max_dpvdt_c_min", 40.0)),
+            sensor_lag_max_s=float(getattr(seg, "sensor_lag_max_s", 600.0)),
+            warn_action=str(getattr(seg, "warn_action", "NOTIFY_AUDIO_CMD")),
+            crit_action=str(getattr(seg, "crit_action", "HOLD_SOAK")),
+            runaway_action=str(getattr(seg, "runaway_action", "FAULT")),
+            delta_t_action=str(getattr(seg, "delta_t_action", "FAULT")),
+            sensor_lag_action=str(getattr(seg, "sensor_lag_action", "HOLD_SOAK")),
         )
         if not active or new_seg.scale_mode != "geometry":
             new_segments.append(new_seg)
@@ -503,6 +521,8 @@ def scale_profile(
                 )
             )
             new_seg.soak_min = float(new_soak)
+            if new_seg.soak_duration_s is not None:
+                new_seg.soak_duration_s = float(new_soak) * 60.0
             if abs(new_soak - seg.soak_min) > 1e-9:
                 adjusted_rows.add(idx)
 
@@ -581,6 +601,7 @@ def scale_profile(
         workpiece=copy.deepcopy(eff_spec),
         scaling_policy=copy.deepcopy(eff_policy),
         gain_profiles=copy.deepcopy(getattr(base, "gain_profiles", [])),
+        carburizing=copy.deepcopy(getattr(base, "carburizing", None)),
     )
     # Validação final (garante que valores ajustados respeitam limites absolutos).
     eff_profile.validated()

@@ -27,6 +27,10 @@ class FaultCode(str, Enum):
     THERMAL_RUNAWAY = "THERMAL_RUNAWAY"
     OVERTEMP = "OVERTEMP"
     COMM_LOSS = "COMM_LOSS"
+    PROCESS_DEVIATION = "PROCESS_DEVIATION"
+    LOAD_TEMP_DEVIATION = "LOAD_TEMP_DEVIATION"
+    SENSOR_LAG = "SENSOR_LAG"
+    RUNAWAY_RATE = "RUNAWAY_RATE"
 
 
 FAULT_DESCRIPTIONS_PT: dict[str, str] = {
@@ -38,6 +42,10 @@ FAULT_DESCRIPTIONS_PT: dict[str, str] = {
     FaultCode.THERMAL_RUNAWAY.value: "Runaway térmico (subida com aquecedor desligado)",
     FaultCode.OVERTEMP.value: "Sobretemperatura",
     FaultCode.COMM_LOSS.value: "Perda de comunicação com o controlador",
+    FaultCode.PROCESS_DEVIATION.value: "Desvio térmico crítico do processo (cementação/patamar)",
+    FaultCode.LOAD_TEMP_DEVIATION.value: "Delta T controle×carga acima do limite (delta_t_max)",
+    FaultCode.SENSOR_LAG.value: "Atraso excessivo do sensor/termopar de carga",
+    FaultCode.RUNAWAY_RATE.value: "Runaway térmico por taxa dPV/dt excessiva",
 }
 
 
@@ -45,6 +53,9 @@ FAULT_DESCRIPTIONS_PT: dict[str, str] = {
 class SensorReading:
     temp_c: float = math.nan
     fault: str | None = None  # None | "open" | "short" | "comm"
+    # Canal auxiliar/carga (multiponto) — opcional; None/NaN quando ausente.
+    aux_temp_c: float | None = None
+    aux_fault: str | None = None
 
 
 @dataclass
