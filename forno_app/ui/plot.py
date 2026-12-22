@@ -104,6 +104,10 @@ class FurnacePlot(QWidget):
     def markers(self) -> list[tuple[float, str]]:
         return list(self._markers)
 
+    @property
+    def has_samples(self) -> bool:
+        return bool(self._t)
+
     def set_profile(self, profile) -> None:
         """Calcula as faixas sombreadas de tolerância dos patamares do perfil."""
         bands: list[tuple[float, float, float, float]] = []

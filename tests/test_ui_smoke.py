@@ -750,6 +750,9 @@ class UiSmokeTests(unittest.TestCase):
             "section_manual",
             "section_log",
             "section_cad",
+            "section_geom_advanced",
+            "section_cad_options",
+            "section_material_shortcuts",
         ):
             self.assertTrue(hasattr(w, attr), attr)
         # Seções avançadas começam recolhidas; conexão/perfil/peça começam abertas.
@@ -759,6 +762,9 @@ class UiSmokeTests(unittest.TestCase):
         self.assertFalse(w.section_log.is_expanded())
         self.assertTrue(w.section_workpiece.is_expanded())
         self.assertTrue(w.section_cad.is_expanded())
+        self.assertFalse(w.section_geom_advanced.is_expanded())
+        self.assertFalse(w.section_cad_options.is_expanded())
+        self.assertFalse(w.section_material_shortcuts.is_expanded())
         self.assertTrue(w.section_connection.content.isVisible())
 
         w.section_connection.toggle_button.click()
@@ -780,6 +786,88 @@ class UiSmokeTests(unittest.TestCase):
         w.section_log.toggle()
         self.app.processEvents()
         self.assertFalse(w.section_log.is_expanded())
+
+    def test_overview_viewport_and_on_demand_telemetry_and_editor(self) -> None:
+        w = self.window
+        # Estado padrão: viewport na visão geral, sem telemetria exposta.
+        self.assertEqual(w._current_view(), "overview")
+        self.assertIs(w.view_stack.currentWidget(), w.overview_page)
+        self.assertTrue(w.overview_btn.isChecked())
+        self.assertFalse(w.telemetry_btn.isVisible())
+        self.assertTrue(w.editor_btn.isEnabled())
+
+        # Visão geral mostra material/aplicação/densidade, processo e preview do ciclo.
+        material = w.overview_material_label.text()
+        self.assertIn("Liga:", material)
+        self.assertIn(w._current_material(), material)
+        self.assertIn("Aeronáutica (alumínio)", material)
+        self.assertIn("Densidade nominal", material)
+        self.assertIn("Perfis cadastrados", material)
+        profile = w.current_profile()
+        self.assertIsNotNone(profile)
+        assert profile is not None
+        summary = w.profile_summary.text()
+        self.assertIn(profile.name, summary)
+        self.assertIn("°C/h", summary)
+        self.assertTrue(w.overview_description_label.text().strip())
+        self.assertGreater(len(w.overview_plot.points), 0)
+        self.assertIn("Curva teórica", w.overview_preview_caption.text())
+
+        # Trocar a liga atualiza o cartão de material (grupo naval e densidade nominal).
+        w.geom_material_combo.setCurrentText("Monel_K-500")
+        self.app.processEvents()
+        material = w.overview_material_label.text()
+        self.assertIn("Monel_K-500", material)
+        self.assertIn("Naval (ligas marítimas)", material)
+        self.assertIn("8440", material)
+
+        # Telemetria só aparece quando há contexto (conexão/execução/dados).
+        w.connect_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._connected, 5.0), w.conn_status_label.text())
+        self.assertTrue(_wait(self.app, lambda: w.telemetry_btn.isVisible(), 2.0))
+        self.assertEqual(w._current_view(), "overview")
+        w.telemetry_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "telemetry")
+        self.assertIs(w.view_stack.currentWidget(), w.telemetry_page)
+        self.assertTrue(w.telemetry_btn.isChecked())
+        self.assertTrue(w.plot.isVisible())
+
+        # Editor acionado por botão; em ciclo ativo fica indisponível e sai de cena.
+        w.editor_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "editor")
+        self.assertIs(w.view_stack.currentWidget(), w.editor_page)
+        self.assertTrue(w.editor_btn.isChecked())
+        try:
+            w._current_state = "RAMP"
+            w._refresh_controls()
+            self.app.processEvents()
+            self.assertFalse(w.editor_btn.isEnabled())
+            self.assertNotEqual(w._current_view(), "editor")
+            w._show_view("editor")
+            self.app.processEvents()
+            self.assertNotEqual(w._current_view(), "editor")
+        finally:
+            w._current_state = "IDLE"
+            w._refresh_controls()
+            self.app.processEvents()
+
+        # Voltar à visão geral restaura o preview e oculta a telemetria da tela.
+        w.overview_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "overview")
+        self.assertIs(w.view_stack.currentWidget(), w.overview_page)
+        self.assertTrue(w.overview_btn.isChecked())
+        self.assertFalse(w.telemetry_btn.isChecked())
+
+        # Sem conexão e sem dados, a telemetria deixa de ser oferecida.
+        w.connect_btn.click()
+        self.assertTrue(_wait(self.app, lambda: not w._connected, 5.0), w.conn_status_label.text())
+        w.plot.clear()
+        w._refresh_view_controls()
+        self.app.processEvents()
+        self.assertFalse(w.telemetry_btn.isVisible())
 
     def test_profile_editor_loads_and_validates_saved_profile(self) -> None:
         from forno_app.core.profile import Profile

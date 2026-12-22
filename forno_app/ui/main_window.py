@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import math
 import time
+from html import escape as html_escape
 from pathlib import Path
 from typing import Any
 
@@ -31,8 +32,8 @@ from PySide6.QtWidgets import (
     QSlider,
     QSpinBox,
     QSplitter,
+    QStackedWidget,
     QStatusBar,
-    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -53,6 +54,7 @@ from ..core.geometry import (
     WorkpieceSpec,
     group_materials_by_application,
     known_material_density_kg_m3,
+    material_application_label,
     normalize_material_key,
 )
 from ..core.load_profiles import resolve_load_tuning
@@ -93,7 +95,7 @@ from .cad_worker import CadLoadWorker
 from .collapsible import CollapsibleSection
 from .icon import app_icon
 from .plot import FurnacePlot, format_clock
-from .profile_editor import ProfileEditorWidget
+from .profile_editor import PreviewPlot, ProfileEditorWidget
 from .worker import EngineWorker
 
 APP_TITLE = "Forno Rampa/Patamar — Controlador PID"
@@ -213,16 +215,16 @@ class MainWindow(QMainWindow):
         root_layout.addWidget(self.splitter)
 
         # ----- painel esquerdo (rolável) -------------------------------------
-        left_scroll = QScrollArea(self)
-        left_scroll.setWidgetResizable(True)
-        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        left_scroll.setMinimumWidth(330)
-        left_scroll.setMaximumWidth(480)
+        self.left_scroll = QScrollArea(self)
+        self.left_scroll.setWidgetResizable(True)
+        self.left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.left_scroll.setMinimumWidth(330)
+        self.left_scroll.setMaximumWidth(480)
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
         left_layout.setContentsMargins(4, 4, 4, 4)
         left_layout.setSpacing(6)
-        left_scroll.setWidget(left_panel)
+        self.left_scroll.setWidget(left_panel)
 
         # ---- Grupo: conexão ---------------------------------------------------
         conn_layout = QGridLayout()
@@ -383,15 +385,11 @@ class MainWindow(QMainWindow):
         self.profile_reload_btn.clicked.connect(lambda: self._load_profiles())
         self.profile_edit_btn = QPushButton("Editar no editor")
         self.profile_edit_btn.clicked.connect(self._on_edit_selected_profile)
-        self.profile_summary = QLabel("—")
-        self.profile_summary.setWordWrap(True)
-        self.profile_summary.setStyleSheet("color: #495057; font-size: 11px;")
         profile_layout.addWidget(self.profile_method_label, 0, 0, 1, 2)
         profile_layout.addWidget(method_row, 1, 0, 1, 2)
         profile_layout.addWidget(self.profile_combo, 2, 0, 1, 2)
         profile_layout.addWidget(self.profile_reload_btn, 3, 0)
         profile_layout.addWidget(self.profile_edit_btn, 3, 1)
-        profile_layout.addWidget(self.profile_summary, 4, 0, 1, 2)
         left_layout.addWidget(profile_box)
 
         # ---- Grupo: peça / geometria e massa ----------------------------------
@@ -414,6 +412,8 @@ class MainWindow(QMainWindow):
         self._configure_compact_combo(self.geom_material_combo, 10)
         # Alias para compatibilidade com código que consultava o campo de texto.
         self.geom_material_edit = self.geom_material_combo.lineEdit()
+        # Atalhos de liga ficam em uma subseção recolhível para manter o painel
+        # lateral enxuto; o combo editável acima continua sempre acessível.
         self.geom_material_shortcuts_host = QWidget()
         self.geom_material_shortcuts_layout = QVBoxLayout(self.geom_material_shortcuts_host)
         self.geom_material_shortcuts_layout.setContentsMargins(0, 0, 0, 0)
@@ -426,6 +426,15 @@ class MainWindow(QMainWindow):
         self.geom_material_buttons_grid.setHorizontalSpacing(4)
         self.geom_material_buttons_grid.setVerticalSpacing(3)
         self.geom_material_shortcuts_layout.addLayout(self.geom_material_buttons_grid)
+        shortcuts_layout = QVBoxLayout()
+        self.section_material_shortcuts = CollapsibleSection(
+            "Atalhos de ligas por aplicação",
+            layout=shortcuts_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="material_shortcuts",
+        )
+        shortcuts_layout.addWidget(self.geom_material_shortcuts_host)
         self.geom_type_combo = QComboBox()
         self._configure_compact_combo(self.geom_type_combo, 10)
         for key in GEOMETRY_TYPES:
@@ -480,14 +489,6 @@ class MainWindow(QMainWindow):
         self.geom_delay_per_in_spin.setSuffix(" min/in")
         self.geom_delay_per_in_spin.setValue(0.0)
         self.geom_scale_check = QCheckBox("Escalonar perfil pela geometria/massa")
-        self.geom_info_label = QLabel("—")
-        self.geom_info_label.setWordWrap(True)
-        self.geom_info_label.setStyleSheet("color: #495057; font-size: 11px;")
-        self.geom_preview_label = QLabel("—")
-        self.geom_preview_label.setWordWrap(True)
-        self.geom_preview_label.setTextFormat(Qt.TextFormat.RichText)
-        self.geom_preview_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
 
         # ---- subgrupo CAD (STL/STEP/DXF/SVG) ----------------------------------
         cad_layout = QGridLayout()
@@ -559,56 +560,72 @@ class MainWindow(QMainWindow):
         self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
         self.geom_cad_preview = CadPreviewWidget()
 
+        cad_options_layout = QGridLayout()
+        self.section_cad_options = CollapsibleSection(
+            "Opções CAD (unidade, extrusão, fator e corpo)",
+            layout=cad_options_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="cad_options",
+        )
+        cad_options_layout.addWidget(QLabel("Unidade de entrada:"), 0, 0)
+        cad_options_layout.addWidget(self.geom_cad_unit_combo, 0, 1)
+        cad_options_layout.addWidget(QLabel("Extrusão (2D, mm):"), 1, 0)
+        cad_options_layout.addWidget(self.geom_cad_ext_spin, 1, 1)
+        cad_options_layout.addWidget(QLabel("Fator forma seção:"), 2, 0)
+        cad_options_layout.addWidget(self.geom_cad_factor_spin, 2, 1)
+        cad_options_layout.addWidget(self.geom_cad_body_label, 3, 0)
+        cad_options_layout.addWidget(self.geom_cad_body_combo, 3, 1)
         cad_layout.addLayout(cad_buttons, 0, 0, 1, 2)
         cad_layout.addWidget(self.geom_cad_file_label, 1, 0, 1, 2)
-        cad_layout.addWidget(QLabel("Unidade de entrada:"), 2, 0)
-        cad_layout.addWidget(self.geom_cad_unit_combo, 2, 1)
-        cad_layout.addWidget(QLabel("Extrusão (2D, mm):"), 3, 0)
-        cad_layout.addWidget(self.geom_cad_ext_spin, 3, 1)
-        cad_layout.addWidget(QLabel("Fator forma seção:"), 4, 0)
-        cad_layout.addWidget(self.geom_cad_factor_spin, 4, 1)
-        cad_layout.addWidget(self.geom_cad_body_label, 5, 0)
-        cad_layout.addWidget(self.geom_cad_body_combo, 5, 1)
-        cad_layout.addWidget(self.geom_cad_origin_label, 6, 0, 1, 2)
-        cad_layout.addWidget(self.geom_cad_summary_label, 7, 0, 1, 2)
-        cad_layout.addWidget(self.geom_cad_preview, 8, 0, 1, 2)
+        cad_layout.addWidget(self.geom_cad_origin_label, 2, 0, 1, 2)
+        cad_layout.addWidget(self.geom_cad_summary_label, 3, 0, 1, 2)
+        cad_layout.addWidget(self.section_cad_options, 4, 0, 1, 2)
+        cad_layout.addWidget(self.geom_cad_preview, 5, 0, 1, 2)
         self._cad_body_row_visible = False
         self.geom_cad_body_label.setVisible(False)
         self.geom_cad_body_combo.setVisible(False)
 
+        advanced_layout = QGridLayout()
+        self.section_geom_advanced = CollapsibleSection(
+            "Parâmetros avançados (paredes, volume, patamares)",
+            layout=advanced_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="geom_advanced",
+        )
+        advanced_layout.addWidget(QLabel("Diâmetro interno (tubo):"), 0, 0)
+        advanced_layout.addWidget(self.geom_diam_int_spin, 0, 1)
+        advanced_layout.addWidget(QLabel("Largura (bloco, 0=diâm.):"), 1, 0)
+        advanced_layout.addWidget(self.geom_width_spin, 1, 1)
+        advanced_layout.addWidget(QLabel("Altura (bloco, 0=diâm.):"), 2, 0)
+        advanced_layout.addWidget(self.geom_height_spin, 2, 1)
+        advanced_layout.addWidget(QLabel("Volume (custom):"), 3, 0)
+        advanced_layout.addWidget(self.geom_volume_spin, 3, 1)
+        advanced_layout.addWidget(QLabel("Espessura seção (0=auto):"), 4, 0)
+        advanced_layout.addWidget(self.geom_thick_spin, 4, 1)
+        advanced_layout.addWidget(QLabel("Patamar base:"), 5, 0)
+        advanced_layout.addWidget(self.geom_soak_base_spin, 5, 1)
+        advanced_layout.addWidget(QLabel("Adicional por pol.:"), 6, 0)
+        advanced_layout.addWidget(self.geom_soak_per_in_spin, 6, 1)
+        advanced_layout.addWidget(QLabel("Atraso por pol.:"), 7, 0)
+        advanced_layout.addWidget(self.geom_delay_per_in_spin, 7, 1)
         geom_layout.addWidget(QLabel("Liga:"), 0, 0)
         geom_layout.addWidget(self.geom_material_combo, 0, 1)
-        geom_layout.addWidget(self.geom_material_shortcuts_host, 1, 0, 1, 2)
+        geom_layout.addWidget(self.section_material_shortcuts, 1, 0, 1, 2)
         geom_layout.addWidget(QLabel("Geometria:"), 2, 0)
         geom_layout.addWidget(self.geom_type_combo, 2, 1)
         geom_layout.addWidget(QLabel("Diâmetro / lado A:"), 3, 0)
         geom_layout.addWidget(self.geom_diam_spin, 3, 1)
-        geom_layout.addWidget(QLabel("Diâmetro interno (tubo):"), 4, 0)
-        geom_layout.addWidget(self.geom_diam_int_spin, 4, 1)
-        geom_layout.addWidget(QLabel("Comprimento / lado B:"), 5, 0)
-        geom_layout.addWidget(self.geom_len_spin, 5, 1)
-        geom_layout.addWidget(QLabel("Largura (bloco, 0=diâm.):"), 6, 0)
-        geom_layout.addWidget(self.geom_width_spin, 6, 1)
-        geom_layout.addWidget(QLabel("Altura (bloco, 0=diâm.):"), 7, 0)
-        geom_layout.addWidget(self.geom_height_spin, 7, 1)
-        geom_layout.addWidget(QLabel("Volume (custom):"), 8, 0)
-        geom_layout.addWidget(self.geom_volume_spin, 8, 1)
-        geom_layout.addWidget(QLabel("Espessura seção (0=auto):"), 9, 0)
-        geom_layout.addWidget(self.geom_thick_spin, 9, 1)
-        geom_layout.addWidget(QLabel("Densidade:"), 10, 0)
-        geom_layout.addWidget(self.geom_density_spin, 10, 1)
-        geom_layout.addWidget(QLabel("Massa (0=calculada):"), 11, 0)
-        geom_layout.addWidget(self.geom_mass_spin, 11, 1)
-        geom_layout.addWidget(QLabel("Patamar base:"), 12, 0)
-        geom_layout.addWidget(self.geom_soak_base_spin, 12, 1)
-        geom_layout.addWidget(QLabel("Adicional por pol.:"), 13, 0)
-        geom_layout.addWidget(self.geom_soak_per_in_spin, 13, 1)
-        geom_layout.addWidget(QLabel("Atraso por pol.:"), 14, 0)
-        geom_layout.addWidget(self.geom_delay_per_in_spin, 14, 1)
-        geom_layout.addWidget(cad_box, 15, 0, 1, 2)
-        geom_layout.addWidget(self.geom_scale_check, 16, 0, 1, 2)
-        geom_layout.addWidget(self.geom_info_label, 17, 0, 1, 2)
-        geom_layout.addWidget(self.geom_preview_label, 18, 0, 1, 2)
+        geom_layout.addWidget(QLabel("Comprimento / lado B:"), 4, 0)
+        geom_layout.addWidget(self.geom_len_spin, 4, 1)
+        geom_layout.addWidget(QLabel("Densidade:"), 5, 0)
+        geom_layout.addWidget(self.geom_density_spin, 5, 1)
+        geom_layout.addWidget(QLabel("Massa (0=calculada):"), 6, 0)
+        geom_layout.addWidget(self.geom_mass_spin, 6, 1)
+        geom_layout.addWidget(self.section_geom_advanced, 7, 0, 1, 2)
+        geom_layout.addWidget(cad_box, 8, 0, 1, 2)
+        geom_layout.addWidget(self.geom_scale_check, 9, 0, 1, 2)
         left_layout.addWidget(geom_box)
         self._geom_widgets = [
             self.geom_material_combo,
@@ -851,16 +868,16 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(log_box)
 
         left_layout.addStretch(1)
-        self.splitter.addWidget(left_scroll)
+        self.splitter.addWidget(self.left_scroll)
 
-        # ----- painel direito --------------------------------------------------
+        # ----- viewport (material/processo, telemetria e editor sob demanda) ---
         right = QWidget()
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(6)
         self.splitter.addWidget(right)
 
-        # Banner de falha (oculto quando não há falha)
+        # Banner de falha (oculto quando não há falha; visível em qualquer view)
         self.fault_banner = QLabel("")
         self.fault_banner.setWordWrap(True)
         self.fault_banner.setStyleSheet(
@@ -869,7 +886,146 @@ class MainWindow(QMainWindow):
         self.fault_banner.setVisible(False)
         right_layout.addWidget(self.fault_banner)
 
-        # Barra de telemetria
+        # Barra de navegação do viewport: visão geral sempre acessível,
+        # telemetria só aparece quando há backend/dados e o editor é aberto
+        # sob demanda por botão.
+        view_bar = QHBoxLayout()
+        view_bar.setContentsMargins(0, 0, 0, 0)
+        view_bar.setSpacing(6)
+        view_caption = QLabel("Viewport:")
+        view_caption.setStyleSheet("color: #495057; font-size: 11px; font-weight: bold;")
+        view_bar.addWidget(view_caption)
+        view_bar.addStretch(1)
+        view_btn_style = (
+            "QPushButton {"
+            " padding: 5px 10px; border: 1px solid #ced4da; border-radius: 4px;"
+            " background-color: #f8f9fa; color: #343a40;"
+            "}"
+            "QPushButton:hover { background-color: #e7f5ff; }"
+            "QPushButton:checked { background-color: #1971c2; color: white;"
+            " border-color: #1971c2; font-weight: bold; }"
+            "QPushButton:disabled { color: #adb5bd; background-color: #f1f3f5; }"
+        )
+        self.view_button_group = QButtonGroup(self)
+        self.view_button_group.setExclusive(True)
+        self.view_buttons: dict[str, QPushButton] = {}
+        for key, label, tip in (
+            ("overview", "Visão geral", "Material selecionado, processo, peça e preview geral do ciclo."),
+            ("telemetry", "Telemetria", "Painel de telemetria e gráfico ao vivo do ciclo."),
+            ("editor", "Editor de perfis", "Abre o editor de perfis e a prévia da curva teórica."),
+        ):
+            btn = QPushButton(label)
+            btn.setCheckable(True)
+            btn.setStyleSheet(view_btn_style)
+            btn.setToolTip(tip)
+            btn.clicked.connect(lambda _checked=False, view=key: self._show_view(view))
+            self.view_button_group.addButton(btn)
+            view_bar.addWidget(btn)
+            self.view_buttons[key] = btn
+        self.overview_btn = self.view_buttons["overview"]
+        self.telemetry_btn = self.view_buttons["telemetry"]
+        self.editor_btn = self.view_buttons["editor"]
+        self.overview_btn.setChecked(True)
+        self.telemetry_btn.setVisible(False)
+        self._current_view_name = "overview"
+        right_layout.addLayout(view_bar)
+
+        # ----- página 0: visão geral (viewport de material e processo) --------
+        self.overview_page = QScrollArea(self)
+        self.overview_page.setWidgetResizable(True)
+        self.overview_page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.overview_content = QWidget()
+        overview_layout = QVBoxLayout(self.overview_content)
+        overview_layout.setContentsMargins(8, 8, 8, 8)
+        overview_layout.setSpacing(8)
+
+        summary_grid = QGridLayout()
+        summary_grid.setHorizontalSpacing(8)
+        summary_grid.setVerticalSpacing(8)
+        summary_grid.setColumnStretch(0, 1)
+        summary_grid.setColumnStretch(1, 1)
+
+        material_box = QGroupBox("Material selecionado")
+        material_layout = QVBoxLayout(material_box)
+        self.overview_material_label = QLabel("—")
+        self.overview_material_label.setWordWrap(True)
+        self.overview_material_label.setTextFormat(Qt.TextFormat.RichText)
+        self.overview_material_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.overview_material_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        material_layout.addWidget(self.overview_material_label)
+        summary_grid.addWidget(material_box, 0, 0)
+
+        process_box = QGroupBox("Processo selecionado")
+        process_layout = QVBoxLayout(process_box)
+        self.profile_summary = QLabel("—")
+        self.profile_summary.setWordWrap(True)
+        self.profile_summary.setTextFormat(Qt.TextFormat.RichText)
+        self.profile_summary.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.profile_summary.setStyleSheet("color: #495057; font-size: 11px;")
+        self.overview_description_caption = QLabel("Descrição, norma e avisos de segurança:")
+        self.overview_description_caption.setStyleSheet(
+            "color: #868e96; font-size: 10px; font-weight: bold; padding-top: 4px;"
+        )
+        self.overview_description_label = QLabel(
+            "Selecione um perfil para ver as instruções do processo."
+        )
+        self.overview_description_label.setWordWrap(True)
+        self.overview_description_label.setTextFormat(Qt.TextFormat.RichText)
+        self.overview_description_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.overview_description_label.setStyleSheet("color: #495057; font-size: 11px;")
+        process_layout.addWidget(self.profile_summary)
+        process_layout.addWidget(self.overview_description_caption)
+        process_layout.addWidget(self.overview_description_label)
+        summary_grid.addWidget(process_box, 0, 1)
+        overview_layout.addLayout(summary_grid)
+
+        preview_box = QGroupBox("Preview geral do ciclo")
+        preview_layout = QVBoxLayout(preview_box)
+        self.overview_preview_caption = QLabel(
+            "Selecione um perfil para ver a curva teórica do ciclo."
+        )
+        self.overview_preview_caption.setWordWrap(True)
+        self.overview_preview_caption.setTextFormat(Qt.TextFormat.RichText)
+        self.overview_preview_caption.setStyleSheet("color: #495057; font-size: 11px;")
+        self.overview_plot = PreviewPlot(None, self)
+        self.overview_plot.setMinimumHeight(280)
+        preview_layout.addWidget(self.overview_preview_caption)
+        preview_layout.addWidget(self.overview_plot, 1)
+        overview_layout.addWidget(preview_box, 1)
+
+        piece_box = QGroupBox("Peça e escalonamento")
+        piece_layout = QVBoxLayout(piece_box)
+        self.geom_info_label = QLabel("—")
+        self.geom_info_label.setWordWrap(True)
+        self.geom_info_label.setTextFormat(Qt.TextFormat.RichText)
+        self.geom_info_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.geom_info_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_preview_label = QLabel("—")
+        self.geom_preview_label.setWordWrap(True)
+        self.geom_preview_label.setTextFormat(Qt.TextFormat.RichText)
+        self.geom_preview_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        piece_layout.addWidget(self.geom_info_label)
+        piece_layout.addWidget(self.geom_preview_label)
+        overview_layout.addWidget(piece_box)
+        overview_layout.addStretch(1)
+        self.overview_page.setWidget(self.overview_content)
+
+        # ----- página 1: telemetria (contextual, acionada por botão) ----------
+        self.telemetry_page = QWidget()
+        telemetry_layout = QVBoxLayout(self.telemetry_page)
+        telemetry_layout.setContentsMargins(4, 4, 4, 4)
+        telemetry_layout.setSpacing(6)
         telem_box = QGroupBox("Telemetria")
         telem_layout = QGridLayout(telem_box)
         telem_layout.setHorizontalSpacing(12)
@@ -905,30 +1061,30 @@ class MainWindow(QMainWindow):
             telem_layout.addWidget(val, row + 1, col)
             self._telem_value_labels[key] = val
             telem_layout.setColumnStretch(col, 1)
-        right_layout.addWidget(telem_box)
+        telemetry_layout.addWidget(telem_box)
 
-        # Abas: tempo real / perfis
-        self.tabs = QTabWidget()
-        live_tab = QWidget()
-        live_layout = QVBoxLayout(live_tab)
-        live_layout.setContentsMargins(4, 4, 4, 4)
         self.plot = FurnacePlot()
-        live_layout.addWidget(self.plot, 1)
+        telemetry_layout.addWidget(self.plot, 1)
         legend = QLabel(
             "Gráfico: PV (laranja) • SP (azul tracejado) • Duty (verde, eixo direito). "
             "Roda do mouse: zoom • Arraste: deslocar • Duplo clique: acompanhar ao vivo."
         )
         legend.setWordWrap(True)
         legend.setStyleSheet("color: #868e96; font-size: 11px;")
-        live_layout.addWidget(legend)
-        self.tabs.addTab(live_tab, "Tempo real")
+        telemetry_layout.addWidget(legend)
 
+        # ----- página 2: editor de perfis (contextual, acionado por botão) ----
         self.editor = ProfileEditorWidget(self.profile_store)
-        editor_scroll = QScrollArea()
-        editor_scroll.setWidgetResizable(True)
-        editor_scroll.setWidget(self.editor)
-        self.tabs.addTab(editor_scroll, "Editor de perfis")
-        right_layout.addWidget(self.tabs, 1)
+        self.editor_page = QScrollArea()
+        self.editor_page.setWidgetResizable(True)
+        self.editor_page.setWidget(self.editor)
+
+        self.view_stack = QStackedWidget()
+        self.view_stack.addWidget(self.overview_page)
+        self.view_stack.addWidget(self.telemetry_page)
+        self.view_stack.addWidget(self.editor_page)
+        self.view_stack.setCurrentIndex(0)
+        right_layout.addWidget(self.view_stack, 1)
 
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
@@ -943,6 +1099,57 @@ class MainWindow(QMainWindow):
         self.setStatusBar(QStatusBar(self))
         self._quit_shortcut = QShortcut(QKeySequence("Ctrl+Q"), self)
         self._quit_shortcut.activated.connect(self.close)
+
+    # ---- navegação do viewport -------------------------------------------------
+    def _telemetry_context_available(self) -> bool:
+        """Telemetria só aparece quando há conexão, ciclo ativo/falha ou histórico."""
+        if getattr(self, "_connected", False):
+            return True
+        if getattr(self, "_current_state", FurnaceState.IDLE.value) not in (
+            FurnaceState.IDLE.value,
+            FurnaceState.DONE.value,
+        ):
+            return True
+        plot = getattr(self, "plot", None)
+        return bool(getattr(plot, "has_samples", False))
+
+    def _current_view(self) -> str:
+        return getattr(self, "_current_view_name", "overview")
+
+    def _show_view(self, name: str) -> None:
+        pages = {
+            "overview": self.overview_page,
+            "telemetry": self.telemetry_page,
+            "editor": self.editor_page,
+        }
+        if name not in pages:
+            name = "overview"
+        state = getattr(self, "_current_state", FurnaceState.IDLE.value)
+        idle_like = state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
+        if name == "telemetry" and not self._telemetry_context_available():
+            name = "overview"
+        elif name == "editor" and not idle_like:
+            name = "telemetry" if self._telemetry_context_available() else "overview"
+        self._current_view_name = name
+        self.view_stack.setCurrentWidget(pages[name])
+        for key, button in self.view_buttons.items():
+            button.setChecked(key == name)
+
+    def _refresh_view_controls(self) -> None:
+        if not hasattr(self, "view_stack"):
+            return
+        telemetry_available = self._telemetry_context_available()
+        self.telemetry_btn.setVisible(telemetry_available)
+        idle_like = self._current_state in (
+            FurnaceState.IDLE.value,
+            FurnaceState.DONE.value,
+        )
+        self.editor_btn.setEnabled(idle_like)
+        if self._current_view() == "telemetry" and not telemetry_available:
+            self._show_view("overview")
+        elif self._current_view() == "editor" and not idle_like:
+            # Ciclo ativo: sai do editor para o contexto operacional.
+            self._show_view("telemetry" if telemetry_available else "overview")
 
     @staticmethod
     def _configure_compact_combo(combo: QComboBox, min_chars: int = 8) -> None:
@@ -1650,6 +1857,7 @@ class MainWindow(QMainWindow):
             return
         idle_like = self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
         has_cad = self._has_cad_piece()
+        self.geom_cad_preview.setVisible(has_cad)
         self.geom_cad_remove_btn.setVisible(bool(has_cad or self._cad_loading))
         if self._cad_loading:
             for widget in self._geom_cad_widgets:
@@ -2227,6 +2435,9 @@ class MainWindow(QMainWindow):
         if profile is None:
             self.geom_info_label.setText("—")
             self.geom_preview_label.setText("—")
+            self._render_overview_material(None)
+            self._render_overview_process(None)
+            self._render_overview_preview(None)
             self._render_carburizing_panel(None)
             self._refresh_cad_control_states()
             return
@@ -2277,6 +2488,9 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             self.geom_preview_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
             self.geom_preview_label.setText(f"Prévia indisponível: {exc}")
+            self._render_overview_material(profile)
+            self._render_overview_process(profile)
+            self._render_overview_preview(None)
             self._refresh_cad_control_states()
             return
 
@@ -2325,8 +2539,99 @@ class MainWindow(QMainWindow):
         lines.append(f"<b>Tempo total estimado (fases controladas): {format_duration_pt(result.total_duration_s)}</b>")
         self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
         self.geom_preview_label.setText("<br>".join(lines))
+        self._render_overview_material(profile)
+        self._render_overview_process(profile)
+        self._render_overview_preview(profile, result)
         self._render_carburizing_panel(profile)
         self._refresh_cad_control_states()
+
+    def _render_overview_material(self, profile: Profile | None = None) -> None:
+        """Cartão de material selecionado no viewport (liga, aplicação, densidade e perfis)."""
+        if not hasattr(self, "overview_material_label"):
+            return
+        if profile is None:
+            profile = self.current_profile()
+        material = self._current_material()
+        app_label = material_application_label(material)
+        nominal = known_material_density_kg_m3(material)
+        used = float(self.geom_density_spin.value())
+        lines = [
+            f"<b>Liga:</b> {html_escape(material)}",
+            f"<span style='color:#1971c2;'><b>{html_escape(app_label)}</b></span>",
+        ]
+        if nominal is None:
+            lines.append("Densidade nominal: liga personalizada (não tabelada)")
+            lines.append(f"Densidade em uso: {used:g} kg/m³")
+        else:
+            lines.append(f"Densidade nominal: {nominal:g} kg/m³")
+            if abs(used - nominal) > 0.5:
+                lines.append(
+                    f"<span style='color:#e8590c;'>Densidade em uso: {used:g} kg/m³ (ajustada)</span>"
+                )
+            else:
+                lines.append(f"Densidade em uso: {used:g} kg/m³")
+        matching = [
+            item
+            for item in getattr(self, "_profile_catalog", [])
+            if self._profile_matches_material(item["profile"], material)
+        ]
+        if matching:
+            names = [str(item["name"]) for item in matching]
+            shown = "; ".join(names[:3])
+            if len(names) > 3:
+                shown += f" (+{len(names) - 3})"
+            lines.append(f"Perfis cadastrados: {len(names)} — {html_escape(shown)}")
+            self.overview_material_label.setToolTip("\n".join(names))
+        else:
+            lines.append("Nenhum perfil cadastrado para esta liga.")
+            self.overview_material_label.setToolTip("")
+        if profile is not None:
+            lines.append(f"Perfil selecionado: <b>{html_escape(profile.name)}</b>")
+        else:
+            lines.append("Perfil selecionado: nenhum")
+        self.overview_material_label.setText("<br>".join(lines))
+
+    def _render_overview_process(self, profile: Profile | None) -> None:
+        """Descrição/normas e avisos do processo selecionado no viewport."""
+        if not hasattr(self, "overview_description_label"):
+            return
+        if profile is None:
+            self.overview_description_label.setText(
+                "Selecione um perfil para ver as instruções do processo."
+            )
+            self.overview_description_label.setToolTip("")
+            return
+        description = (profile.description or "").strip()
+        if not description:
+            description = "Sem descrição cadastrada para este perfil."
+        self.overview_description_label.setText(html_escape(description).replace("\n", "<br>"))
+        self.overview_description_label.setToolTip(description)
+
+    def _render_overview_preview(self, profile: Profile | None, result: Any = None) -> None:
+        """Preview geral do ciclo no viewport (curva teórica já escalonada)."""
+        if not hasattr(self, "overview_plot"):
+            return
+        if profile is None:
+            self.overview_plot.set_profile(None)
+            self.overview_preview_caption.setText(
+                "Selecione um perfil para ver a curva teórica do ciclo."
+            )
+            return
+        shown = profile
+        adjusted: list[int] = []
+        if result is not None and hasattr(result, "profile"):
+            shown = result.profile
+            adjusted = list(getattr(result, "adjusted_segments", []) or [])
+        self.overview_plot.set_profile(shown, adjusted_segments=adjusted)
+        bits = [f"Curva teórica de <b>{html_escape(profile.name)}</b>"]
+        if adjusted:
+            bits.append(f"{len(adjusted)} segmento(s) ajustado(s) pela geometria/massa")
+        elif getattr(getattr(shown, "scaling_policy", None), "enabled", False):
+            bits.append("escalonamento ativo sem alterações")
+        else:
+            bits.append("sem escalonamento")
+        bits.append(f"T<sub>máx</sub> {profile.max_temp_c:g} °C")
+        self.overview_preview_caption.setText(" • ".join(bits) + ".")
 
     @Slot(int)
     def _on_profile_selected(self, _index: int) -> None:
@@ -2338,6 +2643,9 @@ class MainWindow(QMainWindow):
                 self.geom_info_label.setText("—")
                 self.geom_preview_label.setText("—")
                 self.plot.set_profile(None)
+                self._render_overview_material(None)
+                self._render_overview_process(None)
+                self._render_overview_preview(None)
                 self._render_carburizing_panel(None)
             finally:
                 self._loading_geometry = False
@@ -2376,7 +2684,10 @@ class MainWindow(QMainWindow):
         if profile is None:
             return
         self.editor.load_profile(profile)
-        self.tabs.setCurrentIndex(1)
+        if self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value):
+            self._show_view("editor")
+        elif self._current_view() == "editor":
+            self._show_view("overview")
 
     @Slot(object)
     def _on_profile_saved(self, profile: Profile) -> None:
@@ -3182,6 +3493,7 @@ class MainWindow(QMainWindow):
             self.manual_check.blockSignals(False)
             self.manual_slider.setEnabled(False)
             self.manual_spin.setEnabled(False)
+        self._refresh_view_controls()
 
     # ---- recuperação de sessão interrompida -------------------------------------------
     def _check_resume_after_fault_reset(self) -> None:
@@ -3394,7 +3706,7 @@ class MainWindow(QMainWindow):
             except (TypeError, ValueError):
                 pass
             self._load_profiles(select_name=profile.name)
-            self.tabs.setCurrentIndex(1)
+            self._show_view("editor")
             self.statusBar().showMessage(
                 f"Perfil restaurado no editor: {profile.name}. Revise os parâmetros e inicie manualmente.", 12000
             )

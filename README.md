@@ -67,18 +67,27 @@ para desenvolver e validar o controle antes de ligar o forno real.
   no JSON do perfil, reproduzíveis mesmo se o arquivo CAD for movido. O botão
   **Remover CAD** (ou **Cancelar** durante a leitura) descarta a peça importada e
   restaura a geometria manual anterior.
-- **Painel de peça mais limpo**: seções laterais colapsáveis (estado expandido/recolhido
-  lembrado em `QSettings`), combo de liga editável preenchido dinamicamente com os
-  materiais de todos os perfis e atalhos clicáveis para cada liga, ambos **agrupados por
-  aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100), aços ferramenta
-  (AISI D2/H13/O1), aeronáutica — alumínio (AA 2024/6061/7075), aços PH e 300M
-  (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V) — e naval
-  (AA 5083, C70600/C71500, C46400, C95800, duplex 2205, superduplex 2507, 316L, HY-80,
-  HY-100, Monel 400 e Monel K-500); ligas personalizadas/de novos perfis ficam em
-  **Outras ligas / personalizadas**. No combo os
-  cabeçalhos de grupo são itens desabilitados/não selecionáveis, e os mesmos grupos
-  aparecem como títulos no painel de atalhos. Ao escolher uma liga conhecida, a densidade
-  nominal é sugerida automaticamente e continua editável.
+- **Lateral enxuta + viewport de material/processo**: o painel esquerdo mantém apenas
+  os controles essenciais, com seções colapsáveis (estado expandido/recolhido lembrado
+  em `QSettings`), parâmetros avançados da peça (paredes, volume, patamares), atalhos de
+  ligas e opções CAD recolhidos por padrão, deixando os campos básicos de geometria,
+  densidade e massa à vista. A área principal (viewport) abre na **Visão geral** com o
+  material selecionado (liga, aplicação, densidade nominal/em uso e perfis
+  cadastrados), o processo selecionado (etapas, descrição/norma e avisos), a peça com
+  escalonamento e a **prévia geral da curva do ciclo**; ao trocar liga/perfil/peça ou
+  dimensões os cartões e o preview são recalculados. A barra do viewport permite voltar
+  à **Visão geral** a qualquer momento.
+- **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
+  com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
+  **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100),
+  aços ferramenta (AISI D2/H13/O1), aeronáutica — alumínio (AA 2024/6061/7075), aços
+  PH e 300M (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V)
+  — e naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205, superduplex 2507,
+  316L, HY-80, HY-100, Monel 400 e Monel K-500); ligas personalizadas/de novos perfis
+  ficam em **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
+  desabilitados/não selecionáveis, e os mesmos grupos aparecem como títulos no painel
+  de atalhos. Ao escolher uma liga conhecida, a densidade nominal é sugerida
+  automaticamente e continua editável.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
@@ -88,13 +97,19 @@ para desenvolver e validar o controle antes de ligar o forno real.
   compatíveis com a geometria/tamanho informados e ativa o escalonamento pela peça ao
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
   referência/escalonamento.
-- **Editor de perfis** em tabela editável (`nome`, `temp_alvo_c`, `taxa_rampa_c_h`,
-  `patamar_min`, atraso de patamar, ajuste `fixed`/`geometry`, `resfriamento_controlado`,
-  taxa e temperatura final de resfriamento), com validação, prévia da curva teórica,
-  importação/exportação JSON e repositório em `profiles/`.
-- **Telemetria ao vivo**: `PV`, `SP`, `Erro`, `Duty %`, `Estado`, `Tempo restante`,
-  segmento e falha; gráfico PV × SP × Duty com zoom (roda), deslocamento (arraste),
-  duplo clique para voltar ao vivo e marcadores de transição de segmento.
+- **Editor de perfis sob demanda** em tabela editável (`nome`, `temp_alvo_c`,
+  `taxa_rampa_c_h`, `patamar_min`, atraso de patamar, ajuste `fixed`/`geometry`,
+  `resfriamento_controlado`, taxa e temperatura final de resfriamento), com validação,
+  prévia da curva teórica, importação/exportação JSON e repositório em `profiles/`.
+  Abre pelo botão **Editor de perfis** no viewport (ou **Editar no editor** no painel
+  Perfil), habilitado apenas em `IDLE`/`DONE`; em ciclo ativo o viewport volta ao
+  contexto operacional.
+- **Telemetria ao vivo sob demanda**: o botão **Telemetria** só aparece quando há
+  contexto operacional (backend conectado, ciclo ativo/falha ou dados no histórico) e
+  revela `PV`, `SP`, `Erro`, `Duty %`, `Estado`, `Tempo restante`, segmento e falha,
+  além do gráfico PV × SP × Duty com zoom (roda), deslocamento (arraste), duplo clique
+  para voltar ao vivo e marcadores de transição de segmento. O banner de falha fica
+  visível em qualquer página do viewport.
 - **Segurança** com travamento (latch): termopar aberto/curto, `NaN`/fora de faixa,
   sensor congelado sob potência, runaway térmico (overshoot sustentado acima do SP em
   aquecimento/patamar e subida com aquecedor desligado em resfriamento/concluído),
@@ -300,16 +315,19 @@ Fluxo típico:
    passa a operar pelo adaptador `DriverBackend`. Em simulação/replay é possível
    acelerar o tempo simulado (1×, 10×, 30×, 60×) — o worker subdivide o passo para
    manter PID e segurança na mesma resolução de 1 s.
-2. **Perfil**: selecione um perfil em `profiles/`, edite na aba **Editor de perfis**
-   (valide e veja a **Prévia da curva**) ou importe/exporte JSON. No painel **Peça:
-   geometria, massa e escalonamento** informe liga/geometria/dimensões (ou use o
-   `workpiece` do JSON) ou clique em **Importar CAD (STEP/STL/DXF/SVG)** para calcular
-   volume, área superficial, bbox, S/V, massa e seção crítica (unidade de entrada e
-   extrusão 2D configuráveis no subgrupo CAD; o indicador mostra **calculado via CAD**
-   ou **override manual**; use **Remover CAD** para desfazer uma importação). A liga pode
-   ser escolhida no combo (com as ligas separadas por aplicação) ou nos atalhos
-   agrupados por aplicação. Ative o escalonamento e confira a prévia recalculada com o
-   diff e os segmentos marcados como **● AJUSTADO**.
+2. **Perfil e viewport**: selecione um perfil em `profiles/`; a **Visão geral** no
+   viewport atualiza os cartões de material e processo (etapas, descrição/norma) e o
+   preview geral da curva. Para editar, abra o botão **Editor de perfis** (valide e veja
+   a **Prévia da curva**) ou importe/exporte JSON; use **Visão geral** para voltar. No
+   painel **Peça: geometria, massa e escalonamento** informe liga/geometria/dimensões
+   (ou use o `workpiece` do JSON) ou clique em **Importar CAD (STEP/STL/DXF/SVG)** para
+   calcular volume, área superficial, bbox, S/V, massa e seção crítica (unidade de
+   entrada, extrusão 2D e demais opções no subgrupo recolhível **Opções CAD**; o
+   indicador mostra **calculado via CAD** ou **override manual**; use **Remover CAD**
+   para desfazer uma importação). A liga pode ser escolhida no combo (com as ligas
+   separadas por aplicação) ou nos atalhos agrupados por aplicação; paredes, volume e
+   parâmetros de patamar ficam em **Parâmetros avançados**. Ative o escalonamento e
+   confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
 3. **PID/SSR**: revise `Kp`, `Ki`, `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
    houver peça ativa com perfis de ganho, o motor aplica os ganhos da faixa de carga
    correspondente no início do ciclo e registra os ganhos efetivos no `.meta.json`.
@@ -321,9 +339,10 @@ Fluxo típico:
    início é bloqueado. O painel mostra a duração total, a camada estimada (indicativa,
    d ∝ √t), o espaço em disco com alerta de insuficiência e o status ao vivo do
    patamar/supervisão (`soak_accum_s`, restante, `guard_action` e códigos de alarme). O
-   gráfico e a barra de telemetria passam a atualizar em tempo real; o CSV é gravado no
-   diretório de logs configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`) e
-   rotacionado a cada 5 MB mantendo os 20 arquivos mais recentes.
+   gráfico e a barra de telemetria passam a atualizar em tempo real quando o botão
+   **Telemetria** do viewport é aberto; o CSV é gravado no diretório de logs
+   configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`) e rotacionado a cada
+   5 MB mantendo os 20 arquivos mais recentes.
 5. **Pausar/Retomar** congela o setpoint (`HOLD`) e pausa os temporizadores de patamar;
    **Avançar segmento** pula para o próximo; **Abortar** encerra e vai para `IDLE`.
 6. Em **FAULT** o duty vai a 0 %, o banner vermelho mostra código e descrição, e o botão
@@ -406,11 +425,13 @@ ganhos e segurança adaptativos por massa, JSON legado v1 e metadados laterais d
 importação CAD (STL fechado/aberto/invertido, DXF/SVG em anel com furo, unidades
 mm/cm/in/px, fator de forma e override de seção, fallback de STEP sem dependência,
 STEP multi-corpo simulado, roundtrip JSON pós-movimento do arquivo) e fluxo assíncrono
-do painel CAD na UI. `tests/test_carburizing.py` cobre cementação em caixa: deriva zero
-em patamar de 48 h, estratégias `strict_soak`/`accumulated_soak`, supervisão multiponto
-(`HOLD_SOAK`/`FAULT`/runaway/`delta_t_max`/atraso), checkpoint atômico e retomada
-(hash, vedação, reinício/descarte), rotação/retenção de CSV sem perda de linhas, pré-voo,
-gráfico (faixas/marcadores), roundtrip do editor e diálogo de retomada na UI.
+do painel CAD na UI, além do viewport (visão geral de material/processo/preview,
+telemetria e editor sob demanda, largura mínima responsiva). `tests/test_carburizing.py`
+cobre cementação em caixa: deriva zero em patamar de 48 h, estratégias
+`strict_soak`/`accumulated_soak`, supervisão multiponto (`HOLD_SOAK`/`FAULT`/runaway/
+`delta_t_max`/atraso), checkpoint atômico e retomada (hash, vedação, reinício/descarte),
+rotação/retenção de CSV sem perda de linhas, pré-voo, gráfico (faixas/marcadores),
+roundtrip do editor e diálogo de retomada na UI.
 
 ---
 

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -67,17 +68,47 @@ def _parse_number(text: str) -> float:
 
 
 class PreviewPlot(QWidget):
+    """Curva teórica do perfil (reutilizada no diálogo e no viewport)."""
+
     def __init__(
         self,
-        profile: Profile,
+        profile: Profile | None = None,
         parent: QWidget | None = None,
         adjusted_segments: list[int] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setMinimumSize(360, 240)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self._profile: Profile | None = None
+        self._adjusted: set[int] = set()
+        self._points: list[tuple[float, float, int]] = []
+        self.set_profile(profile, adjusted_segments=adjusted_segments)
+
+    def set_profile(
+        self,
+        profile: Profile | None,
+        adjusted_segments: list[int] | None = None,
+    ) -> None:
+        """Atualiza a curva exibida (``None`` mostra a mensagem de vazio)."""
         self._profile = profile
         self._adjusted = set(adjusted_segments or [])
-        self._points = profile.preview_curve(start_temp_c=25.0, dt_s=15.0)
+        try:
+            segments = getattr(profile, "segments", None)
+            if profile is None or not segments:
+                self._points = []
+            else:
+                self._points = list(profile.preview_curve(start_temp_c=25.0, dt_s=15.0))
+        except ValueError:
+            self._points = []
+        self.update()
+
+    @property
+    def points(self) -> list[tuple[float, float, int]]:
+        return list(self._points)
+
+    @property
+    def adjusted_segments(self) -> list[int]:
+        return sorted(self._adjusted)
 
     def paintEvent(self, event) -> None:  # noqa: N802
         painter = QPainter(self)
@@ -92,8 +123,16 @@ class PreviewPlot(QWidget):
         painter.fillRect(plot, QColor("#fbfcfd"))
 
         points = self._points
-        if not points:
-            painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, "Sem segmentos")
+        if not points or self._profile is None:
+            painter.setPen(QPen(QColor("#495057")))
+            painter.drawText(
+                plot.adjusted(12, 12, -12, -12),
+                int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
+                "Selecione um perfil para ver o preview geral do ciclo",
+            )
+            painter.setPen(QPen(QColor("#ced4da")))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(plot)
             painter.end()
             return
         t_max = max(1.0, points[-1][0])

@@ -128,17 +128,24 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
   agenda `check_interrupted_session()`.
-- `main_window.py`: painel esquerdo com seções colapsáveis (conexão; perfil com
+- `main_window.py`: painel esquerdo enxuto com seções colapsáveis (conexão; perfil com
   rádios **Todos** / **Por material** / **Material + peça** que filtram o combo pelo
   material e, no último modo, priorizam perfis adequados à geometria/tamanho e ativam o
-  escalonamento; peça com
-  combo de liga editável e atalhos dinâmicos gerados a partir dos materiais dos perfis e
-  agrupados por aplicação (cabeçalhos de grupo desabilitados/não selecionáveis no combo;
-  ligas personalizadas em **Outras ligas / personalizadas**);
-  subgrupo de importação CAD — botões importar/remover ou cancelar, unidade, extrusão
-  2D, fator de forma, corpo STEP, indicador de origem, resumo numérico e preview —,
-  prévia recalculada/diffs e segmentos ajustados; execução; PID/SSR; override manual;
-  log), barra de telemetria, banner de falha e abas (gráfico ao vivo e editor). Ao
+  escalonamento; peça com combo de liga editável e atalhos dinâmicos agrupados por
+  aplicação, recolhidos em subseção; campos básicos de geometria/densidade/massa,
+  **Parâmetros avançados** recolhidos com paredes/volume/patamares; subgrupo CAD com
+  botões importar/remover ou cancelar, arquivo, indicador de origem, resumo numérico,
+  **Opções CAD** recolhidas (unidade, extrusão 2D, fator de forma, corpo STEP) e preview;
+  execução; PID/SSR; override manual; log). A área principal é um **viewport**
+  (`QStackedWidget`) com barra de navegação: a página **Visão geral** (padrão) mostra
+  cartões do material selecionado (liga, aplicação, densidade nominal/em uso e perfis),
+  do processo (etapas, descrição/norma) e da peça/escalonamento, além do **preview geral
+  do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado); a página **Telemetria**
+  só é habilitada/visível quando há contexto operacional (conectado, estado
+  ativo/falha ou dados no gráfico) e exibe os 8 campos + `FurnacePlot`; a página
+  **Editor de perfis** abre sob demanda pelo botão (ou por **Editar no editor**) e fica
+  indisponível fora de `IDLE`/`DONE`, com retorno automático ao contexto operacional em
+  ciclo ativo. O banner de falha permanece acima do viewport em qualquer página. Ao
   remover o CAD, os campos manuais anteriores (snapshot) são restaurados; ligas
   conhecidas atualizam a densidade sugerida, sem sobrescrever valores explícitos do JSON.
 - `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread
@@ -156,11 +163,13 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   `set_profile(profile)` alimenta as faixas sombreadas de tolerância dos patamares
   (`soak_bands`: início, fim, alvo, tolerância) e os marcadores de `HOLD`, alarmes e
   `FAULT`; o eixo de tempo usa `s`/`min`/`h` conforme a janela (ciclos longos em horas).
+  Expõe `has_samples` para a UI decidir se há histórico de telemetria a mostrar.
 - `profile_editor.py`: `ProfileEditorWidget` (inclui colunas de atraso e modo de ajuste
   por segmento e preserva `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`
   e todos os campos de processo/supervisão dos segmentos no roundtrip e na
   reordenação), `ProfilePreviewDialog` (mostra a curva já escalonada e diffs),
-  `PreviewPlot`.
+  `PreviewPlot` (reutilizado no diálogo e no preview geral do viewport; aceita perfil
+  opcional e segmentos ajustados).
 - `worker.py`: `EngineWorker(QThread)` com fila thread-safe, subpassos de simulação,
   retomada/checkpoint, leitura multiponto (`read_channels()`) e sinais `audioAlert` e
   `guardRaised`.
