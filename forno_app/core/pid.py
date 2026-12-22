@@ -68,6 +68,22 @@ class PIDController:
     def integral(self) -> float:
         return self._integral
 
+    @property
+    def prev_measurement(self) -> float | None:
+        return self._prev_measurement
+
+    def restore(self, integral: float, prev_measurement: float | None = None) -> None:
+        """Restaura o estado integral/filtro a partir de checkpoint (retomada)."""
+        try:
+            value = float(integral)
+        except (TypeError, ValueError):
+            value = 0.0
+        self._integral = float(max(self.out_min, min(self.out_max, value))) if math.isfinite(value) else 0.0
+        if prev_measurement is not None and math.isfinite(float(prev_measurement)):
+            self._prev_measurement = float(prev_measurement)
+        self._deriv_filtered = 0.0
+        self._output = 0.0
+
     def update(self, setpoint_c: float, measurement_c: float, dt_s: float) -> float:
         if dt_s <= 0.0 or not math.isfinite(dt_s):
             return self._output
