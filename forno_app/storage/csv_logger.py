@@ -20,6 +20,8 @@ import csv
 import json
 import math
 import os
+import shutil
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -53,6 +55,8 @@ class CsvLogger:
         flush_interval_s: float = 1.0,
         fsync_interval_s: float = 5.0,
         metadata: dict[str, Any] | None = None,
+        max_bytes: int | None = None,
+        retention_files: int = 0,
     ) -> None:
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -63,8 +67,18 @@ class CsvLogger:
         self.metadata_path = self.path.with_suffix(".meta.json")
         self.flush_interval_s = float(flush_interval_s)
         self.fsync_interval_s = float(fsync_interval_s)
+        # Rotação por tamanho: o arquivo ativo é fechado (flush + fsync),
+        # renomeado para ``<stem>.rotNNNN.csv`` e um novo arquivo com cabeçalho
+        # é aberto. A retenção/apagamento dos antigos roda em thread daemon,
+        # fora do laço de controle. Nenhuma linha é descartada na rotação.
+        self.max_bytes = int(max_bytes) if max_bytes is not None and int(max_bytes) > 0 else None
+        self.retention_files = max(0, int(retention_files or 0))
         self._rows_written = 0
         self._closed = False
+        self._approx_bytes = 0
+        self._rotation_index = 0
+        self._rotated_files: list[Path] = []
+        self._rotation_threads: list[threading.Thread] = []
         file_existed = self.path.exists() and self.path.stat().st_size > 0
         self._file = open(self.path, "a", newline="", encoding="utf-8")
         self._writer = csv.writer(self._file)
@@ -72,6 +86,12 @@ class CsvLogger:
             self._writer.writerow(CSV_HEADER)
             self._file.flush()
             os.fsync(self._file.fileno())
+            self._approx_bytes = len(",".join(CSV_HEADER)) + 2
+        else:
+            try:
+                self._approx_bytes = self.path.stat().st_size
+            except OSError:
+                self._approx_bytes = 0
         now = time.monotonic()
         self._last_flush = now
         self._last_fsync = now
@@ -86,6 +106,17 @@ class CsvLogger:
     @property
     def rows_written(self) -> int:
         return self._rows_written
+
+    @property
+    def rotated_files(self) -> list[Path]:
+        return list(self._rotated_files)
+
+    @staticmethod
+    def disk_free_bytes(directory: str | os.PathLike[str]) -> int:
+        try:
+            return int(shutil.disk_usage(str(directory)).free)
+        except OSError:
+            return 0
 
     def write_metadata(self, metadata: dict[str, Any]) -> Path:
         """Grava/atualiza o arquivo lateral de metadados do ciclo.
@@ -123,11 +154,110 @@ class CsvLogger:
         ]
         self._writer.writerow(row)
         self._rows_written += 1
+        self._approx_bytes += len(",".join(str(v) for v in row)) + 2
         now = time.monotonic() if now_monotonic is None else float(now_monotonic)
+        if self.max_bytes is not None and self._approx_bytes >= self.max_bytes:
+            self._rotate(now)
+            return
         if now - self._last_flush >= self.flush_interval_s:
             self._flush(now)
         elif now - self._last_fsync >= self.fsync_interval_s:
             self._flush(now, fsync=True)
+
+    def _next_rotated_path(self) -> Path:
+        while True:
+            self._rotation_index += 1
+            candidate = self.path.with_name(
+                f"{self.path.stem}.rot{self._rotation_index:04d}{self.path.suffix}"
+            )
+            if not candidate.exists():
+                return candidate
+
+    def _rotate(self, now: float) -> None:
+        if self._closed:
+            return
+        old_path = self.path
+        try:
+            self._file.flush()
+            try:
+                os.fsync(self._file.fileno())
+            except OSError:
+                pass
+            self._file.close()
+        except OSError:
+            pass
+        rotated = self._next_rotated_path()
+        try:
+            os.replace(old_path, rotated)
+        except OSError:
+            # Se não foi possível rotacionar, reabre o arquivo antigo em append
+            # para não perder linhas.
+            self._file = open(old_path, "a", newline="", encoding="utf-8")
+            self._writer = csv.writer(self._file)
+            self._last_flush = now
+            return
+        self._rotated_files.append(rotated)
+        try:
+            self._file = open(self.path, "w", newline="", encoding="utf-8")
+            self._writer = csv.writer(self._file)
+            self._writer.writerow(CSV_HEADER)
+            self._file.flush()
+            try:
+                os.fsync(self._file.fileno())
+            except OSError:
+                pass
+            self._approx_bytes = len(",".join(CSV_HEADER)) + 2
+        except OSError:
+            # Fallback: tenta reabrir o rotacionado em append para continuar.
+            self._file = open(rotated, "a", newline="", encoding="utf-8")
+            self._writer = csv.writer(self._file)
+            self.path = rotated
+            self.metadata_path = rotated.with_suffix(".meta.json")
+            self._approx_bytes = 0
+        self._last_flush = now
+        self._last_fsync = now
+        if self.retention_files > 0:
+            worker = threading.Thread(
+                target=self._post_rotation_retention,
+                args=(rotated,),
+                name="csv-rotation-retention",
+                daemon=True,
+            )
+            self._rotation_threads = [t for t in self._rotation_threads if t.is_alive()]
+            self._rotation_threads.append(worker)
+            worker.start()
+
+    def _post_rotation_retention(self, rotated: Path) -> None:
+        """Copia metadados para a parte rotacionada e aplica retenção (thread)."""
+        try:
+            if self.metadata_path.is_file():
+                meta_dst = rotated.with_suffix(".meta.json")
+                try:
+                    meta_dst.write_bytes(self.metadata_path.read_bytes())
+                except OSError:
+                    pass
+        except OSError:
+            pass
+        try:
+            pattern = f"{self.path.stem}.rot*{self.path.suffix}"
+            parts = sorted(
+                (p for p in self.directory.glob(pattern) if p.is_file()),
+                key=lambda p: (p.stat().st_mtime_ns, p.name),
+            )
+            excess = len(parts) - self.retention_files
+            for old in parts[: max(0, excess)]:
+                try:
+                    old.unlink()
+                except OSError:
+                    pass
+                try:
+                    meta_old = old.with_suffix(".meta.json")
+                    if meta_old.exists():
+                        meta_old.unlink()
+                except OSError:
+                    pass
+        except OSError:
+            pass
 
     def _flush(self, now: float, fsync: bool = False) -> None:
         if self._closed:
@@ -151,6 +281,10 @@ class CsvLogger:
         finally:
             self._file.close()
             self._closed = True
+        for worker in list(self._rotation_threads):
+            if worker.is_alive():
+                worker.join(timeout=2.0)
+        self._rotation_threads.clear()
 
     def __enter__(self) -> "CsvLogger":
         return self
