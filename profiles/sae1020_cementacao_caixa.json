@@ -1,27 +1,66 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "name": "SAE 1020 — Cementação em caixa (longo patamar)",
-  "description": "Cementação em caixa de aço-carbono baixo SAE 1020: aquecimento a 150 °C/h até 900 °C e patamar de difusão de 360 min (6 h) a 900–925 °C. A profundidade de camada depende da temperatura, do tempo e do meio cementante (carvão/coque + ativador); confirmar por metalografia. Ao final, retirar a caixa e resfriar lentamente (ou seguir para reaquecimento e têmpera). Garantir vedação da caixa, folga de expansão térmica e exaustão/ventilação adequada.",
+  "description": "Cementação em caixa de aço-carbono baixo SAE 1020: aquecimento a 150 °C/h até 900 °C e patamar de difusão de 360 min (6 h) a 900 °C com estratégia strict_soak. A profundidade de camada depende da temperatura, do tempo e do meio cementante (carvão/coque + ativador); a estimativa (d ∝ √t) é apenas indicativa — confirmar por metalografia. Ao final, retirar a caixa e resfriar lentamente (ou seguir para reaquecimento e têmpera). Garantir a vedação da caixa (pasta/argila refratária), a folga de expansão térmica, o termopar de controle e o corte físico independente ativo.",
   "material": "SAE 1020",
   "max_temp_c": 1000.0,
+  "carburizing": {
+    "version": 1,
+    "box_seal_required": true,
+    "case_depth_target_mm": 0.9,
+    "case_depth_k_mm_sqrt_h": 0.38,
+    "case_depth_ref_temp_c": 900.0,
+    "activation_energy_j_mol": 140000.0,
+    "require_aux_sensor": false,
+    "preflight_items": [
+      "Caixa cementante vedada (pasta/argila refratária) e sem vazamento de carvão",
+      "Folga de expansão térmica entre peças, caixa e resistências",
+      "Termopar de controle íntegro e posicionado na câmara/carga",
+      "Corte físico independente ativo (contator/termostato limite) testado"
+    ]
+  },
   "segments": [
     {
       "name": "Aquecimento para cementação",
       "target_c": 900.0,
       "ramp_rate_c_h": 150.0,
       "soak_min": 0.0,
+      "soak_strategy": "strict_soak",
       "controlled_cooling": false,
       "cooling_rate_c_h": 120.0,
-      "cooling_end_c": 80.0
+      "cooling_end_c": 80.0,
+      "deviation_warn_c": 10.0,
+      "deviation_crit_c": 25.0,
+      "delta_t_max_c": 45.0,
+      "max_dpvdt_c_min": 40.0,
+      "sensor_lag_max_s": 900.0,
+      "warn_action": "NOTIFY_AUDIO_CMD",
+      "crit_action": "HOLD_SOAK",
+      "runaway_action": "FAULT",
+      "delta_t_action": "FAULT",
+      "sensor_lag_action": "HOLD_SOAK"
     },
     {
       "name": "Cementação em caixa (difusão)",
       "target_c": 900.0,
       "ramp_rate_c_h": 100.0,
       "soak_min": 360.0,
+      "soak_duration_s": 21600.0,
+      "soak_strategy": "strict_soak",
+      "soak_tolerance_c": 5.0,
       "controlled_cooling": false,
       "cooling_rate_c_h": 120.0,
-      "cooling_end_c": 80.0
+      "cooling_end_c": 80.0,
+      "deviation_warn_c": 10.0,
+      "deviation_crit_c": 25.0,
+      "delta_t_max_c": 40.0,
+      "max_dpvdt_c_min": 35.0,
+      "sensor_lag_max_s": 600.0,
+      "warn_action": "NOTIFY_AUDIO_CMD",
+      "crit_action": "HOLD_SOAK",
+      "runaway_action": "FAULT",
+      "delta_t_action": "FAULT",
+      "sensor_lag_action": "HOLD_SOAK"
     }
   ]
 }

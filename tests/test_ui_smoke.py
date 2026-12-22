@@ -514,8 +514,9 @@ class UiSmokeTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(w._profile_selection_method(), "material")
         texts = [w.profile_combo.itemText(i) for i in range(w.profile_combo.count())]
-        self.assertEqual(len(texts), 3)
+        self.assertEqual(len(texts), 4)
         self.assertTrue(all("SAE 1020" in t for t in texts), texts)
+        self.assertTrue(any("ciclo longo" in t.lower() for t in texts), texts)
         self.assertIn("Seleção por material", w.profile_summary.text())
         self.assertIn("SAE_1020", w.profile_summary.text())
         self.assertFalse(w.geom_scale_check.isChecked())
