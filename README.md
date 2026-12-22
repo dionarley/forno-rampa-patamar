@@ -66,10 +66,14 @@ para desenvolver e validar o controle antes de ligar o forno real.
   restaura a geometria manual anterior.
 - **Painel de peça mais limpo**: seções laterais colapsáveis (estado expandido/recolhido
   lembrado em `QSettings`), combo de liga editável preenchido dinamicamente com os
-  materiais de todos os perfis e atalhos clicáveis para cada liga; ao escolher uma liga
-  conhecida (15-5PH/17-4PH/300M, A286, Inconel 718, Ti-6Al-4V, AA 2024/6061/7075,
-  AISI D2/H13/O1, SAE 1020/1045/4140/4340/5160/52100), a densidade nominal é sugerida
-  automaticamente e continua editável.
+  materiais de todos os perfis e atalhos clicáveis para cada liga, ambos **agrupados por
+  aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100), aços ferramenta
+  (AISI D2/H13/O1), aeronáutica — alumínio (AA 2024/6061/7075), aços PH e 300M
+  (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V); ligas
+  personalizadas/de novos perfis ficam em **Outras ligas / personalizadas**. No combo os
+  cabeçalhos de grupo são itens desabilitados/não selecionáveis, e os mesmos grupos
+  aparecem como títulos no painel de atalhos. Ao escolher uma liga conhecida, a densidade
+  nominal é sugerida automaticamente e continua editável.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
@@ -298,8 +302,8 @@ Fluxo típico:
    volume, área superficial, bbox, S/V, massa e seção crítica (unidade de entrada e
    extrusão 2D configuráveis no subgrupo CAD; o indicador mostra **calculado via CAD**
    ou **override manual**; use **Remover CAD** para desfazer uma importação). A liga pode
-   ser escolhida no combo ou nos atalhos das ligas dos perfis. Ative o escalonamento e
-   confira a prévia recalculada com o
+   ser escolhida no combo (com as ligas separadas por aplicação) ou nos atalhos
+   agrupados por aplicação. Ative o escalonamento e confira a prévia recalculada com o
    diff e os segmentos marcados como **● AJUSTADO**.
 3. **PID/SSR**: revise `Kp`, `Ki`, `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
    houver peça ativa com perfis de ganho, o motor aplica os ganhos da faixa de carga

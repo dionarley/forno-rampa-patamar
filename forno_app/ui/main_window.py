@@ -51,6 +51,7 @@ from ..core.geometry import (
     GEOMETRY_TYPES,
     UNIT_LABELS_PT,
     WorkpieceSpec,
+    group_materials_by_application,
     known_material_density_kg_m3,
     normalize_material_key,
 )
@@ -173,7 +174,10 @@ class MainWindow(QMainWindow):
 
         # Ligas dos perfis e atalhos dinâmicos do painel de peça.
         self._material_profiles: dict[str, list[str]] = {}
+        self._extra_materials: set[str] = set()
+        self._material_groups: list[tuple[str, str, list[str]]] = []
         self._material_buttons: list[QPushButton] = []
+        self._material_group_labels: list[QLabel] = []
         # Catálogo completo de perfis (para filtrar por material / material+peça).
         self._profile_catalog: list[dict[str, Any]] = []
         self._populating_profiles = False
@@ -414,7 +418,7 @@ class MainWindow(QMainWindow):
         self.geom_material_shortcuts_layout = QVBoxLayout(self.geom_material_shortcuts_host)
         self.geom_material_shortcuts_layout.setContentsMargins(0, 0, 0, 0)
         self.geom_material_shortcuts_layout.setSpacing(3)
-        self.geom_material_shortcuts_caption = QLabel("Ligas dos perfis (clique para selecionar):")
+        self.geom_material_shortcuts_caption = QLabel("Ligas dos perfis por aplicação (clique para selecionar):")
         self.geom_material_shortcuts_caption.setStyleSheet("color: #868e96; font-size: 10px;")
         self.geom_material_shortcuts_layout.addWidget(self.geom_material_shortcuts_caption)
         self.geom_material_buttons_grid = QGridLayout()
@@ -1234,28 +1238,62 @@ class MainWindow(QMainWindow):
             if profile.name not in names:
                 names.append(profile.name)
 
+    def _material_option_names(self) -> list[str]:
+        current = self._current_material() if hasattr(self, "geom_material_combo") else ""
+        names = set(self._material_profiles) | set(self._extra_materials) | {"SAE_4140"}
+        if current:
+            names.add(current)
+        return sorted(names)
+
+    def _find_material_index(self, material: str) -> int:
+        """Índice de uma liga selecionável (ignora cabeçalhos de aplicação)."""
+        model = self.geom_material_combo.model()
+        for idx in range(self.geom_material_combo.count()):
+            if self.geom_material_combo.itemText(idx) != material:
+                continue
+            item = model.item(idx) if model is not None and hasattr(model, "item") else None
+            if item is None or item.isEnabled():
+                return idx
+        return -1
+
+    def _rebuild_material_options(self, current: str | None = None) -> None:
+        """Reconstrói combo e atalhos com as ligas separadas por aplicação."""
+        if not hasattr(self, "geom_material_combo"):
+            return
+        text = (current if current is not None else self._current_material()).strip() or "SAE_4140"
+        ordered = self._material_option_names()
+        self._material_groups = group_materials_by_application(ordered)
+        self.geom_material_combo.blockSignals(True)
+        try:
+            self.geom_material_combo.clear()
+            model = self.geom_material_combo.model()
+            for _key, label, names in self._material_groups:
+                # Cabeçalho desabilitado separa os grupos no dropdown sem poder
+                # ser escolhido como se fosse uma liga.
+                self.geom_material_combo.addItem(f"— {label} —")
+                idx = self.geom_material_combo.count() - 1
+                item = model.item(idx) if model is not None and hasattr(model, "item") else None
+                if item is not None:
+                    item.setEnabled(False)
+                    item.setSelectable(False)
+                for material in names:
+                    self.geom_material_combo.addItem(material)
+            idx = self._find_material_index(text)
+            if idx >= 0:
+                self.geom_material_combo.setCurrentIndex(idx)
+            else:
+                self.geom_material_combo.setCurrentText(text)
+        finally:
+            self.geom_material_combo.blockSignals(False)
+        self._rebuild_material_buttons(ordered)
+
     def _update_material_options(self, material_map: dict[str, list[str]]) -> None:
         """Recarrega as opções de liga e os botões atalho a partir dos perfis."""
         if not hasattr(self, "geom_material_combo"):
             return
         self._material_profiles = {k: list(v) for k, v in material_map.items()}
         current = self.geom_material_combo.currentText().strip() or "SAE_4140"
-        materials = set(material_map)
-        materials.add("SAE_4140")
-        materials.add(current)
-        ordered = sorted(materials)
-        self.geom_material_combo.blockSignals(True)
-        try:
-            self.geom_material_combo.clear()
-            self.geom_material_combo.addItems(ordered)
-            idx = self.geom_material_combo.findText(current)
-            if idx >= 0:
-                self.geom_material_combo.setCurrentIndex(idx)
-            else:
-                self.geom_material_combo.setCurrentText(current)
-        finally:
-            self.geom_material_combo.blockSignals(False)
-        self._rebuild_material_buttons(ordered)
+        self._rebuild_material_options(current)
 
     def _rebuild_material_buttons(self, materials: list[str]) -> None:
         if not hasattr(self, "geom_material_buttons_grid"):
@@ -1267,32 +1305,45 @@ class MainWindow(QMainWindow):
             if widget is not None:
                 widget.deleteLater()
         self._material_buttons = []
+        self._material_group_labels = []
         columns = 3
-        for index, material in enumerate(materials):
-            btn = QPushButton(material)
-            btn.setCheckable(True)
-            btn.setMinimumWidth(0)
-            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            btn.setStyleSheet(
-                "QPushButton {"
-                " padding: 2px 4px; font-size: 11px; border: 1px solid #ced4da;"
-                " border-radius: 9px; background-color: #f8f9fa; color: #343a40;"
-                "}"
-                "QPushButton:hover { background-color: #e7f5ff; }"
-                "QPushButton:checked { background-color: #1971c2; color: white;"
-                " border-color: #1971c2; font-weight: bold; }"
-                "QPushButton:disabled { color: #adb5bd; background-color: #f1f3f5; }"
+        row = 0
+        for _app_key, app_label, group_materials in group_materials_by_application(materials):
+            header = QLabel(app_label)
+            header.setStyleSheet(
+                "color: #495057; font-size: 10px; font-weight: bold; padding-top: 3px;"
             )
-            profile_names = self._material_profiles.get(material) or []
-            tip = f"Selecionar a liga {material}"
-            if profile_names:
-                tip += "\nPerfis: " + ", ".join(profile_names[:8])
-                if len(profile_names) > 8:
-                    tip += f" (+{len(profile_names) - 8})"
-            btn.setToolTip(tip)
-            btn.clicked.connect(lambda _checked=False, m=material: self._on_material_shortcut(m))
-            layout.addWidget(btn, index // columns, index % columns)
-            self._material_buttons.append(btn)
+            header.setToolTip(f"Aplicação: {app_label}")
+            layout.addWidget(header, row, 0, 1, columns)
+            self._material_group_labels.append(header)
+            row += 1
+            for index, material in enumerate(group_materials):
+                btn = QPushButton(material)
+                btn.setCheckable(True)
+                btn.setMinimumWidth(0)
+                btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                btn.setStyleSheet(
+                    "QPushButton {"
+                    " padding: 2px 4px; font-size: 11px; border: 1px solid #ced4da;"
+                    " border-radius: 9px; background-color: #f8f9fa; color: #343a40;"
+                    "}"
+                    "QPushButton:hover { background-color: #e7f5ff; }"
+                    "QPushButton:checked { background-color: #1971c2; color: white;"
+                    " border-color: #1971c2; font-weight: bold; }"
+                    "QPushButton:disabled { color: #adb5bd; background-color: #f1f3f5; }"
+                )
+                profile_names = self._material_profiles.get(material) or []
+                tip = f"Selecionar a liga {material}\nAplicação: {app_label}"
+                if profile_names:
+                    tip += "\nPerfis: " + ", ".join(profile_names[:8])
+                    if len(profile_names) > 8:
+                        tip += f" (+{len(profile_names) - 8})"
+                btn.setToolTip(tip)
+                btn.clicked.connect(lambda _checked=False, m=material: self._on_material_shortcut(m))
+                layout.addWidget(btn, row + index // columns, index % columns)
+                self._material_buttons.append(btn)
+            if group_materials:
+                row += (len(group_materials) + columns - 1) // columns
         for col in range(columns):
             layout.setColumnStretch(col, 1)
         idle_like = self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
@@ -1321,9 +1372,15 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "geom_material_combo"):
             return
         text = (material or "SAE_4140").strip() or "SAE_4140"
-        if add_if_missing and self.geom_material_combo.findText(text) < 0:
-            self.geom_material_combo.addItem(text)
-        self.geom_material_combo.setCurrentText(text)
+        idx = self._find_material_index(text)
+        if idx < 0 and add_if_missing:
+            self._extra_materials.add(text)
+            self._rebuild_material_options(text)
+            return
+        if idx >= 0:
+            self.geom_material_combo.setCurrentIndex(idx)
+        else:
+            self.geom_material_combo.setCurrentText(text)
         self._sync_material_buttons()
 
     def _apply_known_material_density(self, material: str) -> None:

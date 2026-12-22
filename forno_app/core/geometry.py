@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Iterable
 
 INCH_MM = 25.4
 DEFAULT_DENSITY_KG_M3 = 7850.0  # aços liga / aço-carbono
@@ -79,7 +79,7 @@ _KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
     "SAE4340": 7850.0,
     "SAE5160": 7850.0,
     "SAE52100": 7810.0,
-    # Ligas aeronáuticas (aços PH e 300M, superligas de níquel e titânio).
+    # Ligas aeronáuticas (aços PH e 300M, superligas A286/Inconel 718 e titânio).
     "155PH": 7800.0,
     "174PH": 7800.0,
     "300M": 7850.0,
@@ -88,6 +88,50 @@ _KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
     "TI6AL4V": 4430.0,
 }
 MATERIAL_DENSITIES_KG_M3: dict[str, float] = dict(_KNOWN_MATERIAL_DENSITIES_KG_M3)
+
+# Aplicação principal de cada liga (chave normalizada -> grupo).  A UI usa
+# estes grupos para separar o combo e os atalhos do painel Peça; ligas
+# personalizadas/de perfis novos caem em "custom".
+_MATERIAL_APPLICATIONS: dict[str, str] = {
+    "SAE1020": "industrial",
+    "SAE1045": "industrial",
+    "SAE4140": "industrial",
+    "SAE4340": "industrial",
+    "SAE5160": "industrial",
+    "SAE52100": "industrial",
+    "AISID2": "tool",
+    "AISIH13": "tool",
+    "AISIO1": "tool",
+    "AA2024": "aero_aluminum",
+    "AA6061": "aero_aluminum",
+    "AA7075": "aero_aluminum",
+    "155PH": "aero_steel",
+    "174PH": "aero_steel",
+    "300M": "aero_steel",
+    "A286": "aero_superalloy",
+    "INCONEL718": "aero_superalloy",
+    "TI6AL4V": "aero_titanium",
+}
+
+MATERIAL_APPLICATION_LABELS_PT: dict[str, str] = {
+    "industrial": "Aços carbono e liga",
+    "tool": "Aços ferramenta",
+    "aero_aluminum": "Aeronáutica (alumínio)",
+    "aero_steel": "Aeronáutica (aços PH e 300M)",
+    "aero_superalloy": "Aeronáutica (superligas)",
+    "aero_titanium": "Aeronáutica (titânio)",
+    "custom": "Outras ligas / personalizadas",
+}
+
+MATERIAL_APPLICATION_ORDER: tuple[str, ...] = (
+    "industrial",
+    "tool",
+    "aero_aluminum",
+    "aero_steel",
+    "aero_superalloy",
+    "aero_titanium",
+    "custom",
+)
 
 
 def normalize_material_key(name: str) -> str:
@@ -98,6 +142,36 @@ def normalize_material_key(name: str) -> str:
 def known_material_density_kg_m3(name: str) -> float | None:
     """Densidade nominal conhecida para a liga, ou ``None`` se não mapeada."""
     return _KNOWN_MATERIAL_DENSITIES_KG_M3.get(normalize_material_key(name))
+
+
+def material_application_key(name: str) -> str:
+    """Chave do grupo de aplicação da liga (``custom`` se desconhecida)."""
+    return _MATERIAL_APPLICATIONS.get(normalize_material_key(name), "custom")
+
+
+def material_application_label(name: str) -> str:
+    """Rótulo em português do grupo de aplicação da liga."""
+    return MATERIAL_APPLICATION_LABELS_PT[material_application_key(name)]
+
+
+def group_materials_by_application(materials: Iterable[str]) -> list[tuple[str, str, list[str]]]:
+    """Agrupa ligas por aplicação na ordem de exibição da UI.
+
+    Retorna ``[(application_key, label_pt, [materiais...]), ...]``, omitindo
+    grupos vazios e ordenando as ligas dentro de cada grupo.
+    """
+    buckets: dict[str, set[str]] = {key: set() for key in MATERIAL_APPLICATION_ORDER}
+    for material in materials:
+        text = str(material).strip()
+        if not text:
+            continue
+        buckets[material_application_key(text)].add(text)
+    groups: list[tuple[str, str, list[str]]] = []
+    for key in MATERIAL_APPLICATION_ORDER:
+        if buckets[key]:
+            label = MATERIAL_APPLICATION_LABELS_PT[key]
+            groups.append((key, label, sorted(buckets[key])))
+    return groups
 
 
 def _finite_positive(value: Any) -> bool:

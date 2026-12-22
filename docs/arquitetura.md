@@ -35,7 +35,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 | Módulo | Responsabilidade |
 |---|---|
-| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). |
+| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais e a classificação das ligas por aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) usada para agrupar combo e atalhos da UI. |
 | `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()`. |
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e recalcula `soak_duration_s` ao escalonar. |
 | `carburizing.py` | Domínio de cementação em caixa: `CarburizingConfig`, `SoakStrategy` (`strict_soak`/`accumulated_soak`), `GuardAction` (`LOG_ONLY`/`NOTIFY_AUDIO_CMD`/`HOLD_SOAK`/`FAULT`), `CarburizingSupervisor` multiponto (`PV_controle` × `PV_aux`/carga: desvio, `delta_t_max`, atraso de sensor, runaway `dPV/dt`), mapeamento para `FaultCode`, estimativa indicativa de camada (`d ∝ √t` + Arrhenius) e checklist de pré-voo. |
@@ -132,7 +132,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   rádios **Todos** / **Por material** / **Material + peça** que filtram o combo pelo
   material e, no último modo, priorizam perfis adequados à geometria/tamanho e ativam o
   escalonamento; peça com
-  combo de liga editável e atalhos dinâmicos gerados a partir dos materiais dos perfis;
+  combo de liga editável e atalhos dinâmicos gerados a partir dos materiais dos perfis e
+  agrupados por aplicação (cabeçalhos de grupo desabilitados/não selecionáveis no combo;
+  ligas personalizadas em **Outras ligas / personalizadas**);
   subgrupo de importação CAD — botões importar/remover ou cancelar, unidade, extrusão
   2D, fator de forma, corpo STEP, indicador de origem, resumo numérico e preview —,
   prévia recalculada/diffs e segmentos ajustados; execução; PID/SSR; override manual;
