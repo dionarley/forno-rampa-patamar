@@ -441,8 +441,10 @@ class UiSmokeTests(unittest.TestCase):
         # Todas as ligas dos perfis do repositório aparecem no combo e nos atalhos.
         materials = [w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())]
         expected = [
+            "15-5PH", "17-4PH", "300M",
             "AA_2024", "AA_6061", "AA_7075",
             "AISI_D2", "AISI_H13", "AISI_O1",
+            "A286", "Inconel_718", "Ti-6Al-4V",
             "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160", "SAE_52100",
         ]
         for name in expected:
@@ -472,6 +474,17 @@ class UiSmokeTests(unittest.TestCase):
         # Cilindro Ø25 × 100 mm em AA 6061 (2,7 g/cm³): V = 49,087 cm³ → 0,1325 kg.
         expected_mass = math.pi * (1.25 ** 2) * 10.0 * 2.7 / 1000.0
         self.assertAlmostEqual(spec.massa_efetiva_kg, expected_mass, places=5)
+
+        # Atalho de liga aeronáutica (titânio) ajusta a densidade nominal 4430 kg/m³.
+        ti_btn = next(b for b in w._material_buttons if b.text() == "Ti-6Al-4V")
+        ti_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_material(), "Ti-6Al-4V")
+        self.assertTrue(ti_btn.isChecked())
+        self.assertAlmostEqual(w.geom_density_spin.value(), 4430.0, places=3)
+        # Volta a AA 6061 para o teste de liga personalizada preservar 2700 kg/m³.
+        btn.click()
+        self.app.processEvents()
 
         # Combo editável também aceita liga personalizada sem sobrescrever densidade.
         w.geom_material_combo.setCurrentText("Liga_Exotica")
@@ -528,6 +541,14 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(len(texts_4140), 6)
         self.assertTrue(all("SAE 4140" in t for t in texts_4140), texts_4140)
         self.assertEqual(w.current_profile().material, "SAE 4140")
+
+        # Liga aeronáutica de titânio tem perfis próprios (alívio e recozimento).
+        w.geom_material_combo.setCurrentText("Ti-6Al-4V")
+        self.app.processEvents()
+        texts_ti = [w.profile_combo.itemText(i) for i in range(w.profile_combo.count())]
+        self.assertEqual(len(texts_ti), 2)
+        self.assertTrue(all("Ti-6Al-4V" in t for t in texts_ti), texts_ti)
+        self.assertEqual(w.current_profile().material, "Ti-6Al-4V")
 
         # Liga sem perfis: combo mostra aviso e não seleciona perfil inválido.
         w.geom_material_combo.setCurrentText("Liga_Sem_Perfil")

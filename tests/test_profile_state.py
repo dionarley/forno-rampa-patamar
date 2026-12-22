@@ -232,6 +232,70 @@ class ShippedProfilesTests(unittest.TestCase):
         cementacao = next(p for p in sae1020 if "Cementação" in p.name)
         self.assertTrue(any(seg.soak_min >= 120.0 for seg in cementacao.segments))
 
+    def test_aerospace_materials_profiles_and_densities_are_available(self):
+        from pathlib import Path
+
+        from forno_app.core.geometry import known_material_density_kg_m3
+        from forno_app.core.profile import Profile
+
+        expected_density = {
+            "17-4PH": 7800.0,
+            "17-4 PH": 7800.0,
+            "15-5PH": 7800.0,
+            "Inconel 718": 8190.0,
+            "Inconel_718": 8190.0,
+            "A286": 7940.0,
+            "Ti-6Al-4V": 4430.0,
+            "300M": 7850.0,
+        }
+        for material, density in expected_density.items():
+            with self.subTest(material=material):
+                self.assertEqual(known_material_density_kg_m3(material), density)
+
+        expected_counts = {
+            "17-4PH": 3,
+            "15-5PH": 2,
+            "Inconel 718": 2,
+            "A286": 2,
+            "Ti-6Al-4V": 2,
+            "300M": 2,
+        }
+        by_material: dict[str, list[Profile]] = {key: [] for key in expected_counts}
+        profiles_dir = Path(__file__).resolve().parents[1] / "profiles"
+        for path in sorted(profiles_dir.glob("*.json")):
+            profile = Profile.from_json(path.read_text(encoding="utf-8"))
+            if profile.material in by_material:
+                by_material[profile.material].append(profile)
+        for material, minimum in expected_counts.items():
+            with self.subTest(material=material):
+                self.assertGreaterEqual(len(by_material[material]), minimum)
+
+        # 17-4PH: solubilização exige resfriamento abaixo de 32 °C e perfis de envelhecimento.
+        ph174_names = " | ".join(p.name for p in by_material["17-4PH"])
+        self.assertIn("Solubilização", ph174_names)
+        self.assertIn("H900", ph174_names)
+        self.assertIn("H1025", ph174_names)
+        ph174_sol = next(p for p in by_material["17-4PH"] if "Solubilização" in p.name)
+        self.assertEqual(ph174_sol.segments[0].cooling_end_c, 30.0)
+
+        # Inconel 718: envelhecimento duplo 720 °C/8 h → 620 °C/8 h a 50 °C/h.
+        in718_age = next(p for p in by_material["Inconel 718"] if "Envelhecimento" in p.name)
+        self.assertEqual([seg.target_c for seg in in718_age.segments], [720.0, 620.0])
+        self.assertAlmostEqual(in718_age.segments[1].ramp_rate_c_h, 50.0)
+        self.assertEqual(
+            [seg.soak_duration_effective_s for seg in in718_age.segments],
+            [28800.0, 28800.0],
+        )
+        pts = in718_age.preview_curve(start_temp_c=25.0, dt_s=60.0)
+        # 25→720 a 150 °C/h (16 680 s) + 8 h + 720→620 a 50 °C/h (7 200 s) + 8 h.
+        self.assertAlmostEqual(pts[-1][0], 81480.0, places=3)
+        self.assertAlmostEqual(pts[-1][1], 620.0, places=3)
+
+        # Titânio só é seguro em vácuo/atmosfera inerte: aviso explícito nos perfis.
+        for profile in by_material["Ti-6Al-4V"]:
+            self.assertIn("inerte", profile.description.lower())
+            self.assertIn("vácuo", profile.description.lower())
+
     def test_all_shipped_profiles_validate_and_have_unique_names(self):
         from pathlib import Path
 
