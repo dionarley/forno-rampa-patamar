@@ -173,6 +173,12 @@ Padrões implementados:
   ou `aplay` (ALSA); sem player externo, usa o beep do Qt. `FORNO_AUDIO_BACKEND=external`
   / `qt` / `silent` força o backend (em `offscreen`/`minimal`, como nos testes, o padrão
   é silencioso). O volume final depende do mixer do sistema — ajuste-o na bancada.
+- **Responsividade da UI**: o player não bloqueia a thread gráfica. O indicador e o
+  banner são atualizados antes do primeiro tom; os WAVs são pré-gerados em thread de
+  fundo (com cache atômico) e os processos dos players externos são encerrados e
+  coletados por um timer, sem `wait()` bloqueante. Assim, alertas e pulsos não
+  congelam a interface nem atrasam o clique em **Silenciar alerta** ou o registro de
+  telemetria; o timer é preciso para manter os pulsos regulares.
 - **Limitações e complemento físico**: o software não mede o nível sonoro (dB(A)) nem
   garante audibilidade acima do ruído do forno/ventilação; para operação real,
   recomenda-se buzzer/sirene de painel e baliza luminosa redundantes, com teste de

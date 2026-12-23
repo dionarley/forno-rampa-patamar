@@ -7,6 +7,7 @@ import math
 import os
 import struct
 import tempfile
+import threading
 import time
 import unittest
 import wave
@@ -284,6 +285,139 @@ class AudioAlertPlayerTests(unittest.TestCase):
             self.assertEqual(player._tone_wav_path(1000.0, 50), path)
             self.assertEqual(
                 sorted(p.name for p in Path(tmp).iterdir()), ["tone_1000hz_50ms.wav"]
+            )
+
+    def test_tone_process_stop_and_reap_do_not_block_ui(self) -> None:
+        class FakeProc:
+            def __init__(self) -> None:
+                self.rc: int | None = None
+                self.terminated = 0
+                self.killed = 0
+                self.wait_calls = 0
+
+            def poll(self) -> int | None:
+                return self.rc
+
+            def terminate(self) -> None:
+                self.terminated += 1
+
+            def kill(self) -> None:
+                self.killed += 1
+                self.rc = -9
+
+            def wait(self, timeout: float | None = None) -> int:
+                self.wait_calls += 1
+                raise AssertionError("wait() bloqueante não deve ser chamado na UI")
+
+        player = AudioAlertPlayer(backend="silent", patterns=self._short_patterns())
+        proc = FakeProc()
+        player._proc = proc
+        player._stop_tone_process()
+        self.assertEqual(proc.terminated, 1)
+        self.assertEqual(proc.wait_calls, 0)
+        self.assertIsNone(player._proc)
+        self.assertEqual(len(player._stale_procs), 1)
+        self.assertTrue(player._reap_timer.isActive())
+
+        # Antes do prazo, o processo continua na fila sem receber SIGKILL.
+        player._reap_processes()
+        self.assertEqual(proc.killed, 0)
+        self.assertEqual(len(player._stale_procs), 1)
+
+        # Passado o prazo, envia SIGKILL mas só remove após poll confirmar.
+        queued, _deadline, kill_sent = player._stale_procs[0]
+        player._stale_procs[0] = (queued, 0.0, kill_sent)
+        player._reap_processes()
+        self.assertEqual(proc.killed, 1)
+        self.assertEqual(len(player._stale_procs), 1)
+        player._reap_processes()
+        self.assertEqual(player._stale_procs, [])
+        self.assertFalse(player._reap_timer.isActive())
+
+        # Processo que encerra sozinho após terminate é coletado sem kill.
+        exiting = FakeProc()
+        exiting.terminate = lambda: setattr(exiting, "rc", 0)  # type: ignore[method-assign]
+        player._proc = exiting
+        player._stop_tone_process()
+        player._reap_processes()
+        self.assertEqual(exiting.killed, 0)
+        self.assertEqual(player._stale_procs, [])
+        self.assertFalse(player._reap_timer.isActive())
+
+    def test_external_backend_prewarm_runs_in_background(self) -> None:
+        from forno_app.ui import audio_alerts as audio_module
+
+        gate = threading.Event()
+        started = threading.Event()
+        original = audio_module.generate_tone_wav
+
+        def slow_generate(freq: float, ms: int, **kwargs: object) -> bytes:
+            started.set()
+            gate.wait(2.0)
+            return original(freq, ms, **kwargs)  # type: ignore[arg-type]
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            audio_module.tempfile, "gettempdir", return_value=tmp
+        ), patch.object(
+            audio_module.shutil,
+            "which",
+            side_effect=lambda name: "/usr/bin/paplay" if name == "paplay" else None,
+        ), patch.dict(
+            os.environ, {"FORNO_AUDIO_BACKEND": "external"}
+        ), patch.object(
+            audio_module, "generate_tone_wav", side_effect=slow_generate
+        ):
+            t0 = time.monotonic()
+            player = audio_module.AudioAlertPlayer()
+            elapsed = time.monotonic() - t0
+            try:
+                self.assertEqual(player.backend, "external")
+                # O construtor retorna enquanto a geração dos WAVs ainda espera.
+                self.assertLess(elapsed, 0.2)
+                self.assertTrue(started.wait(1.0))
+                cache = Path(tmp) / "forno-rampa-patamar-alerts"
+                self.assertFalse(cache.exists() and list(cache.glob("*.wav")))
+            finally:
+                gate.set()
+            expected = {
+                "tone_1000hz_250ms.wav",
+                "tone_700hz_300ms.wav",
+                "tone_1200hz_100ms.wav",
+            }
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline:
+                names = {p.name for p in cache.glob("*.wav")} if cache.is_dir() else set()
+                if expected.issubset(names):
+                    break
+                time.sleep(0.02)
+            self.assertTrue(expected.issubset({p.name for p in cache.glob("*.wav")}))
+            self.assertEqual(list(cache.glob("*.tmp")), [])
+            player.stop()
+
+    def test_concurrent_tone_wav_cache_is_atomic(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            player = AudioAlertPlayer(backend="qt", patterns=self._short_patterns())
+            player._wav_dir = Path(tmp)
+            barrier = threading.Barrier(6)
+            results: list[Path] = []
+            errors: list[BaseException] = []
+
+            def worker() -> None:
+                try:
+                    barrier.wait(2.0)
+                    results.append(player._tone_wav_path(1000.0, 20))
+                except BaseException as exc:  # pragma: no cover - diagnóstico
+                    errors.append(exc)
+
+            threads = [threading.Thread(target=worker) for _ in range(6)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(5.0)
+            self.assertEqual(errors, [])
+            self.assertEqual(set(results), {Path(tmp) / "tone_1000hz_20ms.wav"})
+            self.assertEqual(
+                [p.name for p in Path(tmp).iterdir()], ["tone_1000hz_20ms.wav"]
             )
 
 

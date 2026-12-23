@@ -36,11 +36,13 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import threading
+import time
 import wave
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 # Faixa audível e faixa preferencial para sinais de perigo (ISO 7731).
@@ -279,16 +281,32 @@ class AudioAlertPlayer(QObject):
         self._backend, self._external_player, self._external_prefix = self._choose_backend(backend)
         self._wav_dir = Path(tempfile.gettempdir()) / "forno-rampa-patamar-alerts"
         self._proc: subprocess.Popen[bytes] | None = None
+        # Processos externos já terminados aguardando coleta não bloqueante.
+        self._stale_procs: list[tuple[subprocess.Popen[bytes], float, bool]] = []
 
         self._timer = QTimer(self)
+        self._timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._on_step_timeout)
+
+        self._reap_timer = QTimer(self)
+        self._reap_timer.setInterval(80)
+        self._reap_timer.timeout.connect(self._reap_processes)
 
         self._current: AlertPattern | None = None
         self._steps: tuple[tuple[bool, int], ...] = ()
         self._step_idx = 0
         self._bursts_done = 0
         self._last_acknowledged = ""
+
+        if self._backend == "external" and not callable(self._tone_sink):
+            # Pré-aquece o cache de WAV fora da thread da UI para que o
+            # primeiro alerta não pague a geração do tom no caminho crítico.
+            threading.Thread(
+                target=self._prewarm_tones,
+                name="forno-alert-prewarm",
+                daemon=True,
+            ).start()
 
     # ---- configuração/consulta ------------------------------------------------
     @property
@@ -477,10 +495,60 @@ class AudioAlertPlayer(QObject):
         path = self._wav_dir / f"tone_{freq}hz_{ms}ms.wav"
         if not path.is_file():
             data = generate_tone_wav(float(freq), ms)
-            tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
-            tmp.write_bytes(data)
-            os.replace(tmp, path)
+            tmp = path.with_name(
+                f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+            )
+            try:
+                tmp.write_bytes(data)
+                os.replace(tmp, path)
+            except OSError:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+                raise
         return path
+
+    def _prewarm_tones(self) -> None:
+        """Gera os WAV dos padrões configurados (roda em thread de fundo)."""
+        seen: set[tuple[int, int]] = set()
+        try:
+            for pattern in self._patterns.values():
+                freq = int(round(float(pattern.frequency_hz)))
+                for on_ms in pattern.on_ms:
+                    key = (freq, int(round(float(on_ms))))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    self._tone_wav_path(float(key[0]), key[1])
+        except Exception:
+            # Pré-aquecimento é otimização: o caminho síncrono de _tone_wav_path
+            # continua sendo o fallback se algo falhar aqui.
+            pass
+
+    def _reap_processes(self) -> None:
+        """Coleta processos externos sem esperar (não bloqueia a thread da UI)."""
+        now = time.monotonic()
+        alive: list[tuple[subprocess.Popen[bytes], float, bool]] = []
+        for proc, deadline, kill_sent in self._stale_procs:
+            try:
+                finished = proc.poll() is not None
+            except Exception:
+                finished = True
+            if finished:
+                continue
+            if not kill_sent and now >= deadline:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                kill_sent = True
+            # Após o SIGKILL, mantém na fila até poll() confirmar a coleta;
+            # isso evita processos zumbis sem chamar wait() na thread da UI.
+            alive.append((proc, deadline, kill_sent))
+        self._stale_procs = alive
+        if not alive:
+            self._reap_timer.stop()
 
     def _stop_tone_process(self) -> None:
         proc = self._proc
@@ -490,9 +558,12 @@ class AudioAlertPlayer(QObject):
         try:
             if proc.poll() is None:
                 proc.terminate()
-                try:
-                    proc.wait(timeout=0.05)
-                except Exception:
-                    proc.kill()
+                # Não bloqueia a UI com wait(): a morte é coletada pelo timer.
+                self._stale_procs.append((proc, time.monotonic() + 0.25, False))
+                if not self._reap_timer.isActive():
+                    self._reap_timer.start()
         except Exception:
-            pass
+            try:
+                proc.poll()
+            except Exception:
+                pass
