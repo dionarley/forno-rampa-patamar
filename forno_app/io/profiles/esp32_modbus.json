@@ -1,0 +1,104 @@
+{
+  "profile_id": "esp32_modbus",
+  "display_name": "ESP32 — firmware Modbus RTU (SSR, MAX31855, LEDs, baliza e buzzer)",
+  "family": "mcu",
+  "driver": "modbus_rtu",
+  "register_map_version": "esp32-modbus-1.1",
+  "role": "SUPERVISED_DUTY",
+  "supported_roles": [
+    "SUPERVISED_DUTY",
+    "READ_ONLY_MONITOR"
+  ],
+  "write_rate_limit_hz": 10.0,
+  "defaults": {
+    "port": "/dev/ttyUSB0",
+    "baudrate": 9600,
+    "parity": "N",
+    "stopbits": 1,
+    "bytesize": 8,
+    "slave_id": 1,
+    "timeout_s": 0.5,
+    "retries": 1
+  },
+  "capabilities": {
+    "family": "mcu",
+    "transport": "serial",
+    "max_channels": 1,
+    "thermocouple_types": [
+      "K"
+    ],
+    "thermocouple_type": "K",
+    "range_c": [
+      -10.0,
+      1250.0
+    ],
+    "control_channel": "pv_control",
+    "aux_channels": [],
+    "supports_duty": true,
+    "supports_setpoint": false,
+    "supports_ramp_programs": false,
+    "supports_alarm_limits": false,
+    "supports_mode_switch": false,
+    "supports_signaling": true,
+    "pid_in_driver": false,
+    "local_watchdog_timeout_s": 2.0,
+    "max_payload_bytes": 32
+  },
+  "registers": {
+    "pv": {
+      "address": 0,
+      "function": 4,
+      "data_type": "int16",
+      "scale": 0.1,
+      "offset": 0.0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1
+    },
+    "fault": {
+      "address": 1,
+      "function": 4,
+      "data_type": "int16",
+      "scale": 1.0,
+      "offset": 0.0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 1,
+      "fault_values": {
+        "1": "open",
+        "2": "short",
+        "3": "range"
+      }
+    },
+    "out": {
+      "address": 2,
+      "function": 6,
+      "data_type": "uint16",
+      "scale": 0.1,
+      "offset": 0.0,
+      "endianness": "big",
+      "byte_order": "big",
+      "access": 3,
+      "min": 0.0,
+      "max": 100.0
+    }
+  },
+  "signaling": {
+    "function": 6,
+    "address": 1,
+    "encoding": "bitmask",
+    "bits": {
+      "led_red": 0,
+      "led_amber": 1,
+      "led_green": 2,
+      "beacon": 3,
+      "buzzer": 4
+    }
+  },
+  "limitations": [
+    "Firmware firmware/src/main.cpp: PID/rampa no PC; o ESP32 aplica duty por proporção de tempo em janela de 1 s.",
+    "Sem escrita Modbus válida por > 2 s o firmware desliga o SSR e acende LED vermelho + baliza localmente (fail-safe).",
+    "LEDs, baliza e buzzer são saídas lógicas de 3,3 V; use transistores/relés e flyback adequados — nunca alimente cargas diretamente pelo GPIO.",
+    "Não substitui o corte físico independente do aquecedor (contator + termostato de limite)."
+  ]
+}

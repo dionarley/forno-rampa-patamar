@@ -28,6 +28,13 @@ from ..core.engine import ControlEngine, EngineConfig, TelemetrySample, compute_
 from ..core.pid import PIDGains
 from ..core.profile import Profile
 from ..core.safety import FAULT_DESCRIPTIONS_PT, SensorReading
+from ..core.signaling import (
+    OFF_SIGNAL,
+    SignalCommand,
+    automatic_signal_for_sample,
+    signal_for_alert,
+    silence_signal,
+)
 from ..core.state_machine import FurnaceState
 from ..io.backend import BackendError, HardwareBackend
 from ..storage.csv_logger import CsvLogger
@@ -48,6 +55,8 @@ class EngineWorker(QThread):
     profileCompleted = Signal(str)          # nome do perfil
     audioAlert = Signal(str)                # ação/código de alarme sonoro
     guardRaised = Signal(str, str)          # ação, códigos de alarme
+    signalChanged = Signal(object, bool, str)  # comando físico, enviado?, detalhe
+    backendSignalSupport = Signal(bool)     # backend conectado tem saída física?
 
     def __init__(
         self,
@@ -80,6 +89,11 @@ class EngineWorker(QThread):
         self._sim_clock_s = 0.0
         self._last_audio_key = ""
         self._last_guard_key = ""
+        self._auto_signal_key = ""
+        self._auto_signal_mode = "off"
+        self._test_signal_key = ""
+        self._muted_signal_key = ""
+        self._last_signal: SignalCommand | None = None
         self._box_seal_ack = True
         self._resume_mode = ""
 
@@ -127,6 +141,18 @@ class EngineWorker(QThread):
 
     def set_log_dir(self, directory: str | Path) -> None:
         self._send("set_log_dir", Path(directory))
+
+    def test_signal(self, key: str) -> None:
+        """Aciona um padrão de sinalização física na bancada (danger/warning/notice/off)."""
+        self._send("test_signal", str(key))
+
+    def acknowledge_signal(self) -> None:
+        """Reconhece/silencia o buzzer físico mantendo a baliza de perigo/aviso."""
+        self._send("ack_signal", None)
+
+    def clear_test_signal(self) -> None:
+        """Encerra o padrão de bancada; um alarme real ativo continua prioritário."""
+        self._send("clear_test_signal", None)
 
     def restore_config(self, snapshot: dict[str, Any]) -> None:
         self._send("restore_config", snapshot)
@@ -249,6 +275,11 @@ class EngineWorker(QThread):
                         pass
                 else:
                     self._clear_snapshot()
+                self._auto_signal_key = ""
+                self._auto_signal_mode = "off"
+                self._test_signal_key = ""
+                self._muted_signal_key = ""
+                self._apply_signal(force=True)
                 self._emit_state(engine.state.value)
             else:
                 self.errorOccurred.emit("não há falha ativa para resetar")
@@ -277,6 +308,15 @@ class EngineWorker(QThread):
             self._open_logger()
         elif cmd == "restore_config":
             engine.restore_config_from_snapshot(arg)
+        elif cmd == "test_signal":
+            self._handle_test_signal(str(arg))
+        elif cmd == "ack_signal":
+            self._handle_ack_signal()
+        elif cmd == "clear_test_signal":
+            self._test_signal_key = ""
+            if not self._auto_signal_key:
+                self._muted_signal_key = ""
+            self._apply_signal(force=True)
         else:
             self.errorOccurred.emit(f"comando desconhecido: {cmd}")
 
@@ -294,6 +334,8 @@ class EngineWorker(QThread):
             self.backendStatus.emit(False, f"Falha ao conectar: {exc}")
             return
         self._write_hardware_session()
+        self.backendSignalSupport.emit(bool(getattr(backend, "supports_signaling", False)))
+        self._apply_signal(force=True)
         self.backendStatus.emit(True, f"Conectado ({backend.name})")
 
     def _write_hardware_session(self) -> None:
@@ -335,12 +377,107 @@ class EngineWorker(QThread):
             pass
 
     def _close_backend(self) -> None:
-        if self._backend is not None:
+        backend = self._backend
+        if backend is not None:
+            if bool(getattr(backend, "supports_signaling", False)) and getattr(backend, "connected", False):
+                try:
+                    backend.write_signaling(OFF_SIGNAL)
+                except Exception:
+                    pass
             try:
-                self._backend.close()
+                backend.close()
             except Exception:
                 pass
             self._backend = None
+        self._auto_signal_key = ""
+        self._auto_signal_mode = "off"
+        self._test_signal_key = ""
+        self._muted_signal_key = ""
+        self.backendSignalSupport.emit(False)
+        self._apply_signal(force=True)
+
+    # ---- sinalização física (buzzer + baliza) --------------------------------
+    def _handle_test_signal(self, key: str) -> None:
+        normalized = key.strip().lower()
+        if normalized not in ("off", "notice", "warning", "danger"):
+            self.errorOccurred.emit(f"padrão de sinalização desconhecido: {key!r}")
+            return
+        if normalized == "off":
+            self._test_signal_key = ""
+            if not self._auto_signal_key:
+                self._muted_signal_key = ""
+            self._apply_signal(force=True)
+            return
+        self._test_signal_key = normalized
+        # Nova ocorrência de teste volta a soar; alarme real ativo continua
+        # prioritário e mantém seu próprio silenciamento.
+        if not self._auto_signal_key:
+            self._muted_signal_key = ""
+        self._apply_signal(force=True)
+
+    def _handle_ack_signal(self) -> None:
+        active_key = self._auto_signal_key or (
+            f"TEST:{self._test_signal_key}" if self._test_signal_key else ""
+        )
+        if not active_key:
+            return
+        self._muted_signal_key = active_key
+        self._apply_signal(force=True)
+
+    def _desired_signal(self) -> SignalCommand:
+        if self._auto_signal_key:
+            key = self._auto_signal_key
+            mode = self._auto_signal_mode
+        elif self._test_signal_key:
+            key = f"TEST:{self._test_signal_key}"
+            mode = self._test_signal_key
+        else:
+            return OFF_SIGNAL
+        if key == self._muted_signal_key:
+            return silence_signal(mode)
+        return signal_for_alert(mode, buzzer=True)
+
+    def _apply_signal(self, *, force: bool = False) -> None:
+        desired = self._desired_signal()
+        if not force and desired == self._last_signal:
+            return
+        self._last_signal = desired
+        backend = self._backend
+        sent = False
+        if backend is not None and getattr(backend, "connected", False) and bool(
+            getattr(backend, "supports_signaling", False)
+        ):
+            try:
+                backend.write_signaling(desired)
+                sent = True
+                detail = "enviado ao hardware"
+            except Exception as exc:
+                detail = f"falha ao acionar sinalizadores físicos: {exc}"
+                self.errorOccurred.emit(detail)
+        elif backend is not None and getattr(backend, "connected", False):
+            detail = "simulado: hardware conectado sem saída de sinalização configurada"
+        else:
+            detail = "simulado: sem hardware conectado"
+        self.signalChanged.emit(desired, sent, detail)
+
+    def _update_signal_from_sample(self, sample: TelemetrySample) -> None:
+        profile_name = self._engine.profile.name if self._engine.profile is not None else ""
+        key, mode = automatic_signal_for_sample(
+            state=sample.state,
+            fault_code=sample.fault_code,
+            guard_action=sample.guard_action,
+            alarm_codes=sample.alarm_codes,
+            profile_name=profile_name,
+            event=sample.event,
+        )
+        if key:
+            # Alarme real tem prioridade sobre qualquer teste de bancada.
+            self._test_signal_key = ""
+        if key != self._auto_signal_key:
+            self._muted_signal_key = ""
+            self._auto_signal_key = key
+            self._auto_signal_mode = mode
+        self._apply_signal()
 
     @staticmethod
     def _read_reading(backend: HardwareBackend) -> SensorReading:
@@ -450,6 +587,7 @@ class EngineWorker(QThread):
         self._last_fault_emitted = ""
         self._last_state_emitted = ""
         self._last_completed_emitted = ""
+        self._reset_signals_for_new_cycle()
         self._write_cycle_metadata()
         self._save_snapshot()
         self._emit_state(engine.state.value)
@@ -523,9 +661,17 @@ class EngineWorker(QThread):
         self._last_fault_emitted = ""
         self._last_state_emitted = ""
         self._last_completed_emitted = ""
+        self._reset_signals_for_new_cycle()
         self._write_cycle_metadata()
         self._save_snapshot()
         self._emit_state(engine.state.value)
+
+    def _reset_signals_for_new_cycle(self) -> None:
+        self._auto_signal_key = ""
+        self._auto_signal_mode = "off"
+        self._test_signal_key = ""
+        self._muted_signal_key = ""
+        self._apply_signal(force=True)
 
     def _write_cycle_metadata(self) -> None:
         if self._logger is None:
@@ -670,6 +816,7 @@ class EngineWorker(QThread):
                 pass
 
         self.sampleReady.emit(sample)
+        self._update_signal_from_sample(sample)
         self._emit_state(sample.state)
 
         if sample.fault_code:

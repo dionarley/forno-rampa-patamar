@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.safety import SensorReading
+from ...core.signaling import OFF_SIGNAL, SignalCommand
 from ..simulator import SimulatedFurnace
 from .base import (
     DriverCapabilities,
@@ -41,6 +42,8 @@ class SimulatedFurnaceDriver(FurnaceDriver):
         self.duty_pct = 0.0
         self.setpoint_c: float | None = None
         self.last_channels: dict[str, SensorReading] = {}
+        self.signal = OFF_SIGNAL
+        self.signal_history: list[SignalCommand] = []
 
     def capabilities(self) -> DriverCapabilities:
         base = DriverCapabilities(
@@ -58,6 +61,7 @@ class SimulatedFurnaceDriver(FurnaceDriver):
             supports_ramp_programs=False,
             supports_alarm_limits=False,
             supports_mode_switch=False,
+            supports_signaling=True,
             pid_in_driver=False,
             local_watchdog_timeout_s=None,
             limitations=("modelo térmico offline; não representa o forno real",),
@@ -87,10 +91,12 @@ class SimulatedFurnaceDriver(FurnaceDriver):
         self._last_error = ""
         if self.role is DriverRole.SUPERVISED_DUTY:
             self.duty_pct = 0.0
+        self.signal = OFF_SIGNAL
 
     def disconnect(self) -> None:
         # Fail-safe: zera a potência ao desconectar.
         self.duty_pct = 0.0
+        self.signal = OFF_SIGNAL
         self._connected = False
 
     def advance(self, dt_s: float) -> None:
@@ -118,6 +124,19 @@ class SimulatedFurnaceDriver(FurnaceDriver):
     def set_output(self, duty_pct: float) -> None:
         duty = self._apply_duty_guard(duty_pct)
         self.duty_pct = float(duty)
+
+    def write_signaling(self, command: SignalCommand | None = None) -> None:
+        if not self._connected:
+            raise DriverError(f"{self.driver_id}: simulador não está aberto")
+        if self.role is DriverRole.READ_ONLY_MONITOR:
+            raise DriverReadOnlyError(
+                f"{self.driver_id}: READ_ONLY_MONITOR não permite comandar sinalizadores"
+            )
+        cmd = command or OFF_SIGNAL
+        if not isinstance(cmd, SignalCommand):
+            raise ValueError("comando de sinalização inválido")
+        self.signal = cmd
+        self.signal_history.append(cmd)
 
     def set_setpoint(self, sp_c: float) -> None:
         if self.role is DriverRole.READ_ONLY_MONITOR:

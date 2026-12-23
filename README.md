@@ -80,6 +80,29 @@ para desenvolver e validar o controle antes de ligar o forno real.
   do Qt (`FORNO_AUDIO_BACKEND=external|qt|silent`); em modo headless/offscreen o áudio
   fica silencioso por padrão. O software não certifica nível sonoro nem substitui
   sirene/buzzer/baliza física — veja `docs/seguranca.md`.
+- **Sinalizadores físicos e LEDs lógicos (verde, laranja e vermelho)**: a lógica pura
+  em `core/signaling.py` traduz cada prioridade em um `SignalCommand` com buzzer,
+  **baliza física** (`off`/verde/âmbar/vermelho), **três LEDs distintos** (verde =
+  conclusão, laranja = aviso, vermelho = falha) e máscara de bits para o registro
+  Modbus/firmware. O worker aplica o estado automaticamente a partir da telemetria
+  (`FAULT:*` → vermelho, `GUARD:*` → laranja, `DONE:*` → verde) com prioridade do
+  alarme real sobre o teste de bancada; **Silenciar alerta** desliga o buzzer e
+  **mantém LED e baliza** acesos em perigo/aviso. A barra de status mostra um widget
+  compacto de LEDs (anel tracejado indica estado simulado ainda não confirmado no
+  hardware). A seção **Conexão** ganha o botão **Teste de beep e sinalizadores
+  físicos...**, que abre a bancada não modal (padrões de falha/aviso/conclusão,
+  sequência automática, silenciar, desligar, LEDs ampliados, beep do PC e sinal
+  físico com prioridade preservada); o mesmo ensaio pode ser feito sem GUI por
+  `python -m forno_app.io.signal_bench --profile <perfil> [--scale 0.2]`. Os perfis
+  MCU JSON enviam `mode`/`buzzer`/`beacon`/`led_*` no comando `signal`, o perfil
+  **`esp32_modbus`** (firmware `esp32-modbus-1.1`) comanda LEDs, baliza, buzzer e duty
+  pelo registro Modbus `0x0001`, e o firmware `firmware/src/main.cpp` aciona os GPIOs
+  correspondentes com fail-safe local (sem comunicação ou falha de sensor → SSR
+  desligado + LED vermelho + baliza). Em headless/offscreen tudo funciona com
+  fallback seguro (o áudio fica silencioso e o estado é marcado como simulado). LEDs,
+  baliza e buzzer são sinalização **complementar**: não são certificados e não
+  substituem sirene/baliza certificados nem o corte físico independente — veja
+  `docs/seguranca.md` e `docs/firmware.md`.
 - **Documentos opcionais do ciclo (ficha de processo e relatório de rampas)**:
   seção **Documentos do ciclo (opcional)** recolhida por padrão na Visão geral, com
   seletor de formato (**HTML** autocontido e pronto para imprimir/PDF pelo navegador ou
@@ -209,7 +232,8 @@ para desenvolver e validar o controle antes de ligar o forno real.
   `forno_app/io/profiles/*.json`): interface comum `FurnaceDriver` para **simulação e
   replay HIL** (`simulated_furnace`, `hil_replay`), **microcontroladores** (ESP32,
   ESP32-S3, RP2040, RP2350, AVR ATmega328P e STM32 via Serial/USB-CDC ou TCP, protocolo
-  JSON por linha) e **controladoras PID dedicadas** (Modbus-RTU genérico/clones
+  JSON por linha, e o firmware de referência `esp32_modbus` via Modbus RTU com LEDs,
+  baliza, buzzer e duty) e **controladoras PID dedicadas** (Modbus-RTU genérico/clones
   REX-C100-MYPIN, Novus N1040, Autonics TK4S, Omron E5CC e Modbus-TCP para Watlow
   EZ-ZONE PM / Eurotherm EPC3000). Os mapas de registradores (endereço, função,
   tipo/escala, endianness, sentinelas de falha, timeout, retries, `write_rate_limit_s`)
@@ -239,6 +263,7 @@ forno-rampa-patamar/
 ├── forno_app/
 │   ├── core/                  # sem Qt: regras de controle e segurança
 │   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, massa térmica relativa
+│   │   ├── signaling.py       # LEDs/baliza/buzzer por prioridade (puro, sem Qt/hardware)
 │   │   ├── profile.py         # Profile/Segment, validação, JSON (v2 + legado v1), preview_curve
 │   │   ├── carburizing.py     # cementação em caixa: supervisor multiponto, estratégias de patamar, camada e checklist
 │   │   ├── profile_scaler.py  # ScalingPolicy, scale_profile, diffs, alerta de têmpera
@@ -253,9 +278,10 @@ forno-rampa-patamar/
 │   ├── io/                    # abstração de hardware e leitura de arquivos
 │   │   ├── backend.py         # HardwareBackend (contrato legado)
 │   │   ├── drivers/           # FurnaceDriver, MCU JSON, Modbus RTU/TCP, simulação/HIL
-│   │   ├── profiles/          # 14 perfis declarativos de driver (JSON)
+│   │   ├── profiles/          # 15 perfis declarativos de driver (JSON)
 │   │   ├── simulator.py       # SimulatedFurnace + SimulatedBackend
-│   │   ├── serial_modbus.py   # Modbus RTU legado (CRC16, funções 0x04/0x06)
+│   │   ├── serial_modbus.py   # Modbus RTU legado (CRC16, funções 0x04/0x06 + sinalização)
+│   │   ├── signal_bench.py    # CLI de bancada: sequência de LEDs/baliza/buzzer
 │   │   ├── cad_loader.py      # STL/STEP/DXF/SVG → métricas normalizadas + preview
 │   │   └── headless_sim.py    # CLI de simulação offline (sem Qt)
 │   ├── storage/
@@ -271,6 +297,8 @@ forno-rampa-patamar/
 │       ├── cad_preview.py     # prévia 2D de contornos CAD em QPainter
 │       ├── cad_worker.py      # QThread de leitura/inspeção CAD
 │       ├── collapsible.py     # seções colapsáveis dos painéis laterais
+│       ├── signal_leds.py     # widget dos 3 LEDs lógicos (verde/laranja/vermelho)
+│       ├── signal_bench.py    # diálogo de teste de beep + sinalizadores físicos
 │       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
 ├── profiles/                  # perfis prontos: aços (4140, 1045, 4340, 52100, 5160, D2, H13, O1) e alumínio (6061, 7075, 2024)
 ├── tests/                     # unittest da stdlib + smoke test Qt offscreen (pytest-compatível)
@@ -663,8 +691,8 @@ painel Peça.
   protocolo Modbus RTU e snapshot de sessão.
 - [`docs/seguranca.md`](docs/seguranca.md) — matriz de falhas, corte físico
   independente, boas práticas elétricas e **roteiro de comissionamento em bancada**.
-- [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado e formato de perfil
-  PRF.
+- [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado, pinagem dos LEDs/
+  baliza/buzzer, protocolo Modbus do firmware e formato de perfil PRF.
 
 ## Licença
 

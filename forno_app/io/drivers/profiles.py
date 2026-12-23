@@ -130,6 +130,12 @@ class DriverProfile:
         return dict(data) if isinstance(data, dict) else {}
 
     @property
+    def signaling(self) -> dict[str, Any]:
+        """Configuração opcional de sinalização física (LEDs/baliza/buzzer)."""
+        data = self.raw.get("signaling")
+        return dict(data) if isinstance(data, dict) else {}
+
+    @property
     def write_rate_limit_hz(self) -> float | None:
         value = self.raw.get("write_rate_limit_hz", self.defaults.get("write_rate_limit_hz"))
         if value is None:
@@ -154,6 +160,14 @@ class DriverProfile:
         aux_raw = raw_caps.get("aux_channels") or []
         support_duty = bool(raw_caps.get("supports_duty", self.driver in ("modbus_rtu", "modbus_tcp", "serial_json", "tcp_json", "simulated_furnace")))
         support_sp = bool(raw_caps.get("supports_setpoint", self.driver in ("modbus_rtu", "modbus_tcp", "serial_json", "tcp_json")))
+        support_signaling = bool(
+            raw_caps.get(
+                "supports_signaling",
+                "set_signaling" in self.json_map
+                or bool(self.signaling)
+                or self.driver == "simulated_furnace",
+            )
+        )
         pid_in_driver = bool(raw_caps.get("pid_in_driver", False))
         if role_value == DriverRole.FULL_LOOP.value:
             pid_in_driver = True
@@ -166,8 +180,8 @@ class DriverProfile:
         extra = {k: v for k, v in raw_caps.items() if k not in {
             "thermocouple_types", "range_c", "control_channel", "aux_channels",
             "supports_duty", "supports_setpoint", "supports_ramp_programs",
-            "supports_alarm_limits", "supports_mode_switch", "pid_in_driver",
-            "local_watchdog_timeout_s", "max_payload_bytes",
+            "supports_alarm_limits", "supports_mode_switch", "supports_signaling",
+            "pid_in_driver", "local_watchdog_timeout_s", "max_payload_bytes",
         }}
         return DriverCapabilities(
             family=self.family,
@@ -184,6 +198,7 @@ class DriverProfile:
             supports_ramp_programs=bool(raw_caps.get("supports_ramp_programs", False)),
             supports_alarm_limits=bool(raw_caps.get("supports_alarm_limits", self.driver in ("modbus_rtu", "modbus_tcp"))),
             supports_mode_switch=bool(raw_caps.get("supports_mode_switch", self.driver in ("modbus_rtu", "modbus_tcp"))),
+            supports_signaling=support_signaling,
             pid_in_driver=pid_in_driver,
             local_watchdog_timeout_s=float(watchdog) if watchdog is not None else None,
             max_payload_bytes=int(max_payload) if max_payload is not None else None,

@@ -104,6 +104,7 @@ from ..storage.report_store import (
 )
 from ..storage.state_store import StateStore
 from .audio_alerts import ALERT_STANDARDS_PT, PATTERNS, AudioAlertPlayer
+from .signal_leds import SignalLedWidget
 from .cad_preview import CadPreviewWidget
 from .cad_worker import CadLoadWorker
 from .collapsible import CollapsibleSection
@@ -209,6 +210,11 @@ class MainWindow(QMainWindow):
         self._last_cycle_duration_s = 0.0
         self._last_disk_refresh = 0.0
         self._awaiting_fault_checkpoint = False
+        self._signal_hardware_supported = False
+        self.signal_bench_dialog = None
+        self._last_signal_command = None
+        self._last_signal_sent = False
+        self._last_signal_detail = ""
 
         self._build_ui()
         self.audio_alerts.alertStarted.connect(self._on_audio_alert_started)
@@ -347,16 +353,25 @@ class MainWindow(QMainWindow):
         conn_buttons.addWidget(self.test_comm_btn)
         conn_layout.addLayout(conn_buttons, 9, 0, 1, 4)
 
+        self.signal_bench_btn = QPushButton("Teste de beep e sinalizadores físicos…")
+        self.signal_bench_btn.setToolTip(
+            "Abre a bancada de teste dos padrões sonoros e das saídas físicas "
+            "(LEDs verde/laranja/vermelho, baliza e buzzer). Funciona em simulação e "
+            "com o hardware conectado; alarmes reais têm prioridade."
+        )
+        self.signal_bench_btn.clicked.connect(self._on_signal_bench_clicked)
+        conn_layout.addWidget(self.signal_bench_btn, 10, 0, 1, 4)
+
         self.conn_status_label = QLabel("Desconectado")
         self.conn_status_label.setWordWrap(True)
         self.conn_status_label.setStyleSheet("color: #868e96;")
-        conn_layout.addWidget(self.conn_status_label, 10, 0, 1, 4)
+        conn_layout.addWidget(self.conn_status_label, 11, 0, 1, 4)
 
         self.hardware_info_label = QLabel("")
         self.hardware_info_label.setWordWrap(True)
         self.hardware_info_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.hardware_info_label.setStyleSheet("color: #6c757d; font-size: 8pt;")
-        conn_layout.addWidget(self.hardware_info_label, 11, 0, 1, 4)
+        conn_layout.addWidget(self.hardware_info_label, 12, 0, 1, 4)
 
         self._populate_hardware_profiles()
         left_layout.addWidget(conn_box)
@@ -1195,6 +1210,11 @@ class MainWindow(QMainWindow):
                 pass
 
         self.setStatusBar(QStatusBar(self))
+        self.signal_leds = SignalLedWidget(self, compact=True)
+        self.signal_leds.setToolTip(
+            "LEDs de sinalização (verde=conclusão, laranja=aviso, vermelho=falha). "
+            "Anel tracejado indica estado simulado ainda não confirmado no hardware."
+        )
         self.alert_indicator_label = QLabel("")
         self.alert_indicator_label.setVisible(False)
         self.alert_indicator_label.setToolTip(ALERT_STANDARDS_PT)
@@ -1205,6 +1225,7 @@ class MainWindow(QMainWindow):
             "permanece até a falha ser corrigida e resetada."
         )
         self.silence_alert_btn.clicked.connect(self._on_silence_alert_clicked)
+        self.statusBar().addPermanentWidget(self.signal_leds)
         self.statusBar().addPermanentWidget(self.alert_indicator_label)
         self.statusBar().addPermanentWidget(self.silence_alert_btn)
         self._quit_shortcut = QShortcut(QKeySequence("Ctrl+Q"), self)
@@ -1297,6 +1318,8 @@ class MainWindow(QMainWindow):
         self.worker.profileCompleted.connect(self._on_profile_completed)
         self.worker.audioAlert.connect(self._on_audio_alert)
         self.worker.guardRaised.connect(self._on_guard_raised)
+        self.worker.backendSignalSupport.connect(self._on_backend_signal_support)
+        self.worker.signalChanged.connect(self._on_signal_changed)
         self.editor.profileSaved.connect(self._on_profile_saved)
 
     # ---- manipulação de perfis -------------------------------------------------
@@ -3617,15 +3640,66 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def _on_silence_alert_clicked(self) -> None:
+        self.worker.acknowledge_signal()
         key = self.audio_alerts.acknowledge()
         if not key:
             return
         pattern = PATTERNS.get(key)
         label = pattern.label_pt if pattern is not None else key
         self.statusBar().showMessage(
-            f"Alerta sonoro silenciado ({label}); o aviso visual permanece até a correção/reset.",
+            f"Alerta sonoro e buzzer físico silenciados ({label}); o aviso visual permanece "
+            "até a correção/reset.",
             10000,
         )
+
+    @Slot(object, bool, str)
+    def _on_signal_changed(self, command: object, sent: bool, detail: str) -> None:
+        self._last_signal_command = command if hasattr(command, "mode") else None
+        self._last_signal_sent = bool(sent)
+        self._last_signal_detail = str(detail or "")
+        try:
+            self.signal_leds.set_command(
+                self._last_signal_command,
+                sent=self._last_signal_sent,
+                detail=self._last_signal_detail,
+            )
+        except RuntimeError:
+            pass
+
+    @Slot(bool)
+    def _on_backend_signal_support(self, supported: bool) -> None:
+        self._signal_hardware_supported = bool(supported)
+        dialog = self.signal_bench_dialog
+        if dialog is not None:
+            try:
+                dialog.update_hardware_support(self._signal_hardware_supported)
+            except RuntimeError:
+                self.signal_bench_dialog = None
+
+    @Slot()
+    def _on_signal_bench_clicked(self) -> None:
+        from .signal_bench import SignalBenchDialog
+
+        dialog = self.signal_bench_dialog
+        if dialog is not None:
+            try:
+                dialog.show()
+                dialog.raise_()
+                dialog.activateWindow()
+                return
+            except RuntimeError:
+                self.signal_bench_dialog = None
+        dialog = SignalBenchDialog(self)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        dialog.destroyed.connect(
+            lambda *_, d=dialog: setattr(
+                self, "signal_bench_dialog", None if self.signal_bench_dialog is d else self.signal_bench_dialog
+            )
+        )
+        self.signal_bench_dialog = dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     @Slot(str)
     def _on_audio_alert(self, text: str) -> None:

@@ -35,7 +35,8 @@
     "supports_duty": true,
     "supports_setpoint": true,
     "supports_ramp_programs": false,
-    "local_watchdog_timeout_s": null
+    "local_watchdog_timeout_s": null,
+    "supports_signaling": true
   },
   "limitations": [
     "Modelo térmico offline (2ª ordem com atraso de transporte); não representa o forno real.",

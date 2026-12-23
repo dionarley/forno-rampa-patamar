@@ -26,18 +26,34 @@ revise pinos e bibliotecas antes de gravar.
 
 ## Comportamento do `src/main.cpp`
 
-- **Modbus RTU** em `Serial2` (RX 16, TX 17, 9600 8N1, slave 1), mesmo protocolo
-  descrito em `docs/esquemas.md`:
-  - `0x04` endereço 0, 2 registradores → temperatura ×10 (int16) e status
-    (0 ok, 1 aberto, 2 curto, 3 fora de faixa);
-  - `0x06` endereço 0, valor 0/1 → comanda o SSR (GPIO 26) e ecoa a requisição;
-    cada escrita válida alimenta o watchdog.
+- **Modbus RTU** em `Serial2` (RX 16, TX 17, 9600 8N1, slave 1), protocolo
+  `esp32-modbus-1.1` descrito em `docs/esquemas.md` e usado pelo perfil
+  `forno_app/io/profiles/esp32_modbus.json`:
+  - `0x04` endereço 0 quantidade 1 → temperatura ×10 (int16, °C);
+  - `0x04` endereço 1 quantidade 1 → status do sensor (0 ok, 1 aberto, 2 curto,
+    3 fora de faixa); quantidade 2 a partir de 0 mantém compatibilidade legada;
+  - `0x06` endereço 0, valor 0/1 → SSR ligado/desligado (compatibilidade legada);
+  - `0x06` endereço 1, valor 0..31 → **sinalizadores físicos** (máscara de bits:
+    bit 0 LED vermelho, bit 1 LED laranja, bit 2 LED verde, bit 3 baliza, bit 4
+    buzzer), com watchdog;
+  - `0x06` endereço 2, valor 0..1000 → duty do SSR em pontos por mil (0–100 %),
+    proporção de tempo em janela fixa de 1 s; cada escrita válida ecoa a requisição e
+    alimenta o watchdog.
 - **Termopar**: MAX31855 (tipo K) via SPI (CS 5, SCK 18, MISO 19), leitura de 14 bits
   com sinal × 0,25 °C; bits de falha distinguem circuito aberto, curto para GND/VCC.
+- **Saídas físicas de sinalização** (todas via transistor/relé e resistor limitador;
+  nunca alimentar carga direta pelo GPIO): LED verde **25**, LED laranja **33**, LED
+  vermelho **32**, baliza/torre **27**, buzzer/sirene **14**; SSR **26**. A baliza
+  física é comandada em conjunto com o LED correspondente e os três LEDs espelham a
+  prioridade (verde=conclusão, laranja=aviso, vermelho=falha). O buzzer é acionado
+  pelo mestre; a lógica de padrões de pulso e o silenciamento ficam no PC/worker (ou
+  no firmware JSON que implemente o comando `signal`).
 - **Fail-safe local**:
-  - sem escrita Modbus válida por > 2 s → SSR desliga (watchdog);
-  - termopar aberto/curto/fora de faixa → SSR desliga imediatamente e o status é
-    reportado ao mestre (que entra em `FAULT`).
+  - sem escrita Modbus válida por > 2 s → SSR desliga e o firmware acende **LED
+    vermelho + baliza** localmente (watchdog), silenciando o buzzer, até receber nova
+    escrita válida com sensor OK;
+  - termopar aberto/curto/fora de faixa → SSR desliga imediatamente, LED vermelho +
+    baliza acesos e o status é reportado ao mestre (que entra em `FAULT`).
 - O laço principal é simples (`pollModbus` + watchdog a cada ~1 ms); o parsing de
   quadro usa silêncio de linha ≥ 5 ms.
 
@@ -81,8 +97,21 @@ número da linha em caso de falha.
 
 1. Grave o firmware no ESP32 (`pio run -t upload`), conecte o MAX31855 ao termopar e
    o GPIO 26 à entrada do SSR (via driver adequado; respeite isolação e distâncias).
-2. Na aplicação PySide6 escolha **Serial Modbus RTU**, informe a porta (ex.:
-   `/dev/ttyUSB0`), baud 9600 e slave 1; clique **Conectar**.
-3. O backend serial valida CRC, eco e timeout; qualquer anomalia vira `COMM_LOSS` →
-   `FAULT` no PC, e o watchdog do ESP32 desliga o SSR em ≤ 2 s se o PC parar de
-   comandar.
+   Conecte também os LEDs (GPIOs 25/33/32), a baliza (GPIO 27) e o buzzer (GPIO 14)
+   pelos drivers/transistores adequados — a baliza e os LEDs não substituem o corte
+   físico independente.
+2. Na aplicação PySide6, na família **Microcontrolador (MCU)**, escolha o perfil
+   **ESP32 — firmware Modbus RTU** (`esp32_modbus`) ou **Serial Modbus RTU** legado,
+   informe a porta (ex.: `/dev/ttyUSB0`), baud 9600 e slave 1; clique **Conectar**.
+   Use **Teste de beep e sinalizadores físicos...** (ou
+   `python -m forno_app.io.signal_bench --profile esp32_modbus --scale 0.2`) para
+   conferir LEDs, baliza e buzzer antes de qualquer ciclo com carga.
+3. O driver/backend valida CRC, eco e timeout; qualquer anomalia vira `COMM_LOSS` →
+   `FAULT` no PC, e o watchdog do ESP32 desliga o SSR e acende LED vermelho + baliza
+   em ≤ 2 s se o PC parar de comandar.
+
+> ⚠️ **Limitação**: LEDs, baliza e buzzer são sinalização complementar não
+> certificada; não substituem sirene/baliza certificados, avaliação NR-12 nem o corte
+> físico independente (contator + termostato de limite). O firmware não foi compilado
+> neste ambiente (PlatformIO ausente); revise pinos, níveis elétricos e bibliotecas
+> antes de gravar.

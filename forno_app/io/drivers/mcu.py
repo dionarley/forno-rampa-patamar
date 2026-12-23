@@ -27,6 +27,7 @@ import time
 from typing import Any, Callable
 
 from ...core.safety import SensorReading
+from ...core.signaling import BEACON_CODES, OFF_SIGNAL, SIGNAL_MODE_CODES, SignalCommand
 from .base import (
     DriverCapabilities,
     DriverConfigError,
@@ -324,6 +325,42 @@ class McuDriver(FurnaceDriver):
     def heartbeat(self) -> None:
         if self._json_conf("heartbeat"):
             self._command("heartbeat")
+
+    def write_signaling(self, command: SignalCommand | None = None) -> None:
+        """Envia o comando JSON de sinalização (buzzer/baliza) ao MCU."""
+        if self.role is DriverRole.READ_ONLY_MONITOR:
+            raise DriverReadOnlyError(
+                f"{self.driver_id}: READ_ONLY_MONITOR não permite comandar sinalizadores"
+            )
+        conf = self._json_conf("set_signaling")
+        if not conf:
+            raise DriverWriteBlockedError(
+                f"{self.driver_id}: perfil sem mapeamento 'json.set_signaling'"
+            )
+        cmd = command or OFF_SIGNAL
+        if not isinstance(cmd, SignalCommand):
+            raise ValueError("comando de sinalização inválido")
+        mode_values = conf.get("mode_values")
+        beacon_values = conf.get("beacon_values")
+        mode = (
+            mode_values.get(cmd.mode, cmd.mode_code)
+            if isinstance(mode_values, dict)
+            else SIGNAL_MODE_CODES[cmd.mode]
+        )
+        beacon = (
+            beacon_values.get(cmd.beacon, cmd.beacon_code)
+            if isinstance(beacon_values, dict)
+            else BEACON_CODES[cmd.beacon]
+        )
+        extra = {
+            str(conf.get("mode_field") or "mode"): mode,
+            str(conf.get("buzzer_field") or "buzzer"): 1 if cmd.buzzer else 0,
+            str(conf.get("beacon_field") or "beacon"): beacon,
+            str(conf.get("led_red_field") or "led_red"): 1 if cmd.led_red else 0,
+            str(conf.get("led_amber_field") or "led_amber"): 1 if cmd.led_amber else 0,
+            str(conf.get("led_green_field") or "led_green"): 1 if cmd.led_green else 0,
+        }
+        self._command("set_signaling", extra=extra)
 
     def set_mode(self, mode: str, *, confirm: bool = False) -> None:
         if self.role is DriverRole.READ_ONLY_MONITOR:

@@ -20,6 +20,7 @@ import struct
 import time
 
 from ..core.safety import SensorReading
+from ..core.signaling import OFF_SIGNAL, SignalCommand
 from .backend import BackendError, HardwareBackend
 
 
@@ -42,6 +43,7 @@ def _with_crc(payload: bytes) -> bytes:
 
 class SerialModbusBackend(HardwareBackend):
     name = "serial_modbus"
+    supports_signaling = True
 
     TEMP_SCALE = 10.0
 
@@ -92,6 +94,10 @@ class SerialModbusBackend(HardwareBackend):
 
     def close(self) -> None:
         if self._serial is not None:
+            try:
+                self.write_signaling(OFF_SIGNAL)
+            except Exception:
+                pass
             try:
                 self.write_heater(False)
             except Exception:
@@ -162,3 +168,19 @@ class SerialModbusBackend(HardwareBackend):
         expected = _with_crc(request)
         if response != expected:
             raise BackendError("eco inválido na escrita do comando do SSR")
+
+    def write_signaling(self, command: SignalCommand) -> None:
+        """Comanda LEDs/baliza/buzzer pelo registro Modbus 0x0001 (máscara de bits).
+
+        Bits: 0=LED vermelho, 1=LED laranja, 2=LED verde, 3=baliza, 4=buzzer.
+        """
+        if self._serial is None:
+            raise BackendError("porta serial não está aberta")
+        cmd = command or OFF_SIGNAL
+        if not isinstance(cmd, SignalCommand):
+            raise ValueError("comando de sinalização inválido")
+        value = cmd.bitmask()
+        request = struct.pack(">BBHH", self.slave_id, 0x06, 0x0001, value)
+        response = self._transact(request, expected_len=8)
+        if response != _with_crc(request):
+            raise BackendError("eco inválido na escrita da sinalização")

@@ -22,6 +22,7 @@ from enum import Enum
 from typing import Any
 
 from ...core.safety import SensorReading
+from ...core.signaling import OFF_SIGNAL, SignalCommand
 from ..backend import BackendError
 
 
@@ -99,6 +100,7 @@ class DriverCapabilities:
     supports_ramp_programs: bool = False
     supports_alarm_limits: bool = False
     supports_mode_switch: bool = False
+    supports_signaling: bool = False
     pid_in_driver: bool = False
     local_watchdog_timeout_s: float | None = None
     max_payload_bytes: int | None = None
@@ -123,6 +125,7 @@ class DriverCapabilities:
             "supports_ramp_programs": bool(self.supports_ramp_programs),
             "supports_alarm_limits": bool(self.supports_alarm_limits),
             "supports_mode_switch": bool(self.supports_mode_switch),
+            "supports_signaling": bool(self.supports_signaling),
             "pid_in_driver": bool(self.pid_in_driver),
             "local_watchdog_timeout_s": self.local_watchdog_timeout_s,
             "max_payload_bytes": self.max_payload_bytes,
@@ -273,6 +276,16 @@ class FurnaceDriver(ABC):
     def heartbeat(self) -> None:
         """Heartbeat opcional (watchdog local de MCU em SUPERVISED_DUTY)."""
         return None
+
+    def write_signaling(self, command: SignalCommand | None = None) -> None:
+        """Comanda buzzer/baliza físicos (opcional; requer ``supports_signaling``).
+
+        O padrão é recusar a escrita para que um hardware sem saída de
+        sinalização nunca seja comandado silenciosamente como se tivesse sido.
+        """
+        raise DriverWriteBlockedError(
+            f"{self.driver_id}: perfil não possui saída de sinalização física (buzzer/baliza)"
+        )
 
     def advance(self, dt_s: float) -> None:
         """Avança relógio interno de drivers simulados/replay (no-op em hardware)."""

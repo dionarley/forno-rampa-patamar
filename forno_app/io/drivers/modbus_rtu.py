@@ -15,6 +15,7 @@ from contextlib import nullcontext
 from typing import Any, Callable
 
 from ...core.safety import SensorReading
+from ...core.signaling import OFF_SIGNAL, SignalCommand
 from .base import (
     DriverCapabilities,
     DriverConfigError,
@@ -404,7 +405,8 @@ class ModbusRTUDriver(FurnaceDriver):
             if mapped is None:
                 mapped = fault_map.get(str(int(raw)))
             if mapped:
-                fault = str(mapped) if str(mapped) in ("open", "short", "comm") else None
+                fault_txt = str(mapped).strip().lower()
+                fault = fault_txt if fault_txt in ("open", "short", "comm", "range") else None
         pv_cfg = self.profile.registers["pv"]
         value, raw = self._read_named("pv")
         sentinel_open = pv_cfg.get("fault_open_value")
@@ -427,6 +429,42 @@ class ModbusRTUDriver(FurnaceDriver):
         self._write_named("out", duty, critical=False)
         if self.role is DriverRole.SUPERVISED_DUTY:
             self.heartbeat()
+
+    def write_signaling(self, command: SignalCommand | None = None) -> None:
+        """Escreve o registro Modbus de sinalização (LEDs, baliza e buzzer).
+
+        O perfil declara o bloco ``signaling`` (função 0x06, endereço e mapa de
+        bits). Ex.: firmware ESP32 em ``firmware/src/main.cpp`` usa o endereço 1
+        com os bits vermelho=0, laranja=1, verde=2, baliza=3, buzzer=4.
+        """
+        if self.role is DriverRole.READ_ONLY_MONITOR:
+            raise DriverReadOnlyError(
+                f"{self.driver_id}: READ_ONLY_MONITOR não permite comandar sinalizadores"
+            )
+        cfg = self.profile.signaling
+        if not cfg or not self.capabilities().supports_signaling:
+            raise DriverWriteBlockedError(
+                f"{self.driver_id}: perfil sem saída de sinalização física configurada"
+            )
+        cmd = command or OFF_SIGNAL
+        if not isinstance(cmd, SignalCommand):
+            raise ValueError("comando de sinalização inválido")
+        encoding = str(cfg.get("encoding") or "bitmask").lower()
+        if encoding != "bitmask":
+            raise DriverConfigError(f"sinalização Modbus: encoding não suportado {encoding!r}")
+        function = int(cfg.get("function", 6))
+        if function != 6:
+            raise DriverConfigError(
+                f"sinalização Modbus: função {function} não suportada (use 0x06)"
+            )
+        address = int(cfg.get("address", 1))
+        bits = cfg.get("bits") if isinstance(cfg.get("bits"), dict) else None
+        value = int(cmd.bitmask(bits)) & 0xFFFF
+        request = struct.pack(">BBHH", self.slave_id, 0x06, address, value)
+        response = self._transact(request, 6 + self.frame_trailer_bytes)
+        if response != self._write_expected_echo(request):
+            self._framing_errors += 1
+            raise DriverProtocolError("eco inválido na escrita Modbus de sinalização")
 
     def set_setpoint(self, sp_c: float) -> None:
         if self.role is DriverRole.READ_ONLY_MONITOR:

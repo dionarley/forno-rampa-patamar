@@ -37,6 +37,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 |---|---|
 | `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais e a classificação das ligas por aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) usada para agrupar combo e atalhos da UI. |
 | `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()`. |
+| `signaling.py` | Lógica pura de sinalização física: `SignalCommand(mode, buzzer, beacon)` com LEDs derivados por prioridade (`led_red`/`led_amber`/`led_green`, `bitmask()` para o registro Modbus, `to_wire()` para o comando JSON `signal`), `signal_for_alert()`, `silence_signal()` (mantém LED + baliza em perigo/aviso, desliga só o buzzer) e `automatic_signal_for_sample()` (`FAULT:*` → danger, `GUARD:*` → warning, `DONE:*` → notice). Sem Qt, relógio ou hardware. |
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e recalcula `soak_duration_s` ao escalonar. |
 | `carburizing.py` | Domínio de cementação em caixa: `CarburizingConfig`, `SoakStrategy` (`strict_soak`/`accumulated_soak`), `GuardAction` (`LOG_ONLY`/`NOTIFY_AUDIO_CMD`/`HOLD_SOAK`/`FAULT`), `CarburizingSupervisor` multiponto (`PV_controle` × `PV_aux`/carga: desvio, `delta_t_max`, atraso de sensor, runaway `dPV/dt`), mapeamento para `FaultCode`, estimativa indicativa de camada (`d ∝ √t` + Arrhenius) e checklist de pré-voo. |
 | `load_profiles.py` | `LoadGainProfile`, faixas padrão de ganhos/SSR por massa e `resolve_load_tuning()` para a peça ativa. |
@@ -51,7 +52,8 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 ### `io/`
 
 - `backend.py`: contrato `HardwareBackend` (`open`, `close`, `connected`,
-  `read_temperature`, `write_heater`, `tick`).
+  `read_temperature`, `write_heater`, `tick`) e `supports_signaling`/
+  `write_signaling()` opcional para LEDs, baliza e buzzer físicos.
 - `simulator.py`: `SimulatedFurnace` (1ª ou 2ª ordem, atraso de transporte em fila,
   ruído gaussiano, injeção de `sensor_fault` `open`/`short`/`comm`, `frozen`,
   `heater_stuck_on`) e `SimulatedBackend` (aceita duty médio via `write_duty` para
@@ -60,6 +62,10 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   `modbus_crc16`. Ver `docs/esquemas.md`.
 - `headless_sim.py`: CLI de simulação offline reutilizando `ControlEngine` e o
   simulador (sem Qt).
+- `signal_bench.py`: CLI de bancada (`python -m forno_app.io.signal_bench --profile
+  <perfil> [--scale S]`) que executa falha → silenciar → desligar → aviso →
+  conclusão → desligar em qualquer driver com sinalização, mantendo o watchdog vivo
+  com duty 0 % quando o perfil suporta duty; imprime LEDs, baliza, buzzer e máscara.
 - `cad_loader.py`: parsers isolados para CAD → `WorkpieceSpec` + `CadPreview` +
   `CadInspection`. STL via `trimesh` (validação `watertight`, winding e volume > 0),
   DXF via `ezdxf` (polilinhas, círculos, elipses, splines, cadeias de linhas/arcos,
@@ -95,17 +101,24 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   - `modbus_tcp.py`: `ModbusTCPDriver` + `TcpSocketTransport` (MBAP com transaction ID,
     validação de comprimento/unidade/TX ID).
   - `mcu.py`: `McuDriver` sobre linhas JSON (`{"id":…,"cmd":"read"|"duty"|"sp"|"ping"|
-    "mode"|"alarm"|"status","…"}`), com `max_channels`/`max_payload_bytes` (AVR = 96 B,
-    1 canal), watchdog local e heartbeat (`duty` + `ping`).
-  - `simulation.py`: `SimulatedFurnaceDriver` (modelo térmico offline, 2 canais) e
+    "mode"|"alarm"|"status"|"signal","…"}`), com `max_channels`/`max_payload_bytes`
+    (AVR = 96 B, 1 canal), watchdog local, heartbeat (`duty` + `ping`) e
+    `write_signaling()` (modo, buzzer, baliza e os três LEDs).
+  - `modbus_rtu.py`: além do mapa de registradores, `write_signaling()` envia a
+    máscara de bits (LEDs, baliza, buzzer) ao endereço declarado no bloco
+    `signaling` do perfil (ex.: `esp32_modbus`, endereço 1).
+  - `simulation.py`: `SimulatedFurnaceDriver` (modelo térmico offline, 2 canais,
+    registra `signal`/`signal_history` e apaga os sinalizadores no `disconnect`) e
     `HilReplayDriver` (replay determinístico de CSV com `elapsed_s`/`pv_c`/`pv_aux_c`
     opcional, `speed` e `loop`).
   - `adapter.py`: `DriverBackend` adapta `FurnaceDriver` ao contrato legado
     `HardwareBackend` (inclui `tick`, `validate_channels`, `test_communication`,
-    `session_record` e `capabilities`), expõe `full_loop` e envia SP em `FULL_LOOP`
-    versus duty/on-off em `SUPERVISED_DUTY`.
+    `session_record`, `capabilities` e `supports_signaling`/`write_signaling`),
+    expõe `full_loop` e envia SP em `FULL_LOOP` versus duty/on-off em
+    `SUPERVISED_DUTY`.
   - Perfis em `io/profiles/`: `simulated_furnace`, `hil_replay`, `esp32`, `esp32_s3`,
-    `rp2040`, `rp2350`, `avr_atmega328p`, `stm32`, `modbus_generic`, `novus_n1040`,
+    `esp32_modbus` (firmware Modbus com LEDs/baliza/buzzer + duty), `rp2040`,
+    `rp2350`, `avr_atmega328p`, `stm32`, `modbus_generic`, `novus_n1040`,
     `autonics_tk4s`, `omron_e5cc`, `watlow_ezzone_pm` (TCP) e `eurotherm_epack`.
 
 - `serial_modbus.py` e `simulator.py` continuam disponíveis como backends legados;
@@ -181,6 +194,15 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   `pw-play`/`paplay`/`aplay`, beep do Qt ou silenciosa (`FORNO_AUDIO_BACKEND`); emite
   `alertStarted`/`alertEnded` para o indicador visual e o botão **Silenciar alerta**.
   Base: IEC 60204-1, ISO 7731 (500–2500 Hz, pulsante), IEC 60073 e NR-12.
+- `signal_leds.py`: `SignalLedWidget` em `QPainter` — três LEDs (verde=conclusão,
+  laranja=aviso, vermelho=falha) compactos na barra de status e ampliados no diálogo
+  de bancada; anel tracejado quando o estado é simulado/não confirmado no hardware,
+  com propriedades `green`/`amber`/`red` e tooltip do comando ativo.
+- `signal_bench.py`: `SignalBenchDialog` não modal aberto pelo botão **Teste de beep
+  e sinalizadores físicos...** — botões de falha/aviso/conclusão, sequência
+  automática, silenciar buzzer, desligar, checkboxes de beep do PC e sinal físico,
+  painel de LEDs, estado atual e log; ao fechar interrompe a sequência, para o áudio
+  de teste e limpa o teste de sinal (alarme real do worker permanece prioritário).
 - `plot.py`: `FurnacePlot` em `QPainter` — PV, SP tracejado, duty com preenchimento e
   eixo direito 0–100 %, marcadores de segmento/transição, zoom com roda, pan com
   arraste, duplo clique volta ao acompanhamento ao vivo. Mantém todos os pontos em
@@ -196,8 +218,13 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   `PreviewPlot` (reutilizado no diálogo e no preview geral do viewport; aceita perfil
   opcional e segmentos ajustados).
 - `worker.py`: `EngineWorker(QThread)` com fila thread-safe, subpassos de simulação,
-  retomada/checkpoint, leitura multiponto (`read_channels()`) e sinais `audioAlert` e
-  `guardRaised`.
+  retomada/checkpoint, leitura multiponto (`read_channels()`) e sinais `audioAlert`,
+  `guardRaised`, `signalChanged(command, enviado, detalhe)` e
+  `backendSignalSupport(bool)`. Cada amostra deriva o sinal automático
+  (`FAULT:*`/`GUARD:*`/`DONE:*`), com prioridade sobre o teste de bancada; comandos
+  `test_signal`/`ack_signal`/`clear_test_signal` controlam os padrões manuais e o
+  silenciamento (buzzer off, LEDs e baliza mantidos); `_close_backend()` desliga os
+  sinalizadores físicos e limpa o estado.
 
 ## Máquina de estados
 
@@ -352,6 +379,17 @@ Condições monitoradas:
   apagar o banner visual; `IDLE`/fechamento encerram o áudio. O worker lê o canal de
   controle + auxiliar via `read_channels()` e publica `TelemetrySample` com os campos
   de guarda/patamar.
+- **Sinalização física e LEDs lógicos**: o worker emite `signalChanged` a cada
+  mudança de prioridade; a barra de status atualiza o widget `SignalLedWidget`
+  (verde/laranja/vermelho) e o diálogo de bancada espelha o mesmo comando. Se o
+  backend conectado expõe `supports_signaling` (`DriverBackend`, `McuDriver`,
+  `ModbusRTUDriver` com bloco `signaling`, `simulated_furnace`), o comando é escrito
+  no hardware (JSON `signal` com `mode`/`buzzer`/`beacon`/`led_*` ou registro Modbus
+  `0x0001`); caso contrário o detalhe informa “simulado: …” e a UI marca o estado com
+  anel tracejado. **Silenciar alerta** envia `ack_signal`: só o buzzer para, LED e
+  baliza permanecem em perigo/aviso. Alarme real (`FAULT`/`GUARD`) sempre prevalece
+  sobre o teste manual. Em headless/offscreen não há áudio nem hardware reais, mas a
+  lógica e os estados são idênticos.
 
 ## Recuperação após queda de energia
 

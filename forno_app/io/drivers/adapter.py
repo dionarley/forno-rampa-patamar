@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from ...core.safety import SensorReading
+from ...core.signaling import SignalCommand
 from ..backend import BackendError, HardwareBackend
 from .base import DriverError, DriverRole, FurnaceDriver
 
@@ -55,6 +56,10 @@ class DriverBackend(HardwareBackend):
     @property
     def connected(self) -> bool:
         return bool(self._connected and self.driver.connected)
+
+    @property
+    def supports_signaling(self) -> bool:
+        return bool(self.driver.capabilities().supports_signaling)
 
     # ---- ciclo de vida -------------------------------------------------------
     def open(self) -> None:
@@ -133,6 +138,16 @@ class DriverBackend(HardwareBackend):
             return
         try:
             self.driver.set_setpoint(float(sp_c))
+        except DriverError as exc:
+            raise BackendError(str(exc)) from exc
+
+    def write_signaling(self, command: SignalCommand) -> None:
+        if not self.supports_signaling:
+            raise BackendError(
+                f"{self.driver.driver_id}: hardware sem saída de sinalização física configurada"
+            )
+        try:
+            self.driver.write_signaling(command)
         except DriverError as exc:
             raise BackendError(str(exc)) from exc
 

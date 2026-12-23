@@ -28,7 +28,7 @@
 | 1. **Corte físico independente** | Termostato de segurança/limite independente (capilar ou bimetálico, contato **NC**, ajuste de disparo acima da máxima temperatura de trabalho e abaixo da temperatura de degradação do forno) em série com a bobina de um **contator** que alimenta o aquecedor. Quando o limite é atingido, o contator abre e só religa por rearme manual/queda da temperatura. | Painel elétrico (fora do software). |
 | 2. **Proteção de linha** | Disjuntor/fusível dimensionado para o condutor e o aquecedor; **DR** (ex.: 30 mA) na alimentação; tomada NBR 14136 com **terra** ligado à carcaça metálica; isolação e distâncias elétricas adequadas na caixa do SSR. | Instalação elétrica. |
 | 3. **SSR zero-crossing** | Chaveia o aquecedor sem arco; **pode falhar em curto** — por isso a camada 1 não pode ser dispensada. Dissipador dimensionado e proteção térmica do SSR. | Painel. |
-| 4. **Firmware/MCU** (opcional) | Watchdog de comunicação: se o mestre parar de enviar comandos Modbus válidos por > 2 s, o MCU desliga o SSR localmente. O firmware também pode ler o termopar e cortar o SSR em falha de sensor/sobretemperatura. | `firmware/` (camada complementar). |
+| 4. **Firmware/MCU** (opcional) | Watchdog de comunicação: se o mestre parar de enviar comandos Modbus válidos por > 2 s, o MCU desliga o SSR localmente e acende **LED vermelho + baliza** (fail-safe local). O firmware também lê o termopar e corta o SSR em falha de sensor/fora de faixa. | `firmware/` (camada complementar). |
 | 5. **Supervisão de software** (`SafetyMonitor`) | Detecta falhas de sensor/comunicação, frozen, runaway e sobretemperatura; força duty 0 % e entra em `FAULT` **travado** até confirmação manual. | `forno_app/core/safety.py` e `engine.py`. |
 | 6. **Operação** | Perfil com `max_temp_c` coerente, diálogos de confirmação (iniciar, avançar, abortar, resetar falha, override manual), aviso para conferir o corte físico. | UI. |
 
@@ -182,6 +182,51 @@ Padrões implementados:
 
 ---
 
+## 2d. Sinalizadores físicos: LEDs, baliza e buzzer
+
+Além dos beeps do PC, o controlador pode comandar **três LEDs lógicos/físicos**
+(verde, laranja e vermelho), uma **baliza física** (torre luminosa) e um **buzzer/
+sirene** por meio do MCU. A lógica fica em `forno_app/core/signaling.py` e é aplicada
+pelo worker a cada amostra, com prioridade do alarme real sobre testes de bancada:
+
+| Prioridade | Origem típica | LED aceso | Baliza | Buzzer | Silenciar alerta |
+|---|---|---|---|---|---|
+| **Perigo** (`danger`) | `FAULT` (qualquer código), sobretemperatura, falha de sensor/comunicação | **vermelho** | **vermelha** | ligado | desliga o buzzer; **LED vermelho e baliza vermelha permanecem** até reset |
+| **Aviso** (`warning`) | supervisão de processo `GUARD:*`/`HOLD_SOAK`/`NOTIFY_AUDIO_CMD`, desvio crítico | **laranja** | **âmbar** | ligado | desliga o buzzer; **LED laranja e baliza âmbar permanecem** enquanto a condição existir |
+| **Conclusão** (`notice`) | `DONE` (fim do último segmento) | **verde** | **verde** | ligado | desliga tudo (informativo momentâneo) |
+| **Desligado** (`off`) | `IDLE`, novo ciclo, reset, desconexão | apagados | apagada | desligado | — |
+
+- **Codificação**: comando JSON dos perfis MCU (`mode` 0–3, `buzzer` 0/1, `beacon`
+  0–3, `led_red`/`led_amber`/`led_green` 0/1) ou, no perfil **`esp32_modbus`**,
+  registro Modbus `0x0001` (função `0x06`) com máscara de bits: bit 0 = LED vermelho,
+  bit 1 = LED laranja, bit 2 = LED verde, bit 3 = baliza, bit 4 = buzzer.
+- **Pinagem de referência do firmware** (`firmware/src/main.cpp`): LED verde GPIO 25,
+  LED laranja GPIO 33, LED vermelho GPIO 32, baliza GPIO 27, buzzer GPIO 14, SSR
+  GPIO 26. Use **transistores/relés com flyback** e resistores limitadores: nunca
+  alimente LED, baliza ou buzzer diretamente pelo GPIO (3,3 V, poucos mA).
+- **Baliza física vs. LEDs**: os três LEDs são sinalização de painel e **não
+  substituem a baliza física**; ambos são comandados em paralelo. A baliza/ torre
+  deve ser visível à distância de operação e, para instalação industrial, de modelo
+  certificado quando exigido pela análise de risco.
+- **Fail-safe local**: em perda de comunicação com o PC (> 2 s sem escrita Modbus
+  válida) ou falha/fora de faixa do termopar, o firmware desliga o SSR e acende
+  **LED vermelho + baliza** localmente, independentemente do PC. O buzzer local fica
+  silenciado nesse estado; a decisão de soar sirene certificada deve ser tomada em
+  hardware independente.
+- **Teste de bancada**: use **Teste de beep e sinalizadores físicos...** na UI (não
+  modal; LEDs ampliados, três padrões, sequência falha → silenciar → aviso → conclusão
+  → desligar, seleção de beep do PC e sinal físico) ou o CLI
+  `python -m forno_app.io.signal_bench --profile esp32_modbus --scale 0.2` com o
+  forno vazio/desenergizado. Sem hardware conectado, a UI exibe os LEDs com anel
+  tracejado e a barra de status informa “simulado: sem hardware conectado”.
+- **Limitações**: LEDs, baliza e buzzer controlados pelo PC/MCU são **sinalização
+  complementar não certificada**. Não garantem nível luminoso/sonoro, não substituem
+  sirene/baliza certificadas, sinalização de segurança conforme avaliação NR-12 nem o
+  **corte físico independente** do aquecedor. Em falha de energia ou travamento do
+  PC, a segurança depende do contator/termostato de limite independente.
+
+---
+
 ## 3. Boas práticas de montagem elétrica
 
 1. **Caixa elétrica fechada** com abertura apenas por ferramenta, aterramento da
@@ -324,6 +369,16 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
       e o indicador de espaço em disco; confirmar a rotação do CSV sem perda de linhas.
       Ajuste o volume do sistema para audibilidade acima do ruído do forno e registre
       o teste; para instalação industrial, complemente com sirene/baliza física.
+- [ ] Testar os **sinalizadores físicos** com o aquecedor desenergizado: abrir **Teste
+      de beep e sinalizadores físicos...**, conferir LED verde/laranja/vermelho, baliza
+      física (verde/âmbar/vermelha) e buzzer em cada padrão e na sequência automática;
+      confirmar que **Silenciar alerta** cala apenas o buzzer e mantém LED + baliza em
+      perigo/aviso, que **Desligar** apaga tudo e que o estado sem hardware aparece
+      tracejado como simulado na UI. Repetir com o perfil `esp32_modbus` ou o CLI
+      `python -m forno_app.io.signal_bench --profile <perfil> --scale 0.2`. Desligue o
+      cabo/PC durante um comando e confirme que o firmware desliga o SSR e acende LED
+      vermelho + baliza em ≤ 2 s (fail-safe), religando somente por comando válido.
+      Registrar o teste; isso **não** substitui o teste do corte físico independente.
 - [ ] Só então executar um ciclo real curto com caixa vedada, folga de expansão
       conferida, termopar de controle/carga posicionados e corte físico independente
       testado; acompanhar o primeiro aquecimento à distância e registrar os desvios.

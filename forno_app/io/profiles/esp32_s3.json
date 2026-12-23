@@ -94,6 +94,29 @@
     "set_alarm_low": {
       "cmd": "alarm",
       "value_field": "low_c"
+    },
+    "set_signaling": {
+      "cmd": "signal",
+      "mode_field": "mode",
+      "buzzer_field": "buzzer",
+      "beacon_field": "beacon",
+      "mode_values": {
+        "off": 0,
+        "notice": 1,
+        "warning": 2,
+        "danger": 3
+      },
+      "beacon_values": {
+        "off": 0,
+        "green": 1,
+        "amber": 2,
+        "red": 3
+      },
+      "led_red_field": "led_red",
+      "led_amber_field": "led_amber",
+      "led_green_field": "led_green",
+      "led_on_value": 1,
+      "led_off_value": 0
     }
   },
   "limitations": [

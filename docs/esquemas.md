@@ -282,23 +282,37 @@ sobre serial 8N1 (padrão 9600 baud, slave 1, timeout 0,2 s, 1 retry).
 
 ### Função `0x04` — Read Input Registers
 
-Requisição (8 bytes): `[slave_id][0x04][0x0000][0x0002][CRC16 lo][CRC16 hi]`
+O firmware `firmware/src/main.cpp` (perfil `esp32_modbus`, mapa `esp32-modbus-1.1`)
+aceita leituras individuais de 1 registrador e também a leitura legada de 2
+registradores a partir de 0:
 
-Resposta (9 bytes): `[slave_id][0x04][0x04][reg0 hi][reg0 lo][reg1 hi][reg1 lo][CRC lo][CRC hi]`
+| Requisição | Resposta | Conteúdo |
+|---|---|---|
+| `0x04` endereço `0x0000`, qtd. 1 | 7 bytes (1 registro) | Temperatura × 10 (°C), int16 com sinal. Ex.: `8505` → 850,5 °C. `-32768` → leitura inválida. |
+| `0x04` endereço `0x0001`, qtd. 1 | 7 bytes (1 registro) | Status do sensor: `0` ok, `1` aberto (→ `SENSOR_OPEN`), `2` curto (→ `SENSOR_SHORT`), `3` fora de faixa (→ `SENSOR_RANGE`). |
+| `0x04` endereço `0x0000`, qtd. 2 | 9 bytes (legado) | `[slave][0x04][0x04][temp hi][temp lo][status hi][status lo][CRC lo][CRC hi]` — usado pelo `SerialModbusBackend` legado. |
 
-| Registro | Endereço | Tipo | Conteúdo |
-|---|---|---|---|
-| 0 | `0x0000` | int16 com sinal | Temperatura × 10 (°C). Ex.: `8505` → 850,5 °C. `-32768` é tratado como leitura inválida. |
-| 1 | `0x0001` | int16 (usa byte baixo) | Status do sensor: `0` ok, `1` aberto (→ `SENSOR_OPEN`), `2` curto (→ `SENSOR_SHORT`), `3` fora de faixa (→ `SENSOR_RANGE`). |
+O `ModbusRTUDriver` do perfil `esp32_modbus` lê o PV no registro 0 e o status no
+registro 1 (`fault_values` 1/2/3 → `open`/`short`/`range`).
 
 ### Função `0x06` — Write Single Register
 
-Requisição (8 bytes): `[slave_id][0x06][0x0000][0x0001 se ligado / 0x0000 se desligado][CRC lo][CRC hi]`
-
 A resposta deve ser o **eco exato** da requisição (8 bytes); qualquer divergência
-gera `BackendError` → `COMM_LOSS` → `FAULT`. Cada escrita serve também como
-**watchdog kick** do MCU: se o mestre ficar > 2 s sem escrever, o firmware deve
-desligar o SSR localmente.
+gera `BackendError` → `COMM_LOSS` → `FAULT`. Cada escrita válida serve também como
+**watchdog kick** do MCU: se o mestre ficar > 2 s sem escrever, o firmware desliga o
+SSR localmente e acende LED vermelho + baliza (fail-safe).
+
+| Endereço | Valor | Função |
+|---|---|---|
+| `0x0000` | `0`/`1` | SSR desligado/ligado (legado). No firmware atual equivale a duty 0/100 %. |
+| `0x0001` | `0..31` | **Sinalizadores físicos** (máscara de bits): bit 0 = LED vermelho, bit 1 = LED laranja, bit 2 = LED verde, bit 3 = baliza, bit 4 = buzzer. |
+| `0x0002` | `0..1000` | Duty do SSR em pontos por mil (0–100 %); proporção de tempo em janela fixa de 1 s (perfil `esp32_modbus`). |
+
+O `SerialModbusBackend` legado continua usando apenas os endereços 0 (SSR) e 1
+(sinalização, com os mesmos bits, quando `write_signaling()` é chamado). O perfil
+`esp32_modbus` declara o bloco `signaling` com função `6`, endereço `1`, encoding
+`bitmask` e o mapa de bits; perfis sem esse bloco respondem
+`DriverWriteBlockedError` a `write_signaling()`.
 
 ### Erros
 
@@ -353,8 +367,15 @@ Campos de registro: `address`, `function` (3/4 leitura; 6/16 escrita), `data_typ
 `min`/`max`, `values` (mapa de estados, ex.: `mode` auto/manual), `write_rate_limit_s`
 e sentinelas `fault_open_value`/`fault_short_value`. Perfis MCU usam o bloco `json`
 (`read`, `set_output`, `set_setpoint`, `heartbeat`, `status`, `mode`,
-`set_alarm_high`/`set_alarm_low`), com `capabilities.local_watchdog_timeout_s` e
-`max_payload_bytes` (AVR: 96 B). Enlaces TCP indicam `defaults.host`/`tcp_port` ou
+`set_alarm_high`/`set_alarm_low` e `set_signaling`), com
+`capabilities.local_watchdog_timeout_s` e `max_payload_bytes` (AVR: 96 B). Em
+`json.set_signaling` (comando `signal`), os campos padrão são `mode` (0 off, 1
+notice, 2 warning, 3 danger), `buzzer` (0/1), `beacon` (0 off, 1 verde, 2 âmbar,
+3 vermelho) e `led_red`/`led_amber`/`led_green` (0/1), com nomes
+configuráveis (`*_field`). O bloco opcional top-level `signaling` declara a saída
+Modbus (`function`, `address`, `encoding: "bitmask"`, `bits`) e também ativa
+`capabilities.supports_signaling`; `simulated_furnace` suporta sinalização em
+memória (`driver.signal_history`). Enlaces TCP indicam `defaults.host`/`tcp_port` ou
 `transport: {"type": "modbus_tcp", "host": ..., "port": ...}`.
 O papel (`FULL_LOOP`, `SUPERVISED_DUTY`, `READ_ONLY_MONITOR`) é escolhido na conexão
 e altera as capacidades negociadas. A UI oferece família → modelo, porta/baud/

@@ -10,6 +10,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 
 from ..core.safety import SensorReading
+from ..core.signaling import SignalCommand
 
 
 class BackendError(RuntimeError):
@@ -39,6 +40,10 @@ class HardwareBackend(ABC):
     @abstractmethod
     def write_heater(self, on: bool) -> None:
         """Comanda o SSR (True = ligado). Em falha, pode levantar BackendError."""
+
+    def write_signaling(self, command: SignalCommand) -> None:
+        """Comanda sinalizadores físicos (opcional)."""
+        raise BackendError("backend não suporta saída de sinalização física")
 
     def tick(self, dt_s: float) -> None:
         """Avança o tempo interno de backends simulados (no-op para hardware real)."""
