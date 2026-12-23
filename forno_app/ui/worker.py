@@ -82,6 +82,8 @@ class EngineWorker(QThread):
         self._last_state_emitted = ""
         self._last_fault_emitted = ""
         self._last_completed_emitted = ""
+        self._cycle_meta_open = False
+        self._pending_cycle_outcome = ""
         self._last_snapshot_t = 0.0
         self._snapshot_cleared = True
         self._last_comm_error: str | None = None
@@ -121,6 +123,10 @@ class EngineWorker(QThread):
 
     def next_segment(self) -> None:
         self._send("next_segment", None)
+
+    def finish_cycle(self) -> None:
+        """Conclui manualmente o ciclo ativo como ``DONE`` (aquecedor desligado)."""
+        self._send("finish_cycle", None)
 
     def abort(self) -> None:
         self._send("abort", None)
@@ -254,13 +260,31 @@ class EngineWorker(QThread):
                 self._maybe_save_or_clear_snapshot()
             else:
                 self.errorOccurred.emit("não há perfil ativo para avançar segmento")
+        elif cmd == "finish_cycle":
+            sample = engine.finish_cycle()
+            if sample is None:
+                self.errorOccurred.emit("não há perfil ativo para concluir o ciclo")
+                return
+            self._pending_cycle_outcome = "completed_manual"
+            try:
+                self._publish(sample)
+            finally:
+                self._pending_cycle_outcome = ""
+            self._clear_snapshot()
         elif cmd == "abort":
             if engine.state is FurnaceState.FAULT:
                 self.errorOccurred.emit("falha ativa: use 'Resetar falha' após verificar o forno")
                 return
             if engine.state not in (FurnaceState.IDLE, FurnaceState.DONE):
-                engine.abort()
-                self._emit_state(engine.state.value)
+                sample = engine.abort()
+                self._pending_cycle_outcome = "aborted"
+                try:
+                    if sample is not None:
+                        self._publish(sample)
+                    else:
+                        self._emit_state(engine.state.value)
+                finally:
+                    self._pending_cycle_outcome = ""
                 self._clear_snapshot()
         elif cmd == "reset_fault":
             if engine.reset_fault():
@@ -699,6 +723,7 @@ class EngineWorker(QThread):
         self._apply_signal(force=True)
 
     def _write_cycle_metadata(self) -> None:
+        self._cycle_meta_open = False
         if self._logger is None:
             return
         try:
@@ -710,8 +735,63 @@ class EngineWorker(QThread):
                 except Exception:
                     pass
             self._logger.write_metadata(metadata)
+            self._cycle_meta_open = True
         except (OSError, ValueError, TypeError):
             pass
+
+    def _finalize_cycle_metadata(
+        self, outcome: str, sample: TelemetrySample | None = None
+    ) -> None:
+        """Encerra o ciclo aberto no sidecar com resultado/estado final e flush do CSV."""
+        if not self._cycle_meta_open:
+            return
+        self._cycle_meta_open = False
+        if self._logger is None:
+            return
+        engine = self._engine
+        if sample is not None:
+            ts = sample.timestamp_iso
+            final_state = sample.state
+            elapsed = float(sample.elapsed_s)
+            pv = sample.pv_c
+            sp = sample.sp_c
+            fault_code = sample.fault_code or ""
+        else:
+            ts = (
+                datetime.now(timezone.utc)
+                .astimezone()
+                .isoformat(timespec="milliseconds")
+            )
+            final_state = engine.state.value
+            elapsed = float(engine.elapsed_s)
+            pv = engine.last_pv_c
+            sp = engine.last_sp_c
+            fault_code = engine.fault_code.value if engine.fault_code is not None else ""
+        updates: dict[str, Any] = {
+            "finished_at": ts,
+            "outcome": str(outcome),
+            "final_state": str(final_state),
+            "final_elapsed_s": elapsed,
+            "final_pv_c": float(pv) if math.isfinite(pv) else None,
+            "final_sp_c": float(sp) if math.isfinite(sp) else None,
+            "fault_code": fault_code,
+        }
+        try:
+            self._logger.finalize_cycle(updates)
+            self._logger.flush(fsync=True)
+        except (OSError, ValueError, TypeError, IndexError):
+            pass
+
+    def _handle_cycle_boundary(self, sample: TelemetrySample) -> None:
+        if not self._cycle_meta_open:
+            return
+        state = sample.state
+        if state == FurnaceState.DONE.value and sample.event == "profile_complete":
+            self._finalize_cycle_metadata(self._pending_cycle_outcome or "completed", sample)
+        elif state == FurnaceState.FAULT.value and sample.fault_code:
+            self._finalize_cycle_metadata("fault", sample)
+        elif state == FurnaceState.IDLE.value:
+            self._finalize_cycle_metadata(self._pending_cycle_outcome or "aborted", sample)
 
     def _emit_state(self, state: str) -> None:
         if state != self._last_state_emitted:
@@ -839,6 +919,7 @@ class EngineWorker(QThread):
                 self._logger.log(sample)
             except OSError:
                 pass
+        self._handle_cycle_boundary(sample)
 
         self.sampleReady.emit(sample)
         self._update_signal_from_sample(sample)
@@ -884,6 +965,11 @@ class EngineWorker(QThread):
         try:
             if engine.state.value in ACTIVE_STATES:
                 self._save_snapshot()
+        except Exception:
+            pass
+        try:
+            if self._cycle_meta_open:
+                self._finalize_cycle_metadata("interrupted")
         except Exception:
             pass
         self._close_logger()

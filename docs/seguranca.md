@@ -30,7 +30,7 @@
 | 3. **SSR zero-crossing** | Chaveia o aquecedor sem arco; **pode falhar em curto** — por isso a camada 1 não pode ser dispensada. Dissipador dimensionado e proteção térmica do SSR. | Painel. |
 | 4. **Firmware/MCU** (opcional) | Watchdog de comunicação: se o mestre parar de enviar comandos Modbus válidos por > 2 s, o MCU desliga o SSR localmente e acende **LED vermelho + baliza** (fail-safe local). O firmware também lê o termopar e corta o SSR em falha de sensor/fora de faixa. | `firmware/` (camada complementar). |
 | 5. **Supervisão de software** (`SafetyMonitor`) | Detecta falhas de sensor/comunicação, frozen, runaway e sobretemperatura; força duty 0 % e entra em `FAULT` **travado** até confirmação manual. | `forno_app/core/safety.py` e `engine.py`. |
-| 6. **Operação** | Perfil com `max_temp_c` coerente, diálogos de confirmação (iniciar, avançar, abortar, resetar falha, override manual), aviso para conferir o corte físico. | UI. |
+| 6. **Operação** | Perfil com `max_temp_c` coerente, diálogos de confirmação (iniciar, avançar, concluir ciclo, abortar, resetar falha, override manual), aviso para conferir o corte físico. | UI. |
 
 O corte físico precisa ser **testado na prática** antes de operar o forno: simule uma
 sobretemperatura (ex.: reduza temporariamente o setpoint do termostato de limite ou
@@ -300,7 +300,10 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
 - [ ] Iniciar um perfil curto (ex.: alvo 40 °C, rampa 60 °C/h, patamar 1 min) com
       lâmpada em série e conferir: estados `RAMP → SOAK → COOL → DONE`, CSV gravado
       com as 8 colunas, gráfico e tempo restante atualizando.
-- [ ] Testar **Pausar/Retomar**, **Avançar segmento** e **Abortar**.
+- [ ] Testar **Pausar/Retomar**, **Avançar segmento**, **Concluir ciclo** (deve ir para
+      `DONE` com duty 0 %, registrar `completed_manual` no `.meta.json` e a linha
+      `DONE` no CSV) e **Abortar** (deve ir para `IDLE`, registrar `aborted`/`IDLE` e
+      cancelar o checkpoint).
 - [ ] Testar a **perda de comunicação**: desconectar o cabo serial durante um perfil
       → deve ir a `FAULT` / `COMM_LOSS` com duty 0 % (lâmpada apagada), exigir
       confirmação manual para resetar e não retomar sozinho.
@@ -408,7 +411,8 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
   escorrendo para dentro da câmara.
 - Em qualquer comportamento anormal (cheiro de queimado, fumaça, temperatura
   divergente, ruído no contator), **desligue a alimentação no disjuntor físico** —
-  não confie apenas no botão Abortar.
+  não confie apenas nos botões Abortar/Concluir ciclo (ambos são comandos lógicos;
+  o corte físico independente continua sendo a barreira de segurança).
 - Manutenção periódica: aperto de conexões (com energia desligada), teste do DR,
   teste do termostato de limite/contator, verificação da calibração do termopar.
 - O log CSV serve como trilha de auditoria; mantenha backups dos arquivos em `logs/`.

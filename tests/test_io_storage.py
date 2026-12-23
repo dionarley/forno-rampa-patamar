@@ -178,6 +178,38 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(rows2[0], CSV_HEADER)
             self.assertEqual(len(rows2), 4)
 
+    def test_metadata_finalize_cycle_updates_only_last_cycle(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            logger = CsvLogger(tmp, filename="forno_fin.csv")
+            try:
+                self.assertIsNone(logger.finalize_cycle({"outcome": "x"}))
+                logger.write_metadata({"profile": {"name": "A"}})
+                logger.write_metadata({"profile": {"name": "B"}})
+                path = logger.finalize_cycle(
+                    {
+                        "outcome": "completed_manual",
+                        "final_state": "DONE",
+                        "final_elapsed_s": 12.5,
+                        "finished_at": "2026-01-01T12:00:00.000+00:00",
+                    }
+                )
+                self.assertEqual(path, Path(tmp) / "forno_fin.meta.json")
+            finally:
+                logger.close()
+            meta = json.loads((Path(tmp) / "forno_fin.meta.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["schema_version"], 1)
+            self.assertEqual(len(meta["cycles"]), 2)
+            self.assertEqual(meta["cycles"][0]["profile"], {"name": "A"})
+            self.assertNotIn("outcome", meta["cycles"][0])
+            self.assertEqual(meta["cycles"][1]["profile"], {"name": "B"})
+            self.assertEqual(meta["cycles"][1]["outcome"], "completed_manual")
+            self.assertEqual(meta["cycles"][1]["final_state"], "DONE")
+            self.assertAlmostEqual(meta["cycles"][1]["final_elapsed_s"], 12.5)
+            with open(Path(tmp) / "forno_fin.csv", newline="", encoding="utf-8") as fh:
+                self.assertEqual(list(csv.reader(fh))[0], CSV_HEADER)
+
     def test_profile_store_save_load_export_import(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = ProfileStore(Path(tmp) / "perfis")

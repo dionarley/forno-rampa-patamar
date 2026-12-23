@@ -172,6 +172,13 @@ class ProfileRunner:
         self._reset_soak_progress()
         self._soak_delay_accum_s = 0.0
 
+    def finish(self) -> bool:
+        """Encerra o perfil ativo como concluído (``DONE``), sem retomar depois."""
+        if not self.active:
+            return False
+        self._finish_profile()
+        return True
+
     def pause(self, reason: str = "MANUAL") -> bool:
         if not self.active or self._paused:
             return False

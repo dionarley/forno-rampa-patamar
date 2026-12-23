@@ -266,6 +266,96 @@ class UiSmokeTests(unittest.TestCase):
         w.manual_check.setChecked(False)
         self.assertTrue(_wait(self.app, lambda: w._last_sample is not None and w._last_sample.duty_pct == 0.0, 5.0))
 
+    def test_finish_and_abort_record_cycle_in_telemetry(self) -> None:
+        from forno_app.core.profile import Profile, Segment
+
+        w = self.window
+        w.connect_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._connected, 5.0), w.conn_status_label.text())
+        profile = Profile(
+            name="Ciclo manual UI",
+            max_temp_c=150.0,
+            segments=[
+                Segment(
+                    name="Longo",
+                    target_c=80.0,
+                    ramp_rate_c_h=60.0,
+                    soak_min=30.0,
+                    controlled_cooling=False,
+                    cooling_end_c=30.0,
+                )
+            ],
+        )
+        w.profile_combo.addItem("Ciclo manual UI", profile)
+        w.profile_combo.setCurrentIndex(w.profile_combo.count() - 1)
+        w.worker.set_time_scale(1.0)
+
+        # Iniciar: botões de ciclo habilitados; Iniciar bloqueado enquanto ativo.
+        w.start_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._current_state in ("RAMP", "SOAK"), 5.0), w._current_state)
+        self.assertTrue(
+            _wait(
+                self.app,
+                lambda: w._last_sample is not None and w._last_sample.elapsed_s > 0.0,
+                3.0,
+            )
+        )
+        self.assertTrue(w.finish_btn.isEnabled())
+        self.assertTrue(w.abort_btn.isEnabled())
+        self.assertTrue(w.next_btn.isEnabled())
+        self.assertFalse(w.start_btn.isEnabled())
+
+        # Concluir ciclo -> DONE, aquecedor desligado, telemetria com desfecho.
+        w.finish_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._current_state == "DONE", 5.0), w._current_state)
+        self.assertFalse(w.finish_btn.isEnabled())
+        self.assertFalse(w.abort_btn.isEnabled())
+        self.assertTrue(w.start_btn.isEnabled())
+        logs = sorted(glob.glob(str(Path(self.tmp.name) / "logs" / "forno_*.csv")))
+        self.assertEqual(len(logs), 1)
+        meta_path = Path(logs[0]).with_suffix(".meta.json")
+        self.assertTrue(_wait(self.app, lambda: meta_path.is_file(), 3.0))
+        import json
+
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(meta["cycles"]), 1)
+        cycle = meta["cycles"][0]
+        self.assertEqual(cycle["outcome"], "completed_manual")
+        self.assertEqual(cycle["final_state"], "DONE")
+        self.assertIn("finished_at", cycle)
+        self.assertGreater(cycle["final_elapsed_s"], 0.0)
+        with open(logs[0], newline="", encoding="utf-8") as fh:
+            rows = list(csv.reader(fh))
+        self.assertEqual(rows[-1][2], "DONE")
+        self.assertAlmostEqual(float(rows[-1][6]), 0.0)
+        self.assertEqual(rows[-1][7], "")
+
+        # Novo ciclo + Abortar -> IDLE e registro como abortado.
+        w.start_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._current_state in ("RAMP", "SOAK"), 5.0), w._current_state)
+        self.assertTrue(
+            _wait(
+                self.app,
+                lambda: len(json.loads(meta_path.read_text(encoding="utf-8"))["cycles"]) == 2,
+                3.0,
+            )
+        )
+        w.abort_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._current_state == "IDLE", 5.0), w._current_state)
+        self.assertFalse(w.finish_btn.isEnabled())
+        self.assertFalse(w.abort_btn.isEnabled())
+        self.assertTrue(w.start_btn.isEnabled())
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(meta["cycles"]), 2)
+        cycle2 = meta["cycles"][1]
+        self.assertEqual(cycle2["outcome"], "aborted")
+        self.assertEqual(cycle2["final_state"], "IDLE")
+        self.assertIn("finished_at", cycle2)
+        with open(logs[0], newline="", encoding="utf-8") as fh:
+            rows = list(csv.reader(fh))
+        self.assertEqual(rows[-1][2], "IDLE")
+        self.assertAlmostEqual(float(rows[-1][6]), 0.0)
+
     def test_geometry_panel_preview_and_scaled_editor_roundtrip(self) -> None:
         from forno_app.core.profile import Profile
 

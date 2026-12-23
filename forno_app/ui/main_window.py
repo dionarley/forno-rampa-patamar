@@ -759,8 +759,17 @@ class MainWindow(QMainWindow):
         self.pause_btn.clicked.connect(self._on_pause_clicked)
         self.next_btn = QPushButton("Avançar segmento")
         self.next_btn.clicked.connect(self._on_next_clicked)
+        self.finish_btn = QPushButton("Concluir ciclo")
+        self.finish_btn.setProperty("variant", "start")
+        self.finish_btn.setToolTip(
+            "Conclui o ciclo ativo como concluído (DONE), desliga o aquecedor e registra o ciclo na telemetria."
+        )
+        self.finish_btn.clicked.connect(self._on_finish_clicked)
         self.abort_btn = QPushButton("Abortar")
         self.abort_btn.setProperty("variant", "danger-soft")
+        self.abort_btn.setToolTip(
+            "Aborta o ciclo ativo, desliga o aquecedor, volta para Aguardando (IDLE) e registra o ciclo como abortado."
+        )
         self.abort_btn.clicked.connect(self._on_abort_clicked)
         self.reset_btn = QPushButton("Resetar falha (confirmação manual)")
         self.reset_btn.setProperty("variant", "danger")
@@ -768,8 +777,9 @@ class MainWindow(QMainWindow):
         run_layout.addWidget(self.start_btn, 1, 0)
         run_layout.addWidget(self.pause_btn, 1, 1)
         run_layout.addWidget(self.next_btn, 2, 0)
-        run_layout.addWidget(self.abort_btn, 2, 1)
-        run_layout.addWidget(self.reset_btn, 3, 0, 1, 2)
+        run_layout.addWidget(self.finish_btn, 2, 1)
+        run_layout.addWidget(self.abort_btn, 3, 0, 1, 2)
+        run_layout.addWidget(self.reset_btn, 4, 0, 1, 2)
         left_layout.addWidget(run_box)
 
         # ---- Grupo: cementação em caixa (pré-voo) ----------------------------
@@ -3376,9 +3386,35 @@ class MainWindow(QMainWindow):
             self.worker.next_segment()
 
     @Slot()
+    def _on_finish_clicked(self) -> None:
+        if self._current_state not in (
+            FurnaceState.RAMP.value,
+            FurnaceState.SOAK.value,
+            FurnaceState.COOL.value,
+            FurnaceState.HOLD.value,
+        ):
+            return
+        if not self._confirm(
+            "Concluir ciclo",
+            "Concluir o ciclo ativo manualmente?\n\n"
+            "O perfil será encerrado como CONCLUÍDO (DONE), o setpoint será removido e o aquecedor "
+            "será desligado (duty 0 %). O ciclo ficará registrado na telemetria como concluído pelo "
+            "operador. Acompanhe o resfriamento físico fora do controlador e confira o corte físico "
+            "independente.",
+        ):
+            return
+        self.worker.finish_cycle()
+
+    @Slot()
     def _on_abort_clicked(self) -> None:
-        if self._confirm("Abortar", "Abortar o perfil em execução? O setpoint será removido e o aquecedor será desligado."):
-            self.worker.abort()
+        if not self._confirm(
+            "Abortar ciclo",
+            "Abortar o ciclo ativo?\n\n"
+            "O setpoint será removido, o aquecedor será desligado (duty 0 %) e o controlador voltará "
+            "para Aguardando (IDLE). A telemetria registrará o ciclo como abortado.",
+        ):
+            return
+        self.worker.abort()
 
     @Slot()
     def _on_reset_fault_clicked(self) -> None:
@@ -3856,6 +3892,7 @@ class MainWindow(QMainWindow):
         self.pause_btn.setEnabled(active)
         self.pause_btn.setText("Retomar" if state == FurnaceState.HOLD.value else "Pausar")
         self.next_btn.setEnabled(active)
+        self.finish_btn.setEnabled(active)
         self.abort_btn.setEnabled(active)
         self.reset_btn.setEnabled(state == FurnaceState.FAULT.value)
 

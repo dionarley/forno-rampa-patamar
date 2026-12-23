@@ -43,11 +43,11 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 | `load_profiles.py` | `LoadGainProfile`, faixas padrão de ganhos/SSR por massa e `resolve_load_tuning()` para a peça ativa. |
 | `process_sheet.py` | Ficha de processo opcional: `plan_profile_segments()` (rampa, patamar exato + atraso, resfriamento controlado e natural final), `build_process_sheet()` (cabeçalho, peça/escalonamento com diffs, etapas/durações, supervisão/ações, segurança, avisos e bloco de cementação com pré-voo/estimativa de camada) e renderizadores autocontidos `render_process_sheet_html()` (A4/print) e `render_process_sheet_markdown()`, com escape de HTML. |
 | `process_report.py` | Relatório de rampas pós-tratamento: `analyze_telemetry()` aceita linhas do CSV (8 colunas, tolerando inválidas/NaN), separa ciclos quando `elapsed_s` reinicia (`cycle_index`, padrão último), usa perfil efetivo/peça dos metadados laterais e calcula por segmento taxas reais por regressão linear (PV/SP) × planejadas, durações real × planejada, tempo na banda do patamar, desvio máximo, duty, `HOLD` e eventos de falha; status indicativo `ok`/`atencao`/`falha`/`incompleto`. Renderiza HTML e Markdown com metodologia/limitações. |
-| `state_machine.py` | `FurnaceState` (`IDLE`, `RAMP`, `SOAK`, `COOL`, `HOLD`, `DONE`, `FAULT`), `ProfileRunner` (fases `RAMP`, `SOAK`, `COOL_CONTROLLED`, `COOL_NATURAL`), pausa/retomada, avanço manual de segmento, estimativa de tempo restante. Patamares contam por âncora monotônica (`monotonic_s`) e fecham exatos em `soak_duration_s`; `strict_soak` zera o acumulado ao sair da banda, `accumulated_soak` preserva; resfriamento controlado é permitido em segmentos intermediários quando há `carburizing`; `snapshot_state()`/`restore_state(restart_segment=...)`. |
+| `state_machine.py` | `FurnaceState` (`IDLE`, `RAMP`, `SOAK`, `COOL`, `HOLD`, `DONE`, `FAULT`), `ProfileRunner` (fases `RAMP`, `SOAK`, `COOL_CONTROLLED`, `COOL_NATURAL`), pausa/retomada, avanço manual de segmento, `finish()` (encerra como concluído) e `abort()`, estimativa de tempo restante. Patamares contam por âncora monotônica (`monotonic_s`) e fecham exatos em `soak_duration_s`; `strict_soak` zera o acumulado ao sair da banda, `accumulated_soak` preserva; resfriamento controlado é permitido em segmentos intermediários quando há `carburizing`; `snapshot_state()`/`restore_state(restart_segment=...)`. |
 | `pid.py` | `PIDGains` e `PIDController`: PID posicional, derivada na medição com filtro de 1ª ordem (`τ = 10 s`), anti-windup condicional, saída 0–100 %; `restore(integral, prev_measurement)` para retomada sem *kick*. |
 | `ssr.py` | `TimeProportioner`: janela 1–5 s, liga o SSR nos primeiros `duty% × janela` segundos, quantização ao passo de amostragem com transporte de erro. |
 | `safety.py` | `SafetyMonitor`, `SafetyConfig` (com `scaled_for_mass()` para limites de sensor/runaway proporcionais à inércia), `FaultCode`, `SensorReading` e `FAULT_DESCRIPTIONS_PT`. Falhas com latch até `reset()`. |
-| `engine.py` | `ControlEngine`: integra runner, PID, SSR, segurança e `CarburizingSupervisor`; aplica perfil escalado, ganhos por carga e limites de segurança por massa no `start()` sem alterar o perfil-base; `compute_profile_hash()` (SHA-256 do `profile.to_dict()` canônico), `start(..., box_seal_ack)`, `restore_from_snapshot(..., restart_segment, box_seal_ack)`, `process_checkpoint`; `effective_config_dict()`, `cycle_metadata()`; override manual; snapshot/restauração; `TelemetrySample` com `guard_action`/`alarm_codes`/`hold_reason`/`soak_*`/`audio_alert`. |
+| `engine.py` | `ControlEngine`: integra runner, PID, SSR, segurança e `CarburizingSupervisor`; aplica perfil escalado, ganhos por carga e limites de segurança por massa no `start()` sem alterar o perfil-base; `compute_profile_hash()` (SHA-256 do `profile.to_dict()` canônico), `start(..., box_seal_ack)`, `restore_from_snapshot(..., restart_segment, box_seal_ack)`, `finish_cycle()` (conclusão manual → `DONE`, amostra final), `abort()` (→ `IDLE`, amostra terminal), `process_checkpoint`; `effective_config_dict()`, `cycle_metadata()`; override manual; snapshot/restauração; `TelemetrySample` com `guard_action`/`alarm_codes`/`hold_reason`/`soak_*`/`audio_alert`. |
 
 ### `io/`
 
@@ -128,7 +128,10 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `csv_logger.py`: CSV append-only com cabeçalho fixo de 8 colunas, `flush` a cada
   ~1 s e `fsync` a cada ~5 s (e no `close()`), `nan` para valores não finitos; grava
-  metadados iniciais de cada ciclo em `<stem>.meta.json` (`write_metadata()`).
+  metadados iniciais de cada ciclo em `<stem>.meta.json` (`write_metadata()`) e
+  encerra o ciclo em `finalize_cycle()` (atualiza a última entrada com `finished_at`,
+  `outcome`, `final_state`, `final_elapsed_s`, `final_pv_c`, `final_sp_c` e
+  `fault_code`, sem criar novo ciclo).
   Rotação opcional por tamanho (`max_bytes`, padrão do worker 5 MB): o arquivo ativo é
   renomeado para `<stem>.rotNNNN.csv` e um novo arquivo com cabeçalho é aberto em modo
   append, sem descartar linhas nem bloquear o laço; um thread daemon copia os metadados
@@ -242,6 +245,22 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
    FAULT ◄──────── qualquer falha de SafetyMonitor / perda de comunicação
    (duty = 0 %, heater_on = False, latch até reset manual)
 ```
+
+- **Sequência de controles em Execução**: `Iniciar` (conectado, `IDLE`/`DONE`) →
+  `Pausar`/`Retomar` (`RAMP`/`SOAK`/`COOL`/`HOLD`) → `Avançar segmento` (ativo) →
+  `Concluir ciclo` (ativo: vai para `DONE`, duty 0 %, registra
+  `outcome=completed_manual`) → `Abortar` (ativo: vai para `IDLE`, cancela o
+  checkpoint e registra `outcome=aborted`) → `Resetar falha` (somente `FAULT`).
+  Em `DONE`/`IDLE` os controles de ciclo ficam desabilitados e `Iniciar` é
+  reabilitado; em `FAULT` somente o reset manual fica habilitado.
+- **Encerramento e telemetria**: `ControlEngine.finish_cycle()` conclui o ciclo
+  ativo como `DONE` (aquecedor desligado, PID/SSR resetados, `profile_complete`) e
+  `abort()` devolve a amostra terminal `IDLE`; o worker publica essa amostra, grava
+  a linha final no CSV e fecha a entrada do ciclo em `<stem>.meta.json`
+  (`finished_at`, `outcome`, `final_state`, `final_elapsed_s`, `final_pv_c`,
+  `final_sp_c`, `fault_code`) com `flush(fsync=True)` antes de anunciar o estado.
+  Conclusão automática (`completed`), falha (`fault`), aborto (`aborted`) e
+  encerramento do app com ciclo ativo (`interrupted`) usam o mesmo fechamento.
 
 - `ProfileRunner.start(profile, pv)` inicia na fase `RAMP` do segmento 0 com
   `setpoint = pv` (sem degrau). A cada `tick(pv, dt)`:

@@ -11,6 +11,7 @@ import argparse
 import math
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from ..core.engine import ControlEngine, EngineConfig
@@ -70,6 +71,33 @@ def run_simulation(
                 break
     finally:
         if logger is not None:
+            engine_state = engine.state.value
+            if engine_state == "DONE":
+                outcome = "completed"
+            elif engine_state == "FAULT":
+                outcome = "fault"
+            else:
+                outcome = "incomplete"
+            final_pv = engine.last_pv_c
+            final_sp = engine.last_sp_c
+            try:
+                logger.finalize_cycle(
+                    {
+                        "finished_at": (
+                            datetime.now(timezone.utc)
+                            .astimezone()
+                            .isoformat(timespec="milliseconds")
+                        ),
+                        "outcome": outcome,
+                        "final_state": engine_state,
+                        "final_elapsed_s": float(engine.elapsed_s),
+                        "final_pv_c": final_pv if math.isfinite(final_pv) else None,
+                        "final_sp_c": final_sp if math.isfinite(final_sp) else None,
+                        "fault_code": engine.fault_code.value if engine.fault_code is not None else "",
+                    }
+                )
+            except (OSError, ValueError, TypeError, IndexError):
+                pass
             logger.close()
         backend.close()
     wall = time.monotonic() - t_wall0

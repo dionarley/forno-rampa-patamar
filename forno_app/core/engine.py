@@ -362,9 +362,19 @@ class ControlEngine:
             self._last_duty_pct = 0.0
         return True
 
-    def abort(self) -> None:
+    def abort(self, timestamp: datetime | None = None) -> TelemetrySample | None:
+        """Aborta o ciclo ativo e volta para ``IDLE``; retorna a amostra final."""
         if self.state is FurnaceState.FAULT:
-            return  # em FAULT só sai com reset_fault()
+            return None  # em FAULT só sai com reset_fault()
+        was_active = self.state in (
+            FurnaceState.RAMP,
+            FurnaceState.SOAK,
+            FurnaceState.COOL,
+            FurnaceState.HOLD,
+        )
+        seg_idx = self.runner.seg_idx
+        pv = self._last_pv_c
+        sp = self._last_sp_c
         self.runner.abort()
         self.safety.config = self.config.safety
         self.safety.reset()
@@ -384,6 +394,71 @@ class ControlEngine:
         self._last_guard_action = ""
         self._last_runner_snapshot = None
         self._fault_checkpoint = None
+        if not was_active:
+            return None
+        ts = timestamp if timestamp is not None else datetime.now(timezone.utc).astimezone()
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        iso = ts.isoformat(timespec="milliseconds")
+        return self._emit(
+            iso,
+            pv,
+            sp if math.isfinite(sp) else pv,
+            0.0,
+            False,
+            "",
+            None,
+            "abort",
+            pv_aux_c=self.pv_aux_c,
+            seg_idx=seg_idx,
+        )
+
+    def finish_cycle(self, timestamp: datetime | None = None) -> TelemetrySample | None:
+        """Conclui manualmente o ciclo ativo (``DONE``, duty 0 %) e emite a amostra final.
+
+        Diferente de ``abort()`` (que cancela e volta a ``IDLE``), a conclusão
+        preserva o perfil/telemetria como ciclo concluído; o aquecedor é
+        desligado imediatamente e o ciclo não é retomado.
+        """
+        if self.state not in (
+            FurnaceState.RAMP,
+            FurnaceState.SOAK,
+            FurnaceState.COOL,
+            FurnaceState.HOLD,
+        ):
+            return None
+        if not self.runner.finish():
+            return None
+        self.state = FurnaceState.DONE
+        pv = self._last_pv_c
+        sp = self._last_sp_c if math.isfinite(self._last_sp_c) else pv
+        self.pid.reset(pv if math.isfinite(pv) else None)
+        self.ssr.reset()
+        self.safety.reset()
+        self.supervisor.reset()
+        self.manual_override_enabled = False
+        self.manual_duty_pct = 0.0
+        self._last_duty_pct = 0.0
+        self._last_heater_on = False
+        self._last_remaining_s = 0.0
+        self._auto_hold = False
+        self._last_guard_action = ""
+        self._fault_checkpoint = None
+        ts = timestamp if timestamp is not None else datetime.now(timezone.utc).astimezone()
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        iso = ts.isoformat(timespec="milliseconds")
+        return self._emit(
+            iso,
+            pv,
+            sp,
+            0.0,
+            False,
+            "",
+            0.0,
+            "profile_complete",
+            pv_aux_c=self.pv_aux_c,
+        )
 
     def reset_fault(self) -> bool:
         """Confirmação manual de falha. Volta para IDLE sem retomar o perfil."""
@@ -942,15 +1017,20 @@ class ControlEngine:
         soak_duration_s: float = 0.0,
         soak_remaining_s: float = 0.0,
         audio_alert: bool = False,
+        seg_idx: int | None = None,
     ) -> TelemetrySample:
         pv_out = pv_c if math.isfinite(pv_c) else math.nan
         sp_out = sp_c if math.isfinite(sp_c) else math.nan
-        seg_idx = self.runner.seg_idx if (self.runner.active or self.state is FurnaceState.DONE) else 0
+        resolved_seg_idx = (
+            self.runner.seg_idx if (self.runner.active or self.state is FurnaceState.DONE) else 0
+        )
+        if seg_idx is not None:
+            resolved_seg_idx = int(seg_idx)
         return TelemetrySample(
             timestamp_iso=iso,
             elapsed_s=float(self.elapsed_s),
             state=self.state.value,
-            seg_idx=int(seg_idx),
+            seg_idx=int(resolved_seg_idx),
             sp_c=float(sp_out),
             pv_c=float(pv_out),
             duty_pct=float(duty_pct),

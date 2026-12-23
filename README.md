@@ -228,7 +228,9 @@ para desenvolver e validar o controle antes de ligar o forno real.
     `gain_profiles`;
   - arquivo lateral `<stem>.meta.json` por CSV registrando os metadados iniciais de cada
     ciclo (geometria/massa, seção crítica, diffs de escalonamento e ganhos/limites
-    efetivos), sem alterar as 8 colunas obrigatórias do CSV;
+    efetivos) e o encerramento do ciclo (`finished_at`, `outcome`, `final_state`,
+    `final_elapsed_s`, `final_pv_c`, `final_sp_c`, `fault_code`), sem alterar as 8
+    colunas obrigatórias do CSV;
   - snapshot atômico de sessão para oferecer restauração de perfil/ganhos após queda
     (o forno nunca religa sozinho).
 - **Camada de drivers de hardware** (`forno_app/io/drivers/` + perfis declarativos em
@@ -426,7 +428,13 @@ Fluxo típico:
    configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`) e rotacionado a cada
    5 MB mantendo os 20 arquivos mais recentes.
 5. **Pausar/Retomar** congela o setpoint (`HOLD`) e pausa os temporizadores de patamar;
-   **Avançar segmento** pula para o próximo; **Abortar** encerra e vai para `IDLE`.
+   **Avançar segmento** pula para o próximo; **Concluir ciclo** encerra o ciclo ativo
+   como `DONE` (setpoint removido, aquecedor em 0 %, sem retomar) e registra o
+   desfecho `completed_manual` no `.meta.json` + linha final `DONE` no CSV;
+   **Abortar** cancela o ciclo e vai para `IDLE`, registrando `outcome=aborted` e a
+   linha final `IDLE`. O ciclo também é fechado automaticamente como `completed` em
+   `DONE`, `fault` em `FAULT` (com o código da falha) ou `interrupted` se o
+   controlador for encerrado com o ciclo ativo.
 6. Em **FAULT** o duty vai a 0 %, o banner vermelho mostra código e descrição, e o botão
    **Resetar falha (confirmação manual)** só libera após o diálogo de confirmação —
    voltando para `IDLE` sem retomar o perfil. Em falhas de processo de cementação

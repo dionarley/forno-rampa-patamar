@@ -186,6 +186,47 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(s.duty_pct, 0.0)
         self.assertFalse(s.heater_on)
 
+    def test_finish_cycle_manual_and_abort_return_terminal_samples(self):
+        eng = self.make_engine()
+        prof = Profile(
+            name="t",
+            max_temp_c=500.0,
+            segments=[
+                Segment(name="a", target_c=120.0, ramp_rate_c_h=60.0, soak_min=30.0, cooling_end_c=50.0),
+            ],
+        )
+        ts = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        eng.start(prof, 50.0)
+        s = eng.step(SensorReading(50.0), 1.0, ts)
+        self.assertEqual(s.state, "RAMP")
+        done = eng.finish_cycle()
+        self.assertIsNotNone(done)
+        assert done is not None
+        self.assertEqual(done.state, "DONE")
+        self.assertEqual(done.event, "profile_complete")
+        self.assertEqual(done.duty_pct, 0.0)
+        self.assertFalse(done.heater_on)
+        self.assertEqual(eng.state, FurnaceState.DONE)
+        self.assertFalse(eng.runner.active)
+        # Em DONE não há novo encerramento nem aquecimento.
+        self.assertIsNone(eng.finish_cycle())
+        s = eng.step(SensorReading(50.0), 1.0, ts)
+        self.assertEqual(s.state, "DONE")
+        self.assertEqual(s.duty_pct, 0.0)
+        # Novo ciclo é permitido a partir de DONE; abortar devolve amostra IDLE.
+        eng.start(prof, 50.0)
+        s = eng.step(SensorReading(50.0), 1.0, ts)
+        self.assertEqual(s.state, "RAMP")
+        seg_before = eng.runner.seg_idx
+        aborted = eng.abort()
+        self.assertIsNotNone(aborted)
+        assert aborted is not None
+        self.assertEqual(aborted.state, "IDLE")
+        self.assertEqual(aborted.event, "abort")
+        self.assertEqual(aborted.duty_pct, 0.0)
+        self.assertEqual(aborted.seg_idx, seg_before)
+        self.assertEqual(eng.state, FurnaceState.IDLE)
+
     def test_controlled_cooling_does_not_heat_above_setpoint(self) -> None:
         """PV caindo acima do SP não pode ligar o aquecedor no resfriamento controlado."""
         eng = self.make_engine()

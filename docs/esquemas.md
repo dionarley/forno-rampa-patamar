@@ -263,7 +263,14 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
       "effective_config": {"kp": 3.2, "ki": 0.04, "kd": 450.0, "ssr_window_s": 2.5, "gain_profile": "Eixo médio (2 a 8 kg)", "load_scale_factor": 1.71, "safety": {"...": "..."}, "workpiece": {"...": "..."}},
       "profile_hash": "sha256-hex-do-perfil-base",
       "box_seal_ack": false,
-      "carburizing": {"enabled": true, "case_depth_estimate_mm": 1.88}
+      "carburizing": {"enabled": true, "case_depth_estimate_mm": 1.88},
+      "finished_at": "2026-12-21T03:19:40.114-03:00",
+      "outcome": "completed",
+      "final_state": "DONE",
+      "final_elapsed_s": 10704.75,
+      "final_pv_c": 48.9,
+      "final_sp_c": 50.0,
+      "fault_code": ""
     }
   ]
 }
@@ -272,6 +279,15 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
 Cada novo ciclo no mesmo CSV acrescenta uma entrada em `cycles`. `profile_hash` é o
 SHA-256 do `profile.to_dict()` canônico (mesma base usada no checkpoint de sessão);
 `carburizing.enabled` é `false` em perfis comuns.
+
+Ao encerrar o ciclo (sem criar outra entrada), o worker acrescenta à mesma entrada os
+campos de fechamento (`CsvLogger.finalize_cycle()`): `finished_at` (ISO 8601),
+`outcome` (`completed`, `completed_manual`, `aborted`, `fault`, `interrupted` ou
+`incomplete` no headless sem estado terminal), `final_state`, `final_elapsed_s`,
+`final_pv_c`, `final_sp_c` e `fault_code`. O CSV recebe a linha final correspondente
+(`DONE` com duty 0 % em conclusão, `IDLE` em aborto) e o arquivo é sincronizado antes
+de a UI anunciar o fim do ciclo. Todas as conclusões e abortos ficam assim
+registrados tanto no CSV quanto no sidecar, mantendo as 8 colunas obrigatórias.
 
 ---
 

@@ -129,15 +129,45 @@ class CsvLogger:
         payload = dict(metadata)
         payload.setdefault("csv_file", self.path.name)
         self._cycles.append(payload)
+        self._write_document()
+        return self.metadata_path
+
+    def finalize_cycle(self, updates: dict[str, Any], *, index: int = -1) -> Path | None:
+        """Acrescenta o encerramento (resultado/estado final) a um ciclo existente.
+
+        Atualiza a entrada ``index`` (padrão: último ciclo) sem criar outra
+        entrada em ``cycles``, mantendo o alinhamento com os ciclos do CSV.
+        Escrita atômica via temporário + ``os.replace``. Retorna ``None`` se
+        nenhum ciclo tiver sido aberto ainda.
+        """
+        if not isinstance(updates, dict):
+            raise ValueError("dados de encerramento do ciclo devem ser um objeto")
+        if not self._cycles:
+            return None
+        idx = int(index)
+        if idx < 0:
+            idx += len(self._cycles)
+        if not (0 <= idx < len(self._cycles)):
+            raise IndexError("índice de ciclo fora da faixa dos metadados")
+        self._cycles[idx].update(updates)
+        self._write_document()
+        return self.metadata_path
+
+    def _write_document(self) -> None:
         document = {
             "schema_version": 1,
             "csv_file": self.path.name,
             "cycles": self._cycles,
         }
-        tmp = self.metadata_path.with_suffix(".meta.json.tmp")
-        tmp.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp = self.metadata_path.with_name(self.metadata_path.name + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(document, ensure_ascii=False, indent=2))
+            fh.flush()
+            try:
+                os.fsync(fh.fileno())
+            except OSError:
+                pass
         os.replace(tmp, self.metadata_path)
-        return self.metadata_path
 
     def log(self, sample: TelemetrySample, now_monotonic: float | None = None) -> None:
         if self._closed:
