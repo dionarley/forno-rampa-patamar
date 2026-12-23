@@ -156,6 +156,10 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 - `collapsible.py`: `CollapsibleSection` — cabeçalho clicável que recolhe/expande o
   conteúdo e persiste o estado em `QSettings` (`sections/<chave>`); usado nos grupos do
   painel esquerdo e no subgrupo CAD.
+- `theme.py`: paleta e QSS global (`apply_theme`), incluindo cartões, campos, setas
+  SVG próprias de combo/spin, tabelas, barras de rolagem e variantes de botão
+  (`primary`, `start`, `danger`, `danger-soft`); `app.py` e `MainWindow` aplicam o tema
+  de forma idempotente.
 - `plot.py`: `FurnacePlot` em `QPainter` — PV, SP tracejado, duty com preenchimento e
   eixo direito 0–100 %, marcadores de segmento/transição, zoom com roda, pan com
   arraste, duplo clique volta ao acompanhamento ao vivo. Mantém todos os pontos em

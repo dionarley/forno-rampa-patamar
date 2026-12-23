@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from .icon import app_icon
     from .main_window import APP_TITLE, MainWindow
+    from .theme import apply_theme
 
     argv = list(sys.argv if argv is None else argv)
     app = QApplication.instance() or QApplication(argv)
@@ -35,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     QCoreApplication.setApplicationVersion("0.1.0")
     app.setStyle("Fusion")
     app.setWindowIcon(app_icon())
+    apply_theme(app)
 
     window = MainWindow()
     window.show()

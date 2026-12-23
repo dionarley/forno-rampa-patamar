@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
+    QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
@@ -96,6 +97,7 @@ from .collapsible import CollapsibleSection
 from .icon import app_icon
 from .plot import FurnacePlot, format_clock
 from .profile_editor import PreviewPlot, ProfileEditorWidget
+from .theme import apply_theme, set_widget_variant
 from .worker import EngineWorker
 
 APP_TITLE = "Forno Rampa/Patamar — Controlador PID"
@@ -142,6 +144,7 @@ def data_dir() -> Path:
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        apply_theme(QApplication.instance())
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(app_icon())
         self.resize(1280, 820)
@@ -204,10 +207,11 @@ class MainWindow(QMainWindow):
     # ---- construção da UI ---------------------------------------------------
     def _build_ui(self) -> None:
         central = QWidget(self)
+        central.setObjectName("centralRoot")
         self.setCentralWidget(central)
         root_layout = QHBoxLayout(central)
-        root_layout.setContentsMargins(8, 8, 8, 8)
-        root_layout.setSpacing(8)
+        root_layout.setContentsMargins(10, 10, 10, 10)
+        root_layout.setSpacing(10)
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal, self)
         self.splitter.setChildrenCollapsible(False)
@@ -216,10 +220,11 @@ class MainWindow(QMainWindow):
 
         # ----- painel esquerdo (rolável) -------------------------------------
         self.left_scroll = QScrollArea(self)
+        self.left_scroll.setObjectName("leftScroll")
         self.left_scroll.setWidgetResizable(True)
         self.left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.left_scroll.setMinimumWidth(330)
-        self.left_scroll.setMaximumWidth(480)
+        self.left_scroll.setMinimumWidth(390)
+        self.left_scroll.setMaximumWidth(500)
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
         left_layout.setContentsMargins(4, 4, 4, 4)
@@ -282,29 +287,42 @@ class MainWindow(QMainWindow):
             self.time_scale_combo.addItem(label, scale)
         self.time_scale_combo.currentIndexChanged.connect(self._on_time_scale_changed)
 
-        conn_layout.addWidget(QLabel("Família:"), 0, 0)
+        # Rótulos guardados para ocultar linhas irrelevantes conforme o enlace
+        # (simulação não mostra porta/baud/host; Modbus mostra só o que usa).
+        self.hw_family_label = QLabel("Família:")
+        self.hw_model_label = QLabel("Modelo:")
+        self.hw_role_label = QLabel("Papel:")
+        self.hw_port_label = QLabel("Porta:")
+        self.hw_baud_label = QLabel("Baud:")
+        self.hw_parity_label = QLabel("Paridade:")
+        self.hw_slave_label = QLabel("Slave/ID:")
+        self.hw_host_label = QLabel("Host:")
+        self.hw_tcp_port_label = QLabel("Porta TCP:")
+        self.hw_time_label = QLabel("Tempo simulado:")
+        conn_layout.addWidget(self.hw_family_label, 0, 0)
         conn_layout.addWidget(self.hardware_family_combo, 0, 1, 1, 3)
-        conn_layout.addWidget(QLabel("Modelo:"), 1, 0)
+        conn_layout.addWidget(self.hw_model_label, 1, 0)
         conn_layout.addWidget(self.hardware_profile_combo, 1, 1, 1, 3)
-        conn_layout.addWidget(QLabel("Papel:"), 2, 0)
+        conn_layout.addWidget(self.hw_role_label, 2, 0)
         conn_layout.addWidget(self.hardware_role_combo, 2, 1, 1, 3)
-        conn_layout.addWidget(QLabel("Porta:"), 3, 0)
+        conn_layout.addWidget(self.hw_port_label, 3, 0)
         conn_layout.addWidget(self.port_edit, 3, 1, 1, 3)
-        conn_layout.addWidget(QLabel("Baud:"), 4, 0)
+        conn_layout.addWidget(self.hw_baud_label, 4, 0)
         conn_layout.addWidget(self.baud_combo, 4, 1)
-        conn_layout.addWidget(QLabel("Paridade:"), 4, 2)
+        conn_layout.addWidget(self.hw_parity_label, 4, 2)
         conn_layout.addWidget(self.parity_combo, 4, 3)
-        conn_layout.addWidget(QLabel("Slave/ID:"), 5, 0)
+        conn_layout.addWidget(self.hw_slave_label, 5, 0)
         conn_layout.addWidget(self.slave_spin, 5, 1)
-        conn_layout.addWidget(QLabel("Host:"), 6, 0)
+        conn_layout.addWidget(self.hw_host_label, 6, 0)
         conn_layout.addWidget(self.host_edit, 6, 1)
-        conn_layout.addWidget(QLabel("Porta TCP:"), 6, 2)
+        conn_layout.addWidget(self.hw_tcp_port_label, 6, 2)
         conn_layout.addWidget(self.tcp_port_spin, 6, 3)
-        conn_layout.addWidget(QLabel("Tempo simulado:"), 7, 0, 1, 4)
+        conn_layout.addWidget(self.hw_time_label, 7, 0, 1, 4)
         conn_layout.addWidget(self.time_scale_combo, 8, 0, 1, 4)
 
         conn_buttons = QHBoxLayout()
         self.connect_btn = QPushButton("Conectar")
+        self.connect_btn.setProperty("variant", "primary")
         self.connect_btn.clicked.connect(self._on_connect_clicked)
         self.test_comm_btn = QPushButton("Testar comunicação")
         self.test_comm_btn.clicked.connect(self._on_test_comm_clicked)
@@ -504,6 +522,7 @@ class MainWindow(QMainWindow):
             "Escolha um arquivo .step/.stp, .stl, .dxf ou .svg. O processamento roda em segundo plano."
         )
         self.geom_cad_remove_btn = QPushButton("Remover CAD")
+        self.geom_cad_remove_btn.setProperty("variant", "danger-soft")
         self.geom_cad_remove_btn.setToolTip(
             "Remove a peça CAD carregada (ou cancela a importação em andamento) e volta à geometria manual."
         )
@@ -702,16 +721,17 @@ class MainWindow(QMainWindow):
         run_layout.addWidget(self.state_label, 0, 0, 1, 2)
 
         self.start_btn = QPushButton("Iniciar")
-        self.start_btn.setStyleSheet("font-weight: bold; padding: 6px;")
+        self.start_btn.setProperty("variant", "start")
         self.start_btn.clicked.connect(self._on_start_clicked)
         self.pause_btn = QPushButton("Pausar")
         self.pause_btn.clicked.connect(self._on_pause_clicked)
         self.next_btn = QPushButton("Avançar segmento")
         self.next_btn.clicked.connect(self._on_next_clicked)
         self.abort_btn = QPushButton("Abortar")
+        self.abort_btn.setProperty("variant", "danger-soft")
         self.abort_btn.clicked.connect(self._on_abort_clicked)
         self.reset_btn = QPushButton("Resetar falha (confirmação manual)")
-        self.reset_btn.setStyleSheet("color: #c92a2a; font-weight: bold;")
+        self.reset_btn.setProperty("variant", "danger")
         self.reset_btn.clicked.connect(self._on_reset_fault_clicked)
         run_layout.addWidget(self.start_btn, 1, 0)
         run_layout.addWidget(self.pause_btn, 1, 1)
@@ -881,7 +901,8 @@ class MainWindow(QMainWindow):
         self.fault_banner = QLabel("")
         self.fault_banner.setWordWrap(True)
         self.fault_banner.setStyleSheet(
-            "background-color: #c92a2a; color: white; font-weight: bold; padding: 8px; border-radius: 4px;"
+            "background-color: #c92a2a; color: white; font-weight: 700;"
+            " font-size: 12px; padding: 12px 14px; border-radius: 10px;"
         )
         self.fault_banner.setVisible(False)
         right_layout.addWidget(self.fault_banner)
@@ -889,23 +910,15 @@ class MainWindow(QMainWindow):
         # Barra de navegação do viewport: visão geral sempre acessível,
         # telemetria só aparece quando há backend/dados e o editor é aberto
         # sob demanda por botão.
-        view_bar = QHBoxLayout()
-        view_bar.setContentsMargins(0, 0, 0, 0)
+        self.view_toolbar = QFrame(self)
+        self.view_toolbar.setObjectName("viewToolbar")
+        view_bar = QHBoxLayout(self.view_toolbar)
+        view_bar.setContentsMargins(14, 8, 10, 8)
         view_bar.setSpacing(6)
-        view_caption = QLabel("Viewport:")
-        view_caption.setStyleSheet("color: #495057; font-size: 11px; font-weight: bold;")
+        view_caption = QLabel("Painel do ciclo")
+        view_caption.setStyleSheet("color: #1e293b; font-size: 13px; font-weight: 700;")
         view_bar.addWidget(view_caption)
         view_bar.addStretch(1)
-        view_btn_style = (
-            "QPushButton {"
-            " padding: 5px 10px; border: 1px solid #ced4da; border-radius: 4px;"
-            " background-color: #f8f9fa; color: #343a40;"
-            "}"
-            "QPushButton:hover { background-color: #e7f5ff; }"
-            "QPushButton:checked { background-color: #1971c2; color: white;"
-            " border-color: #1971c2; font-weight: bold; }"
-            "QPushButton:disabled { color: #adb5bd; background-color: #f1f3f5; }"
-        )
         self.view_button_group = QButtonGroup(self)
         self.view_button_group.setExclusive(True)
         self.view_buttons: dict[str, QPushButton] = {}
@@ -915,8 +928,8 @@ class MainWindow(QMainWindow):
             ("editor", "Editor de perfis", "Abre o editor de perfis e a prévia da curva teórica."),
         ):
             btn = QPushButton(label)
+            btn.setObjectName("viewButton")
             btn.setCheckable(True)
-            btn.setStyleSheet(view_btn_style)
             btn.setToolTip(tip)
             btn.clicked.connect(lambda _checked=False, view=key: self._show_view(view))
             self.view_button_group.addButton(btn)
@@ -928,20 +941,21 @@ class MainWindow(QMainWindow):
         self.overview_btn.setChecked(True)
         self.telemetry_btn.setVisible(False)
         self._current_view_name = "overview"
-        right_layout.addLayout(view_bar)
+        right_layout.addWidget(self.view_toolbar)
 
         # ----- página 0: visão geral (viewport de material e processo) --------
         self.overview_page = QScrollArea(self)
+        self.overview_page.setObjectName("overviewPage")
         self.overview_page.setWidgetResizable(True)
         self.overview_page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.overview_content = QWidget()
         overview_layout = QVBoxLayout(self.overview_content)
-        overview_layout.setContentsMargins(8, 8, 8, 8)
-        overview_layout.setSpacing(8)
+        overview_layout.setContentsMargins(2, 2, 4, 2)
+        overview_layout.setSpacing(0)
 
         summary_grid = QGridLayout()
-        summary_grid.setHorizontalSpacing(8)
-        summary_grid.setVerticalSpacing(8)
+        summary_grid.setHorizontalSpacing(10)
+        summary_grid.setVerticalSpacing(10)
         summary_grid.setColumnStretch(0, 1)
         summary_grid.setColumnStretch(1, 1)
 
@@ -953,7 +967,7 @@ class MainWindow(QMainWindow):
         self.overview_material_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.overview_material_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        self.overview_material_label.setStyleSheet("color: #334155; font-size: 12px;")
         material_layout.addWidget(self.overview_material_label)
         summary_grid.addWidget(material_box, 0, 0)
 
@@ -965,10 +979,10 @@ class MainWindow(QMainWindow):
         self.profile_summary.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.profile_summary.setStyleSheet("color: #495057; font-size: 11px;")
+        self.profile_summary.setStyleSheet("color: #334155; font-size: 12px;")
         self.overview_description_caption = QLabel("Descrição, norma e avisos de segurança:")
         self.overview_description_caption.setStyleSheet(
-            "color: #868e96; font-size: 10px; font-weight: bold; padding-top: 4px;"
+            "color: #64748b; font-size: 11px; font-weight: 700; padding-top: 8px;"
         )
         self.overview_description_label = QLabel(
             "Selecione um perfil para ver as instruções do processo."
@@ -978,7 +992,7 @@ class MainWindow(QMainWindow):
         self.overview_description_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.overview_description_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.overview_description_label.setStyleSheet("color: #475569; font-size: 12px;")
         process_layout.addWidget(self.profile_summary)
         process_layout.addWidget(self.overview_description_caption)
         process_layout.addWidget(self.overview_description_label)
@@ -992,7 +1006,7 @@ class MainWindow(QMainWindow):
         )
         self.overview_preview_caption.setWordWrap(True)
         self.overview_preview_caption.setTextFormat(Qt.TextFormat.RichText)
-        self.overview_preview_caption.setStyleSheet("color: #495057; font-size: 11px;")
+        self.overview_preview_caption.setStyleSheet("color: #64748b; font-size: 11px; padding-bottom: 2px;")
         self.overview_plot = PreviewPlot(None, self)
         self.overview_plot.setMinimumHeight(280)
         preview_layout.addWidget(self.overview_preview_caption)
@@ -1001,20 +1015,21 @@ class MainWindow(QMainWindow):
 
         piece_box = QGroupBox("Peça e escalonamento")
         piece_layout = QVBoxLayout(piece_box)
+        piece_layout.setSpacing(4)
         self.geom_info_label = QLabel("—")
         self.geom_info_label.setWordWrap(True)
         self.geom_info_label.setTextFormat(Qt.TextFormat.RichText)
         self.geom_info_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.geom_info_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_info_label.setStyleSheet("color: #475569; font-size: 12px;")
         self.geom_preview_label = QLabel("—")
         self.geom_preview_label.setWordWrap(True)
         self.geom_preview_label.setTextFormat(Qt.TextFormat.RichText)
         self.geom_preview_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        self.geom_preview_label.setStyleSheet("color: #334155; font-size: 12px;")
         piece_layout.addWidget(self.geom_info_label)
         piece_layout.addWidget(self.geom_preview_label)
         overview_layout.addWidget(piece_box)
@@ -1024,8 +1039,8 @@ class MainWindow(QMainWindow):
         # ----- página 1: telemetria (contextual, acionada por botão) ----------
         self.telemetry_page = QWidget()
         telemetry_layout = QVBoxLayout(self.telemetry_page)
-        telemetry_layout.setContentsMargins(4, 4, 4, 4)
-        telemetry_layout.setSpacing(6)
+        telemetry_layout.setContentsMargins(2, 2, 4, 2)
+        telemetry_layout.setSpacing(10)
         telem_box = QGroupBox("Telemetria")
         telem_layout = QGridLayout(telem_box)
         telem_layout.setHorizontalSpacing(12)
@@ -1049,7 +1064,7 @@ class MainWindow(QMainWindow):
             row = (i // columns) * 2
             col = i % columns
             cap = QLabel(title)
-            cap.setStyleSheet("color: #868e96; font-size: 11px;")
+            cap.setStyleSheet("color: #64748b; font-size: 11px; font-weight: 600;")
             val = QLabel("—")
             vfont = QFont(val.font())
             vfont.setBold(True)
@@ -1066,17 +1081,19 @@ class MainWindow(QMainWindow):
         self.plot = FurnacePlot()
         telemetry_layout.addWidget(self.plot, 1)
         legend = QLabel(
-            "Gráfico: PV (laranja) • SP (azul tracejado) • Duty (verde, eixo direito). "
-            "Roda do mouse: zoom • Arraste: deslocar • Duplo clique: acompanhar ao vivo."
+            "PV (laranja) • SP (azul tracejado) • Duty (verde, eixo direito) • "
+            "Roda: zoom • Arraste: deslocar • Duplo clique: ao vivo"
         )
+        legend.setObjectName("plotLegend")
         legend.setWordWrap(True)
-        legend.setStyleSheet("color: #868e96; font-size: 11px;")
         telemetry_layout.addWidget(legend)
 
         # ----- página 2: editor de perfis (contextual, acionado por botão) ----
         self.editor = ProfileEditorWidget(self.profile_store)
         self.editor_page = QScrollArea()
+        self.editor_page.setObjectName("editorPage")
         self.editor_page.setWidgetResizable(True)
+        self.editor_page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.editor_page.setWidget(self.editor)
 
         self.view_stack = QStackedWidget()
@@ -1088,7 +1105,7 @@ class MainWindow(QMainWindow):
 
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
-        self.splitter.setSizes([375, 885])
+        self.splitter.setSizes([400, 860])
         saved_splitter = self._settings.value("layout/splitter")
         if saved_splitter is not None:
             try:
@@ -1518,7 +1535,7 @@ class MainWindow(QMainWindow):
         for _app_key, app_label, group_materials in group_materials_by_application(materials):
             header = QLabel(app_label)
             header.setStyleSheet(
-                "color: #495057; font-size: 10px; font-weight: bold; padding-top: 3px;"
+                "color: #64748b; font-size: 11px; font-weight: 700; padding-top: 4px;"
             )
             header.setToolTip(f"Aplicação: {app_label}")
             layout.addWidget(header, row, 0, 1, columns)
@@ -1529,16 +1546,7 @@ class MainWindow(QMainWindow):
                 btn.setCheckable(True)
                 btn.setMinimumWidth(0)
                 btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-                btn.setStyleSheet(
-                    "QPushButton {"
-                    " padding: 2px 4px; font-size: 11px; border: 1px solid #ced4da;"
-                    " border-radius: 9px; background-color: #f8f9fa; color: #343a40;"
-                    "}"
-                    "QPushButton:hover { background-color: #e7f5ff; }"
-                    "QPushButton:checked { background-color: #1971c2; color: white;"
-                    " border-color: #1971c2; font-weight: bold; }"
-                    "QPushButton:disabled { color: #adb5bd; background-color: #f1f3f5; }"
-                )
+                btn.setObjectName("materialShortcut")
                 profile_names = self._material_profiles.get(material) or []
                 tip = f"Selecionar a liga {material}\nAplicação: {app_label}"
                 if profile_names:
@@ -2451,13 +2459,13 @@ class MainWindow(QMainWindow):
                 f"{spec.espessura_secao_efetiva_mm:.2f} mm ({spec.secao_critica_in:.3f} in) • "
                 f"massa térmica relativa {spec.massa_termica_relativa:.2f}×"
             )
-            self.geom_info_label.setStyleSheet("color: #2b8a3e; font-size: 11px;")
+            self.geom_info_label.setStyleSheet("color: #2b8a3e; font-size: 12px;")
             self.geom_info_label.setText(info)
         except ValueError as exc:
-            self.geom_info_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
+            self.geom_info_label.setStyleSheet("color: #c92a2a; font-size: 12px;")
             self.geom_info_label.setText(f"Peça inválida: {exc}")
         if pending is not None:
-            self.geom_info_label.setStyleSheet("color: #e8590c; font-size: 11px;")
+            self.geom_info_label.setStyleSheet("color: #e8590c; font-size: 12px;")
             self.geom_info_label.setText(
                 "Peça 2D aguardando extrusão em mm — volume, massa e seção serão calculados ao informar o valor."
             )
@@ -2486,7 +2494,7 @@ class MainWindow(QMainWindow):
         try:
             configured, result = self._configured_profile_and_preview(profile)
         except ValueError as exc:
-            self.geom_preview_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
+            self.geom_preview_label.setStyleSheet("color: #c92a2a; font-size: 12px;")
             self.geom_preview_label.setText(f"Prévia indisponível: {exc}")
             self._render_overview_material(profile)
             self._render_overview_process(profile)
@@ -2537,7 +2545,7 @@ class MainWindow(QMainWindow):
             f"limites de segurança ×{factor:.2f}"
         )
         lines.append(f"<b>Tempo total estimado (fases controladas): {format_duration_pt(result.total_duration_s)}</b>")
-        self.geom_preview_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        self.geom_preview_label.setStyleSheet("color: #334155; font-size: 12px;")
         self.geom_preview_label.setText("<br>".join(lines))
         self._render_overview_material(profile)
         self._render_overview_process(profile)
@@ -2556,39 +2564,54 @@ class MainWindow(QMainWindow):
         nominal = known_material_density_kg_m3(material)
         used = float(self.geom_density_spin.value())
         lines = [
-            f"<b>Liga:</b> {html_escape(material)}",
-            f"<span style='color:#1971c2;'><b>{html_escape(app_label)}</b></span>",
+            f"<span style='color:#64748b;'>Liga:</span> "
+            f"<span style='font-size:15px; font-weight:700; color:#0f172a;'>{html_escape(material)}</span>",
+            f"<span style='color:#1864ab; font-weight:700;'>{html_escape(app_label)}</span>",
+            "",
         ]
         if nominal is None:
-            lines.append("Densidade nominal: liga personalizada (não tabelada)")
-            lines.append(f"Densidade em uso: {used:g} kg/m³")
+            lines.append(
+                "<span style='color:#64748b;'>Densidade nominal:</span> liga personalizada (não tabelada)"
+            )
+            lines.append(
+                f"<span style='color:#64748b;'>Densidade em uso:</span> <b>{used:g} kg/m³</b>"
+            )
         else:
-            lines.append(f"Densidade nominal: {nominal:g} kg/m³")
+            lines.append(
+                f"<span style='color:#64748b;'>Densidade nominal:</span> <b>{nominal:g} kg/m³</b>"
+            )
             if abs(used - nominal) > 0.5:
                 lines.append(
                     f"<span style='color:#e8590c;'>Densidade em uso: {used:g} kg/m³ (ajustada)</span>"
                 )
             else:
-                lines.append(f"Densidade em uso: {used:g} kg/m³")
+                lines.append(
+                    f"<span style='color:#64748b;'>Densidade em uso:</span> <b>{used:g} kg/m³</b>"
+                )
         matching = [
             item
             for item in getattr(self, "_profile_catalog", [])
             if self._profile_matches_material(item["profile"], material)
         ]
+        lines.append("")
         if matching:
             names = [str(item["name"]) for item in matching]
             shown = "; ".join(names[:3])
             if len(names) > 3:
                 shown += f" (+{len(names) - 3})"
-            lines.append(f"Perfis cadastrados: {len(names)} — {html_escape(shown)}")
+            lines.append(
+                f"<span style='color:#64748b;'>Perfis cadastrados:</span> {len(names)} — {html_escape(shown)}"
+            )
             self.overview_material_label.setToolTip("\n".join(names))
         else:
             lines.append("Nenhum perfil cadastrado para esta liga.")
             self.overview_material_label.setToolTip("")
         if profile is not None:
-            lines.append(f"Perfil selecionado: <b>{html_escape(profile.name)}</b>")
+            lines.append(
+                f"<span style='color:#64748b;'>Perfil selecionado:</span> <b>{html_escape(profile.name)}</b>"
+            )
         else:
-            lines.append("Perfil selecionado: nenhum")
+            lines.append("<span style='color:#64748b;'>Perfil selecionado:</span> nenhum")
         self.overview_material_label.setText("<br>".join(lines))
 
     def _render_overview_process(self, profile: Profile | None) -> None:
@@ -2656,17 +2679,24 @@ class MainWindow(QMainWindow):
         self._render_carburizing_panel(profile)
 
     def _render_profile_summary(self, profile: Profile) -> None:
-        parts = [f"<b>{profile.name}</b>"]
+        parts = [
+            f"<span style='font-size:15px; font-weight:700; color:#0f172a;'>"
+            f"{html_escape(profile.name)}</span>"
+        ]
         seg_bits = []
         for i, seg in enumerate(profile.segments):
             bit = f"{seg.target_c:g} °C @ {seg.ramp_rate_c_h:g} °C/h"
             if seg.soak_min > 0:
-                bit += f" ({seg.soak_min:g} min)"
+                bit += f" · patamar {seg.soak_min:g} min"
             if seg.controlled_cooling and i == len(profile.segments) - 1:
-                bit += f" + resfr. {seg.cooling_rate_c_h:g} °C/h até {seg.cooling_end_c:g} °C"
-            seg_bits.append(bit)
-        parts.append(" → ".join(seg_bits))
-        parts.append(f"T<sub>máx</sub> do perfil: {profile.max_temp_c:g} °C")
+                bit += f" · resfr. {seg.cooling_rate_c_h:g} °C/h até {seg.cooling_end_c:g} °C"
+            seg_bits.append(f"<span style='color:#64748b;'>{i + 1}.</span> {bit}")
+        if seg_bits:
+            parts.append("<br>".join(seg_bits))
+        parts.append(
+            f"<span style='color:#64748b;'>T<sub>máx</sub> do perfil:</span> "
+            f"<b>{profile.max_temp_c:g} °C</b>"
+        )
         scaling_on = bool(
             self.geom_scale_check.isChecked()
             or (profile.scaling_policy is not None and profile.scaling_policy.enabled)
@@ -2811,6 +2841,10 @@ class MainWindow(QMainWindow):
             lines.append(f"• {lim}")
         self.hardware_info_label.setText("\n".join(lines))
 
+    def _set_hardware_row_visible(self, visible: bool, *widgets: QWidget) -> None:
+        for widget in widgets:
+            widget.setVisible(bool(visible))
+
     def _refresh_hardware_field_states(self) -> None:
         prof = self._current_driver_profile()
         connected = bool(getattr(self, "_connected", False))
@@ -2820,10 +2854,28 @@ class MainWindow(QMainWindow):
                       self.host_edit, self.tcp_port_spin, self.time_scale_combo, self.connect_btn,
                       self.test_comm_btn):
                 w.setEnabled(False)
+            for row in (
+                (self.hw_port_label, self.port_edit),
+                (self.hw_baud_label, self.baud_combo, self.hw_parity_label, self.parity_combo),
+                (self.hw_slave_label, self.slave_spin),
+                (self.hw_host_label, self.host_edit, self.hw_tcp_port_label, self.tcp_port_spin),
+                (self.hw_time_label, self.time_scale_combo),
+            ):
+                self._set_hardware_row_visible(False, *row)
             return
         serial_link = prof.transport == "serial"
         tcp_link = prof.transport == "tcp"
         sim_link = prof.transport in ("simulation", "replay")
+        modbus_link = (serial_link or tcp_link) and prof.driver in ("modbus_rtu", "modbus_tcp")
+        self._set_hardware_row_visible(serial_link, self.hw_port_label, self.port_edit)
+        self._set_hardware_row_visible(
+            serial_link, self.hw_baud_label, self.baud_combo, self.hw_parity_label, self.parity_combo
+        )
+        self._set_hardware_row_visible(modbus_link, self.hw_slave_label, self.slave_spin)
+        self._set_hardware_row_visible(
+            tcp_link, self.hw_host_label, self.host_edit, self.hw_tcp_port_label, self.tcp_port_spin
+        )
+        self._set_hardware_row_visible(sim_link, self.hw_time_label, self.time_scale_combo)
         self.hardware_family_combo.setEnabled(not connected)
         self.hardware_profile_combo.setEnabled(not connected)
         self.hardware_role_combo.setEnabled(not connected)
@@ -2944,6 +2996,7 @@ class MainWindow(QMainWindow):
     def _on_backend_status(self, connected: bool, message: str) -> None:
         self._connected = connected
         self.connect_btn.setText("Desconectar" if connected else "Conectar")
+        set_widget_variant(self.connect_btn, "danger-soft" if connected else "primary")
         if connected:
             self.conn_status_label.setStyleSheet("color: #2b8a3e; font-weight: bold;")
         else:
@@ -3331,7 +3384,9 @@ class MainWindow(QMainWindow):
         label = STATE_LABELS_PT.get(state, state)
         fg, bg = STATE_COLORS.get(state, ("#212529", "#dee2e6"))
         self.state_label.setText(label)
-        self.state_label.setStyleSheet(f"background-color: {bg}; color: {fg}; border-radius: 4px; padding: 2px;")
+        self.state_label.setStyleSheet(
+            f"background-color: {bg}; color: {fg}; border-radius: 9px; padding: 9px 10px; font-weight: 700;"
+        )
         self._telem_value_labels["state"].setText(label)
         self._telem_value_labels["state"].setToolTip(f"{label} ({state})")
         self._telem_value_labels["state"].setStyleSheet(

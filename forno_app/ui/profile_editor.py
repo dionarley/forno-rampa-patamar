@@ -120,19 +120,21 @@ class PreviewPlot(QWidget):
 
         ml, mr, mt, mb = 64, 24, 28, 38
         plot = QRectF(ml, mt, max(10, self.width() - ml - mr), max(10, self.height() - mt - mb))
-        painter.fillRect(plot, QColor("#fbfcfd"))
+        plot_path = QPainterPath()
+        plot_path.addRoundedRect(plot, 8, 8)
+        painter.fillPath(plot_path, QColor("#f8fafc"))
 
         points = self._points
         if not points or self._profile is None:
-            painter.setPen(QPen(QColor("#495057")))
+            painter.setPen(QPen(QColor("#64748b")))
             painter.drawText(
                 plot.adjusted(12, 12, -12, -12),
                 int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
                 "Selecione um perfil para ver o preview geral do ciclo",
             )
-            painter.setPen(QPen(QColor("#ced4da")))
+            painter.setPen(QPen(QColor("#dbe3ec")))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(plot)
+            painter.drawPath(plot_path)
             painter.end()
             return
         t_max = max(1.0, points[-1][0])
@@ -147,13 +149,13 @@ class PreviewPlot(QWidget):
         def y_of(temp: float) -> float:
             return plot.bottom() - max(0.0, min(y_max, temp)) / y_max * plot.height()
 
-        painter.setPen(QPen(QColor("#e4e7eb"), 1))
+        painter.setPen(QPen(QColor("#e7edf3"), 1))
         for i in range(6):
             y = plot.top() + plot.height() * i / 5.0
             temp = y_max * (5 - i) / 5.0
-            painter.setPen(QPen(QColor("#e4e7eb"), 1))
+            painter.setPen(QPen(QColor("#e7edf3"), 1))
             painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
-            painter.setPen(QPen(QColor("#495057")))
+            painter.setPen(QPen(QColor("#475569")))
             painter.drawText(
                 QRectF(0, y - 9, plot.left() - 8, 18),
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -162,9 +164,9 @@ class PreviewPlot(QWidget):
         for i in range(7):
             tv = t_max * i / 6.0
             x = x_of(tv)
-            painter.setPen(QPen(QColor("#e4e7eb"), 1))
+            painter.setPen(QPen(QColor("#e7edf3"), 1))
             painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
-            painter.setPen(QPen(QColor("#495057")))
+            painter.setPen(QPen(QColor("#475569")))
             if t_max >= 3600:
                 label = f"{tv / 3600.0:.1f}h"
             elif t_max >= 120:
@@ -205,10 +207,11 @@ class PreviewPlot(QWidget):
                     painter.drawText(QPointF(x + 3, plot.top() + 12), f"Seg {sidx + 1}{suffix}")
                 last_seg = sidx
 
-        painter.setPen(QPen(QColor("#495057")))
+        painter.setPen(QPen(QColor("#64748b")))
         painter.drawText(QRectF(6, 4, 200, 18), Qt.AlignmentFlag.AlignLeft, "Temperatura (°C)")
-        painter.setPen(QPen(QColor("#ced4da")))
-        painter.drawRect(plot)
+        painter.setPen(QPen(QColor("#dbe3ec")))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(plot_path)
         painter.end()
 
 
@@ -293,6 +296,8 @@ class ProfileEditorWidget(QWidget):
     # ---- construção da UI ---------------------------------------------------
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
+        root.setContentsMargins(4, 4, 4, 6)
+        root.setSpacing(8)
 
         # Dados gerais
         info_box = QGroupBox("Perfil")

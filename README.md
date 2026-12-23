@@ -76,7 +76,9 @@ para desenvolver e validar o controle antes de ligar o forno real.
   cadastrados), o processo selecionado (etapas, descrição/norma e avisos), a peça com
   escalonamento e a **prévia geral da curva do ciclo**; ao trocar liga/perfil/peça ou
   dimensões os cartões e o preview são recalculados. A barra do viewport permite voltar
-  à **Visão geral** a qualquer momento.
+  à **Visão geral** a qualquer momento. O tema visual (`ui/theme.py`) unifica cartões,
+  campos, setas de combo/spin, tabelas e gráficos (cartão arredondado e estado vazio
+  legível) em toda a aplicação.
 - **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
   com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
   **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100),

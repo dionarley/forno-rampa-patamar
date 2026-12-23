@@ -44,11 +44,11 @@ class CollapsibleSection(QWidget):
         self.toggle_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.toggle_button.setStyleSheet(
             "QPushButton {"
-            " background-color: #e9ecef; color: #212529; border: 1px solid #ced4da;"
-            " border-radius: 4px; font-weight: bold; padding: 5px 8px; text-align: left;"
+            " background-color: #f8fafc; color: #334155; border: 1px solid #e2e8f0;"
+            " border-radius: 9px; font-weight: 700; padding: 7px 10px; text-align: left;"
             "}"
-            "QPushButton:hover { background-color: #dee2e6; }"
-            "QPushButton:checked { background-color: #e9ecef; }"
+            "QPushButton:hover { background-color: #eef4fb; border-color: #c7d9ee; color: #1864ab; }"
+            "QPushButton:checked { background-color: #eef4fb; border-color: #c7d9ee; color: #1864ab; }"
         )
         self.toggle_button.clicked.connect(self._on_header_clicked)
 
@@ -68,7 +68,7 @@ class CollapsibleSection(QWidget):
 
     def set_content_layout(self, layout: QLayout) -> None:
         """Define o layout do corpo da seção (margens compactas)."""
-        layout.setContentsMargins(0, 4, 0, 2)
+        layout.setContentsMargins(2, 6, 2, 5)
         self._body.setLayout(layout)
         self._content_layout = layout
 
