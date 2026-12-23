@@ -67,6 +67,39 @@ para desenvolver e validar o controle antes de ligar o forno real.
   no JSON do perfil, reproduzíveis mesmo se o arquivo CAD for movido. O botão
   **Remover CAD** (ou **Cancelar** durante a leitura) descarta a peça importada e
   restaura a geometria manual anterior.
+- **Documentos opcionais do ciclo (ficha de processo e relatório de rampas)**:
+  seção **Documentos do ciclo (opcional)** recolhida por padrão na Visão geral, com
+  seletor de formato (**HTML** autocontido e pronto para imprimir/PDF pelo navegador ou
+  **Markdown**) e dois botões sob demanda — **Gerar ficha de processo...** e **Gerar
+  relatório de rampas...**. Nada é gerado nem gravado automaticamente, e cancelar o
+  diálogo não cria arquivo.
+  - **Ficha de processo** (`core/process_sheet.py`): cabeçalho (perfil, descrição/
+    instruções, liga e aplicação), peça e escalonamento (massa, seção, volume, origem
+    CAD, `valor_base → valor_ajustado` com regra/limite), etapas com rampa em °C/h e
+    °C/min, patamar (duração exata, atraso, tolerância e estratégia), resfriamento,
+    duração estimada por etapa e acumulada, supervisão/ações, segurança e limites,
+    avisos, assinaturas e aviso de responsabilidade. Para perfis com `carburizing`
+    inclui o bloco de cementação em caixa: estimativa indicativa de camada
+    (`d ∝ √t`), alvo informado, exigência de vedação, termopar auxiliar e checklist de
+    pré-voo, com o aviso de que só metalografia/amostra confirma a camada.
+  - **Relatório de rampas pós-tratamento** (`core/process_report.py`): lê o CSV de
+    telemetria do ciclo ativo (ou um CSV escolhido), incluindo rotações
+    `<stem>.rotNNNN.csv` anteriores e o sidecar `<stem>.meta.json` (perfil efetivo,
+    peça e `profile_hash`). Separa ciclos quando `elapsed_s` reinicia (usa o último
+    ciclo por padrão; `cycle_index` seleciona outro) e calcula por segmento: taxa real
+    de rampa e de resfriamento controlado por regressão linear de PV (comparada à
+    planejada), duração real × planejada de rampa/patamar/resfriamento, tempo e
+    percentual do patamar dentro da banda (`effective_soak_tolerance_c`), desvio
+    máximo |SP−PV|, duty médio/máximo, tempo em `HOLD`/pausas e falhas agrupadas em
+    eventos. Status **indicativo** geral/por segmento: `ok`, `atencao`, `falha` ou
+    `incompleto` (ciclo sem `DONE`), com motivos listados. Inclui tempo por estado,
+    resumo e detalhamento por segmento, eventos de falha e metodologia/limitações.
+  - **Gravação e erros** (`storage/report_store.py`): destino padrão
+    `<pai do diretório de logs>/reports/` com nomes `ficha_processo_<slug>_<data>.ext`
+    e `relatorio_rampas_<slug>_<data>.ext`; escrita atômica (temporário no mesmo
+    diretório + `fsync` + `os.replace`). CSV ausente/vazio/Sem as 8 colunas ou sem
+    amostras válidas (ex.: `elapsed_s` `nan`) mostra erro claro no rótulo de status e
+    na barra de status, **sem diálogo modal e sem gravar arquivo**.
 - **Lateral enxuta + viewport de material/processo**: o painel esquerdo mantém apenas
   os controles essenciais, com seções colapsáveis (estado expandido/recolhido lembrado
   em `QSettings`), parâmetros avançados da peça (paredes, volume, patamares), atalhos de
@@ -197,6 +230,8 @@ forno-rampa-patamar/
 │   │   ├── carburizing.py     # cementação em caixa: supervisor multiponto, estratégias de patamar, camada e checklist
 │   │   ├── profile_scaler.py  # ScalingPolicy, scale_profile, diffs, alerta de têmpera
 │   │   ├── load_profiles.py   # perfis de ganho PID/SSR por faixa de carga/peça
+│   │   ├── process_sheet.py   # ficha de processo: dados estruturados + HTML printável/Markdown
+│   │   ├── process_report.py  # relatório de rampas pós-tratamento a partir da telemetria
 │   │   ├── state_machine.py   # ProfileRunner, FurnaceState (RAMP/SOAK/COOL/HOLD/…)
 │   │   ├── pid.py             # PID anti-windup, derivada na medição
 │   │   ├── ssr.py             # TimeProportioner (janela 1–5 s, transporte de erro)
@@ -212,6 +247,7 @@ forno-rampa-patamar/
 │   │   └── headless_sim.py    # CLI de simulação offline (sem Qt)
 │   ├── storage/
 │   │   ├── csv_logger.py      # CSV append-only (8 colunas) + metadados laterais .meta.json
+│   │   ├── report_store.py    # leitura CSV+rotações+sidecar, escrita atômica de ficha/relatório
 │   │   ├── profile_store.py   # repositório de perfis JSON (atômico)
 │   │   └── state_store.py     # snapshot de sessão + detecção de interrupção
 │   └── ui/                    # PySide6
@@ -433,7 +469,13 @@ cobre cementação em caixa: deriva zero em patamar de 48 h, estratégias
 `strict_soak`/`accumulated_soak`, supervisão multiponto (`HOLD_SOAK`/`FAULT`/runaway/
 `delta_t_max`/atraso), checkpoint atômico e retomada (hash, vedação, reinício/descarte),
 rotação/retenção de CSV sem perda de linhas, pré-voo, gráfico (faixas/marcadores),
-roundtrip do editor e diálogo de retomada na UI.
+roundtrip do editor e diálogo de retomada na UI. `tests/test_process_report.py` cobre
+a ficha de processo (etapas/durações, escalonamento e diffs, cementação/pré-voo,
+HTML escapado e Markdown), o relatório de rampas (ciclo completo, patamar fora da
+banda/`HOLD`/desvio, falhas agrupadas, status `ok`/`atencao`/`falha`/`incompleto`,
+múltiplos ciclos e `cycle_index`, metadados laterais), a leitura de CSV com rotações e
+sidecar, a escrita atômica e a geração opcional na UI (seção recolhida, log ativo,
+cancelamento e erros sem gravar nem abrir diálogo modal).
 
 ---
 

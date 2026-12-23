@@ -40,6 +40,8 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e recalcula `soak_duration_s` ao escalonar. |
 | `carburizing.py` | Domínio de cementação em caixa: `CarburizingConfig`, `SoakStrategy` (`strict_soak`/`accumulated_soak`), `GuardAction` (`LOG_ONLY`/`NOTIFY_AUDIO_CMD`/`HOLD_SOAK`/`FAULT`), `CarburizingSupervisor` multiponto (`PV_controle` × `PV_aux`/carga: desvio, `delta_t_max`, atraso de sensor, runaway `dPV/dt`), mapeamento para `FaultCode`, estimativa indicativa de camada (`d ∝ √t` + Arrhenius) e checklist de pré-voo. |
 | `load_profiles.py` | `LoadGainProfile`, faixas padrão de ganhos/SSR por massa e `resolve_load_tuning()` para a peça ativa. |
+| `process_sheet.py` | Ficha de processo opcional: `plan_profile_segments()` (rampa, patamar exato + atraso, resfriamento controlado e natural final), `build_process_sheet()` (cabeçalho, peça/escalonamento com diffs, etapas/durações, supervisão/ações, segurança, avisos e bloco de cementação com pré-voo/estimativa de camada) e renderizadores autocontidos `render_process_sheet_html()` (A4/print) e `render_process_sheet_markdown()`, com escape de HTML. |
+| `process_report.py` | Relatório de rampas pós-tratamento: `analyze_telemetry()` aceita linhas do CSV (8 colunas, tolerando inválidas/NaN), separa ciclos quando `elapsed_s` reinicia (`cycle_index`, padrão último), usa perfil efetivo/peça dos metadados laterais e calcula por segmento taxas reais por regressão linear (PV/SP) × planejadas, durações real × planejada, tempo na banda do patamar, desvio máximo, duty, `HOLD` e eventos de falha; status indicativo `ok`/`atencao`/`falha`/`incompleto`. Renderiza HTML e Markdown com metodologia/limitações. |
 | `state_machine.py` | `FurnaceState` (`IDLE`, `RAMP`, `SOAK`, `COOL`, `HOLD`, `DONE`, `FAULT`), `ProfileRunner` (fases `RAMP`, `SOAK`, `COOL_CONTROLLED`, `COOL_NATURAL`), pausa/retomada, avanço manual de segmento, estimativa de tempo restante. Patamares contam por âncora monotônica (`monotonic_s`) e fecham exatos em `soak_duration_s`; `strict_soak` zera o acumulado ao sair da banda, `accumulated_soak` preserva; resfriamento controlado é permitido em segmentos intermediários quando há `carburizing`; `snapshot_state()`/`restore_state(restart_segment=...)`. |
 | `pid.py` | `PIDGains` e `PIDController`: PID posicional, derivada na medição com filtro de 1ª ordem (`τ = 10 s`), anti-windup condicional, saída 0–100 %; `restore(integral, prev_measurement)` para retomada sem *kick*. |
 | `ssr.py` | `TimeProportioner`: janela 1–5 s, liga o SSR nos primeiros `duty% × janela` segundos, quantização ao passo de amostragem com transporte de erro. |
@@ -119,6 +121,14 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   append, sem descartar linhas nem bloquear o laço; um thread daemon copia os metadados
   para a parte rotacionada e aplica `retention_files` (padrão 20). `disk_free_bytes()`
   consulta `shutil.disk_usage()` para o indicador de espaço da UI.
+- `report_store.py`: lê o CSV de telemetria e suas rotações `<stem>.rotNNNN.csv`
+  anteriores (ordem de índice) mais o sidecar `<stem>.meta.json`, validando o cabeçalho
+  de 8 colunas e devolvendo linhas + metadados + avisos; monta o relatório a partir do
+  CSV (`build_ramp_report_from_csv()`); resolve caminhos/nomes padrão (slug + data,
+  diretório `reports/` irmão de `logs/`) e grava ficha/relatório em HTML ou Markdown
+  com escrita atômica (`mkstemp` no mesmo diretório + `flush`/`fsync` + `os.replace`,
+  limpeza do temporário em falha). Cancelar ou falhar na leitura/análise não grava
+  nada.
 - `profile_store.py`: repositório de perfis com escrita atômica (`tmp` + `fsync` +
   `os.replace`), importação/exportação.
 - `state_store.py`: snapshot atômico da sessão e `load_interrupted()` (snapshot com
@@ -145,7 +155,11 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   ativo/falha ou dados no gráfico) e exibe os 8 campos + `FurnacePlot`; a página
   **Editor de perfis** abre sob demanda pelo botão (ou por **Editar no editor**) e fica
   indisponível fora de `IDLE`/`DONE`, com retorno automático ao contexto operacional em
-  ciclo ativo. O banner de falha permanece acima do viewport em qualquer página. Ao
+  ciclo ativo. A Visão geral traz ainda a seção recolhida **Documentos do ciclo
+  (opcional)** com formato HTML/Markdown e botões para gerar a ficha de processo e o
+  relatório de rampas sob demanda (diálogos de salvar/selecionar CSV; erros e
+  cancelamentos aparecem no rótulo de status/barra de status, sem modal e sem gravar).
+  O banner de falha permanece acima do viewport em qualquer página. Ao
   remover o CAD, os campos manuais anteriores (snapshot) são restaurados; ligas
   conhecidas atualizam a densidade sugerida, sem sobrescrever valores explícitos do JSON.
 - `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread

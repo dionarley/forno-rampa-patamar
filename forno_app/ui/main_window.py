@@ -66,6 +66,7 @@ from ..core.profile_scaler import (
     format_duration_pt,
     scale_profile,
 )
+from ..core.process_sheet import build_process_sheet
 from ..core.safety import SafetyConfig
 from ..core.state_machine import STATE_LABELS_PT, FurnaceState
 from ..io.cad_loader import (
@@ -90,6 +91,17 @@ from ..io.drivers import (
 )
 from ..storage.csv_logger import CsvLogger
 from ..storage.profile_store import ProfileStore
+from ..storage.report_store import (
+    FORMAT_FILE_FILTERS,
+    SUPPORTED_FORMATS_PT,
+    build_ramp_report_from_csv,
+    default_process_sheet_path,
+    default_ramp_report_path,
+    default_reports_dir,
+    normalize_format,
+    save_process_sheet,
+    save_ramp_report,
+)
 from ..storage.state_store import StateStore
 from .cad_preview import CadPreviewWidget
 from .cad_worker import CadLoadWorker
@@ -153,6 +165,7 @@ class MainWindow(QMainWindow):
         self.root = project_root()
         self.profiles_dir = self.root / "profiles"
         self.logs_dir = self.root / "logs"
+        self.last_document_path: Path | None = None
         self.state_path = data_dir() / "session_state.json"
         self.profile_store = ProfileStore(self.profiles_dir)
         self.state_store = StateStore(self.state_path)
@@ -1033,6 +1046,70 @@ class MainWindow(QMainWindow):
         piece_layout.addWidget(self.geom_info_label)
         piece_layout.addWidget(self.geom_preview_label)
         overview_layout.addWidget(piece_box)
+
+        # Documentos opcionais do ciclo (recolhidos por padrão): nada é gerado
+        # nem gravado automaticamente; o operador decide formato/destino.
+        docs_layout = QGridLayout()
+        docs_layout.setHorizontalSpacing(8)
+        docs_layout.setVerticalSpacing(6)
+        docs_caption = QLabel(
+            "Gere sob demanda a ficha de processo ou o relatório de rampas pós-tratamento "
+            "a partir do perfil/peça e do CSV de telemetria. Nada é gravado sem confirmação."
+        )
+        docs_caption.setWordWrap(True)
+        docs_caption.setStyleSheet("color: #64748b; font-size: 11px;")
+        docs_layout.addWidget(docs_caption, 0, 0, 1, 2)
+        docs_format_row = QHBoxLayout()
+        docs_format_row.setContentsMargins(0, 0, 0, 0)
+        docs_format_row.setSpacing(6)
+        docs_format_label = QLabel("Formato:")
+        docs_format_label.setStyleSheet("color: #475569; font-size: 12px;")
+        self.doc_format_combo = QComboBox()
+        self.doc_format_combo.setToolTip(
+            "HTML é autocontido e pronto para imprimir ou salvar em PDF pelo navegador; "
+            "Markdown serve para edição e versionamento."
+        )
+        for fmt in ("html", "md"):
+            self.doc_format_combo.addItem(SUPPORTED_FORMATS_PT.get(fmt, fmt), fmt)
+        docs_format_row.addWidget(docs_format_label)
+        docs_format_row.addWidget(self.doc_format_combo)
+        docs_format_row.addStretch(1)
+        docs_layout.addLayout(docs_format_row, 1, 0, 1, 2)
+        docs_buttons_row = QHBoxLayout()
+        docs_buttons_row.setContentsMargins(0, 0, 0, 0)
+        docs_buttons_row.setSpacing(8)
+        self.gen_sheet_btn = QPushButton("Gerar ficha de processo...")
+        self.gen_sheet_btn.setToolTip(
+            "Gera a ficha do perfil selecionado com peça, escalonamento, etapas, "
+            "segurança e pré-voo de cementação (quando aplicável)."
+        )
+        self.gen_sheet_btn.clicked.connect(self._on_generate_process_sheet)
+        self.gen_report_btn = QPushButton("Gerar relatório de rampas...")
+        self.gen_report_btn.setToolTip(
+            "Analisa o CSV de telemetria do ciclo (log ativo ou arquivo escolhido) e gera "
+            "o relatório pós-tratamento de rampas, patamares, resfriamento, desvios e falhas."
+        )
+        self.gen_report_btn.clicked.connect(self._on_generate_ramp_report)
+        docs_buttons_row.addWidget(self.gen_sheet_btn)
+        docs_buttons_row.addWidget(self.gen_report_btn)
+        docs_buttons_row.addStretch(1)
+        docs_layout.addLayout(docs_buttons_row, 2, 0, 1, 2)
+        self.doc_status_label = QLabel("Nenhum documento gerado.")
+        self.doc_status_label.setWordWrap(True)
+        self.doc_status_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.doc_status_label.setStyleSheet("color: #64748b; font-size: 11px;")
+        docs_layout.addWidget(self.doc_status_label, 3, 0, 1, 2)
+        self.section_documents = CollapsibleSection(
+            "Documentos do ciclo (opcional)",
+            layout=docs_layout,
+            expanded=False,
+        )
+        self.section_documents.setToolTip(
+            "Ficha de processo e relatório de rampas pós-tratamento (opcionais)."
+        )
+        overview_layout.addWidget(self.section_documents)
         overview_layout.addStretch(1)
         self.overview_page.setWidget(self.overview_content)
 
@@ -3366,6 +3443,124 @@ class MainWindow(QMainWindow):
     def _on_log_path_changed(self, path: str) -> None:
         self.log_path_label.setText(path)
         self._update_disk_space_label(self._last_cycle_duration_s)
+
+    # ---- documentos opcionais do ciclo (ficha / relatório de rampas) ---------
+    def _reports_dir(self) -> Path:
+        return default_reports_dir(self.logs_dir)
+
+    def _document_format(self) -> str:
+        try:
+            return normalize_format(self.doc_format_combo.currentData())
+        except ValueError:
+            return "html"
+
+    def _set_document_status(self, text: str, *, tone: str = "muted") -> None:
+        colors = {"muted": "#64748b", "ok": "#2b8a3e", "error": "#c92a2a"}
+        color = colors.get(tone, colors["muted"])
+        self.doc_status_label.setStyleSheet(f"color: {color}; font-size: 11px;")
+        self.doc_status_label.setText(text)
+        self.statusBar().showMessage(text, 12000)
+
+    @staticmethod
+    def _resolve_document_target(path: str, fmt: str) -> tuple[Path, str]:
+        target = Path(path).expanduser()
+        suffix = target.suffix.lower()
+        if suffix in (".html", ".htm"):
+            return target, "html"
+        if suffix in (".md", ".markdown"):
+            return target, "md"
+        if suffix == "":
+            target = target.with_suffix(".md" if fmt == "md" else ".html")
+        return target, fmt
+
+    @Slot()
+    def _on_generate_process_sheet(self) -> None:
+        profile = self.current_profile()
+        if profile is None:
+            self._set_document_status("Ficha não gerada: nenhum perfil selecionado.", tone="error")
+            return
+        try:
+            _configured, result = self._configured_profile_and_preview(profile)
+            sheet = build_process_sheet(profile, result=result)
+        except (ValueError, TypeError) as exc:
+            self._set_document_status(f"Ficha não gerada: {exc}", tone="error")
+            return
+        fmt = self._document_format()
+        default_path = default_process_sheet_path(
+            profile, fmt=fmt, reports_dir=self._reports_dir()
+        )
+        chosen, _selected_filter = QFileDialog.getSaveFileName(
+            self,
+            "Salvar ficha de processo",
+            str(default_path),
+            FORMAT_FILE_FILTERS.get(fmt, "Documento (*)"),
+        )
+        if not chosen:
+            self._set_document_status("Geração da ficha cancelada; nenhum arquivo foi gravado.")
+            return
+        target, chosen_fmt = self._resolve_document_target(chosen, fmt)
+        try:
+            saved = save_process_sheet(sheet, target, fmt=chosen_fmt)
+        except (OSError, ValueError) as exc:
+            self._set_document_status(f"Falha ao gravar a ficha: {exc}", tone="error")
+            return
+        self.last_document_path = saved
+        self._set_document_status(
+            f"Ficha de processo salva em {saved} ({chosen_fmt.upper()}).", tone="ok"
+        )
+
+    @Slot()
+    def _on_generate_ramp_report(self) -> None:
+        active_text = self.log_path_label.text().strip()
+        csv_path: Path | None = None
+        if active_text and active_text != "—":
+            candidate = Path(active_text).expanduser()
+            if candidate.is_file():
+                csv_path = candidate
+        if csv_path is None:
+            start_dir = self.logs_dir if self.logs_dir.is_dir() else self.logs_dir.parent
+            chosen_csv, _selected_filter = QFileDialog.getOpenFileName(
+                self,
+                "Selecionar CSV de telemetria",
+                str(start_dir),
+                "CSV de telemetria (*.csv);;Todos os arquivos (*)",
+            )
+            if not chosen_csv:
+                self._set_document_status(
+                    "Geração do relatório cancelada; nenhum arquivo foi gravado."
+                )
+                return
+            csv_path = Path(chosen_csv)
+        try:
+            report = build_ramp_report_from_csv(csv_path)
+        except (OSError, ValueError, TypeError) as exc:
+            self._set_document_status(f"Relatório não gerado: {exc}", tone="error")
+            return
+        fmt = self._document_format()
+        default_path = default_ramp_report_path(
+            csv_path, fmt=fmt, reports_dir=self._reports_dir()
+        )
+        chosen, _selected_filter = QFileDialog.getSaveFileName(
+            self,
+            "Salvar relatório de rampas",
+            str(default_path),
+            FORMAT_FILE_FILTERS.get(fmt, "Documento (*)"),
+        )
+        if not chosen:
+            self._set_document_status(
+                "Geração do relatório cancelada; nenhum arquivo foi gravado."
+            )
+            return
+        target, chosen_fmt = self._resolve_document_target(chosen, fmt)
+        try:
+            saved = save_ramp_report(report, target, fmt=chosen_fmt)
+        except (OSError, ValueError) as exc:
+            self._set_document_status(f"Falha ao gravar o relatório: {exc}", tone="error")
+            return
+        self.last_document_path = saved
+        self._set_document_status(
+            f"Relatório de rampas salvo em {saved} ({chosen_fmt.upper()}).", tone="ok"
+        )
 
     @Slot(str)
     def _on_audio_alert(self, text: str) -> None:
