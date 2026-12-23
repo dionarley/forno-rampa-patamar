@@ -872,7 +872,7 @@ class CarburizingUiTests(unittest.TestCase):
         self.assertFalse(w._preflight_ready())
 
         status = w.carb_status_label.text()
-        self.assertIn("38 h", status)
+        self.assertIn("38h36min", status)
         self.assertIn("mm", status)
         self.assertIn("metalografia", w.carb_disclaimer_label.text().lower())
 

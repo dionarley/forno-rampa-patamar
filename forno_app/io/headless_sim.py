@@ -16,6 +16,7 @@ from pathlib import Path
 from ..core.engine import ControlEngine, EngineConfig
 from ..core.pid import PIDGains
 from ..core.profile import Profile
+from ..core.profile_scaler import format_duration_pt
 from ..core.safety import SensorReading
 from ..storage.csv_logger import CsvLogger
 from .simulator import SimulatedBackend, SimulatedFurnace
@@ -95,7 +96,7 @@ def run_simulation(
         print(
             f"Perfil: {profile.name}\n"
             f"Estado final: {result['state']} {result['fault_code']}\n"
-            f"Tempo simulado: {result['sim_time_s'] / 3600.0:.2f} h ({result['samples']} amostras)\n"
+            f"Tempo simulado: {format_duration_pt(result['sim_time_s'])} ({result['samples']} amostras)\n"
             f"Temperatura máxima: {result['max_temp_c']:.1f} °C | PV final: {result['final_pv_c']:.1f} °C\n"
             f"Energia: {result['energy_kwh']:.2f} kWh | Tempo de parede: {result['wall_s']:.2f} s"
         )

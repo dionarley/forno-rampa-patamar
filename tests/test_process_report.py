@@ -43,7 +43,12 @@ from forno_app.core.process_sheet import (
     render_process_sheet_markdown,
 )
 from forno_app.core.profile import Profile
-from forno_app.core.profile_scaler import ScalingPolicy, format_duration_pt, scale_profile
+from forno_app.core.profile_scaler import (
+    ScalingPolicy,
+    format_duration_pt,
+    format_hours_minutes,
+    scale_profile,
+)
 from forno_app.storage.report_store import (
     build_ramp_report_from_csv,
     default_process_sheet_path,
@@ -116,7 +121,7 @@ def report_profile(**overrides) -> Profile:
 
     Seg 0: 25 → 525 °C a 500 °C/h (1 h) + patamar 10 min (600 s).
     Seg 1: 525 → 200 °C a 325 °C/h (1 h) + resfriamento controlado 200 → 20 °C
-    a 180 °C/h (1 h).  Duração planejada total: 3 h 10 min = 11 400 s.
+    a 180 °C/h (1 h).  Duração planejada total: 3h10min = 11 400 s.
     """
     seg0 = {
         "name": "Aquecimento",
@@ -349,7 +354,7 @@ class ProcessSheetCoreTests(unittest.TestCase):
         self.assertEqual(sheet["operator"], "Operador <b>&</b>")
         self.assertEqual(sheet["lot"], "Lote | 01\nlinha 2")
         self.assertAlmostEqual(sheet["duration_s"], 7200.0, places=6)  # 1 h rampa + 1 h patamar
-        self.assertEqual(sheet["duration_label"], "2 h 00 min")
+        self.assertEqual(sheet["duration_label"], "2h")
         self.assertFalse(sheet["carburizing"]["enabled"])
         self.assertIsNone(sheet["workpiece"])
         self.assertIn("Escalonamento por geometria/massa desligado", sheet["scaling"]["note"])
@@ -377,7 +382,7 @@ class ProcessSheetCoreTests(unittest.TestCase):
         self.assertIn("Operador &lt;b&gt;&amp;&lt;/b&gt;", html)
         self.assertIn("Usar EPI &lt;b&gt;obrigatório&lt;/b&gt;", html)
         self.assertIn("Lote | 01", html)
-        self.assertIn("2 h 00 min", html)
+        self.assertIn("2h", html)
         self.assertIn(SHEET_DISCLAIMER_PT, html)
         self.assertIn("FAULT", html)
         self.assertIn("Operador / responsável", html)
@@ -511,6 +516,25 @@ class ProcessSheetCoreTests(unittest.TestCase):
 # Relatório de rampas
 # ---------------------------------------------------------------------------
 class ProcessReportCoreTests(unittest.TestCase):
+    def test_duration_formatting_in_hours_and_minutes(self) -> None:
+        self.assertEqual(format_duration_pt(5400.0), "1h30min")
+        self.assertEqual(format_duration_pt(7200.0), "2h")
+        self.assertEqual(format_duration_pt(2700.0), "45min")
+        self.assertEqual(format_duration_pt(90.0), "1min30s")
+        self.assertEqual(format_duration_pt(45.0), "45 s")
+        self.assertEqual(format_duration_pt(float("nan")), "—")
+        self.assertEqual(format_hours_minutes(5400.0), "1h30min")
+        self.assertEqual(format_hours_minutes(7200.0), "2h")
+        self.assertEqual(format_hours_minutes(600.0), "10min")
+        self.assertEqual(format_hours_minutes(0.0, zero="0h"), "0h")
+        # Eixo do gráfico: nada de decimal em horas (ex.: 1.5h).
+        from forno_app.ui.plot import _axis_time
+
+        self.assertEqual(_axis_time(5400.0, 7200.0), "1h30min")
+        self.assertEqual(_axis_time(3600.0, 7200.0), "1h")
+        self.assertEqual(_axis_time(0.0, 7200.0), "0h")
+        self.assertFalse(_axis_time(5400.0, 7200.0).endswith("5h"))
+
     def test_complete_cycle_ok_metrics_and_renderers(self) -> None:
         profile = report_profile()
         rows = complete_cycle_rows()
@@ -530,7 +554,7 @@ class ProcessReportCoreTests(unittest.TestCase):
         self.assertEqual(summary["sample_count"], len(rows))
         self.assertAlmostEqual(summary["duration_s"], 11410.0, places=6)
         self.assertAlmostEqual(summary["planned_duration_s"], 11400.0, places=6)
-        self.assertEqual(summary["planned_duration_label"], "3 h 10 min")
+        self.assertEqual(summary["planned_duration_label"], "3h10min")
         self.assertAlmostEqual(summary["duration_delta_s"], 10.0, places=6)
         self.assertAlmostEqual(summary["duration_ratio_pct"], 100.0 * 11410.0 / 11400.0, places=5)
         self.assertEqual(summary["faults_count"], 0)
@@ -601,7 +625,7 @@ class ProcessReportCoreTests(unittest.TestCase):
         self.assertIn("Detalhamento por segmento", html)
         self.assertIn("Aquecimento", html)
         self.assertIn("Resfriamento controlado", html)
-        self.assertIn("3 h 10 min", html)
+        self.assertIn("3h10min", html)
         self.assertIn(REPORT_METHODOLOGY_PT, html)
         self.assertNotIn("Eventos de falha", html)
         md = render_ramp_report_markdown(report)

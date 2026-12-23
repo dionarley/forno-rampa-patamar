@@ -3857,7 +3857,7 @@ class MainWindow(QMainWindow):
     ) -> str:
         """Diálogo de retomada pós-queda. Retorna 'resume', 'restart_segment' ou 'discard'."""
         state_txt = STATE_LABELS_PT.get(str(snap.get("state", "")), str(snap.get("state", "?")))
-        elapsed_h = float(snap.get("elapsed_s") or 0.0) / 3600.0
+        elapsed_txt = format_duration_pt(float(snap.get("elapsed_s") or 0.0))
         try:
             soak_s = max(0.0, float(snap.get("elapsed_soak_s") or 0.0))
         except (TypeError, ValueError):
@@ -3876,8 +3876,8 @@ class MainWindow(QMainWindow):
             f"Perfil: {profile.name}\n"
             f"Estado no último checkpoint: {state_txt}"
             + (f" (falha: {fault_state})" if fault_state else "")
-            + f"\nSegmento: {seg_idx}/{len(profile.segments)} • tempo total decorrido: {elapsed_h:.2f} h\n"
-            f"Patamar acumulado no segmento: {format_clock(soak_s)} ({soak_s / 3600.0:.2f} h)\n\n"
+            + f"\nSegmento: {seg_idx}/{len(profile.segments)} • tempo total decorrido: {elapsed_txt}\n"
+            f"Patamar acumulado no segmento: {format_clock(soak_s)} ({format_duration_pt(soak_s)})\n\n"
             "⚠ A caixa cementante pode estar em alta temperatura. Por segurança o forno NÃO será religado "
             "automaticamente. Antes de retomar, verifique fisicamente a vedação/integridade da caixa, a folga "
             "de expansão, o termopar e o corte físico independente.\n\n"
@@ -3923,13 +3923,13 @@ class MainWindow(QMainWindow):
             return
         state_txt = STATE_LABELS_PT.get(str(snap.get("state", "")), str(snap.get("state", "?")))
         name = profile.name if profile is not None else "?"
-        elapsed_h = float(snap.get("elapsed_s") or 0.0) / 3600.0
+        elapsed_txt = format_duration_pt(float(snap.get("elapsed_s") or 0.0))
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
         box.setWindowTitle("Sessão interrompida detectada")
         box.setText(
             "O controlador foi encerrado ou perdeu energia enquanto um perfil estava ativo.\n\n"
-            f"Perfil: {name}\nEstado no último snapshot: {state_txt}\nTempo decorrido: {elapsed_h:.2f} h\n\n"
+            f"Perfil: {name}\nEstado no último snapshot: {state_txt}\nTempo decorrido: {elapsed_txt}\n\n"
             "Por segurança o forno NÃO será religado automaticamente. Confirme fisicamente que o forno está "
             "desligado e em temperatura segura antes de continuar."
         )

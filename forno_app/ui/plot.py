@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from ..core.engine import TelemetrySample
+from ..core.profile_scaler import format_hours_minutes
 
 MARGIN_LEFT = 64
 MARGIN_RIGHT = 56
@@ -34,11 +35,9 @@ def format_clock(seconds: float | None) -> str:
 
 
 def _axis_time(seconds: float, span_s: float) -> str:
-    """Rótulo do eixo de tempo: escala em horas para ciclos longos, min ou s."""
-    if span_s >= 36000:
-        return f"{seconds / 3600.0:.0f}h"
+    """Rótulo do eixo de tempo em hora/minuto (ex.: ``1h30min``), min ou s."""
     if span_s >= 3600:
-        return f"{seconds / 3600.0:.1f}h"
+        return format_hours_minutes(seconds, zero="0h")
     if span_s >= 120:
         minutes = seconds / 60.0
         if abs(minutes - round(minutes)) < 0.05:

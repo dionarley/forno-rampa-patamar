@@ -618,14 +618,31 @@ def scale_profile(
     )
 
 
+def format_hours_minutes(seconds: float, *, zero: str = "0min") -> str:
+    """Formata duração em hora/minuto compacto: ``1h30min``, ``2h``, ``45min``."""
+    if not _finite(seconds):
+        return "—"
+    total_min = max(0, int(round(float(seconds) / 60.0)))
+    h, m = divmod(total_min, 60)
+    if h and m:
+        return f"{h}h{m:02d}min"
+    if h:
+        return f"{h}h"
+    if m:
+        return f"{m}min"
+    return zero
+
+
 def format_duration_pt(seconds: float) -> str:
     if not _finite(seconds):
         return "—"
     total = max(0, int(round(float(seconds))))
+    if total < 60:
+        return f"{total} s"
     h, rem = divmod(total, 3600)
     m, s = divmod(rem, 60)
     if h:
-        return f"{h} h {m:02d} min"
-    if m:
-        return f"{m} min {s:02d} s"
-    return f"{s} s"
+        return f"{h}h{m:02d}min" if m else f"{h}h"
+    if s:
+        return f"{m}min{s:02d}s"
+    return f"{m}min"

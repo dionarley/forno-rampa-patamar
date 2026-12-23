@@ -34,7 +34,13 @@ import copy
 from ..core.geometry import WorkpieceSpec
 from ..core.load_profiles import LoadGainProfile
 from ..core.profile import PROFILE_SCHEMA_VERSION, Profile, RateUnit, Segment
-from ..core.profile_scaler import ScalingPolicy, estimate_profile_duration_s, format_duration_pt, scale_profile
+from ..core.profile_scaler import (
+    ScalingPolicy,
+    estimate_profile_duration_s,
+    format_duration_pt,
+    format_hours_minutes,
+    scale_profile,
+)
 from ..storage.profile_store import ProfileStore
 
 COL_NAME = 0
@@ -168,7 +174,7 @@ class PreviewPlot(QWidget):
             painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
             painter.setPen(QPen(QColor("#475569")))
             if t_max >= 3600:
-                label = f"{tv / 3600.0:.1f}h"
+                label = format_hours_minutes(tv, zero="0h")
             elif t_max >= 120:
                 label = f"{tv / 60.0:.0f}min"
             else:
