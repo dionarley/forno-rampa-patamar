@@ -30,6 +30,7 @@ from ..core.profile import Profile
 from ..core.safety import FAULT_DESCRIPTIONS_PT, SensorReading
 from ..core.signaling import (
     OFF_SIGNAL,
+    SILENT_MODES,
     SignalCommand,
     automatic_signal_for_sample,
     signal_for_alert,
@@ -314,7 +315,7 @@ class EngineWorker(QThread):
             self._handle_ack_signal()
         elif cmd == "clear_test_signal":
             self._test_signal_key = ""
-            if not self._auto_signal_key:
+            if not self._has_real_auto_alert():
                 self._muted_signal_key = ""
             self._apply_signal(force=True)
         else:
@@ -397,6 +398,12 @@ class EngineWorker(QThread):
         self._apply_signal(force=True)
 
     # ---- sinalização física (buzzer + baliza) --------------------------------
+    def _has_real_auto_alert(self) -> bool:
+        """Há alarme automático (perigo/aviso/notificação) ativo?"""
+        return bool(
+            self._auto_signal_key and self._auto_signal_mode not in SILENT_MODES
+        )
+
     def _handle_test_signal(self, key: str) -> None:
         normalized = key.strip().lower()
         if normalized not in ("off", "notice", "warning", "danger"):
@@ -404,33 +411,43 @@ class EngineWorker(QThread):
             return
         if normalized == "off":
             self._test_signal_key = ""
-            if not self._auto_signal_key:
+            if not self._has_real_auto_alert():
                 self._muted_signal_key = ""
             self._apply_signal(force=True)
             return
         self._test_signal_key = normalized
         # Nova ocorrência de teste volta a soar; alarme real ativo continua
-        # prioritário e mantém seu próprio silenciamento.
-        if not self._auto_signal_key:
+        # prioritário e mantém seu próprio silenciamento. Em operação normal
+        # (verde/laranja silenciosos) o teste de bancada pode sobrepor o estado
+        # automático temporariamente.
+        if not self._has_real_auto_alert():
             self._muted_signal_key = ""
         self._apply_signal(force=True)
 
     def _handle_ack_signal(self) -> None:
-        active_key = self._auto_signal_key or (
-            f"TEST:{self._test_signal_key}" if self._test_signal_key else ""
-        )
+        if self._has_real_auto_alert():
+            active_key = self._auto_signal_key
+        elif self._test_signal_key:
+            active_key = f"TEST:{self._test_signal_key}"
+        else:
+            active_key = self._auto_signal_key
         if not active_key:
             return
         self._muted_signal_key = active_key
         self._apply_signal(force=True)
 
     def _desired_signal(self) -> SignalCommand:
-        if self._auto_signal_key:
+        # Alarme real (perigo/aviso/notificação) tem prioridade sobre o teste de
+        # bancada; os modos silenciosos de operação/pausa ficam abaixo do teste.
+        if self._has_real_auto_alert():
             key = self._auto_signal_key
             mode = self._auto_signal_mode
         elif self._test_signal_key:
             key = f"TEST:{self._test_signal_key}"
             mode = self._test_signal_key
+        elif self._auto_signal_key:
+            key = self._auto_signal_key
+            mode = self._auto_signal_mode
         else:
             return OFF_SIGNAL
         if key == self._muted_signal_key:
@@ -470,8 +487,9 @@ class EngineWorker(QThread):
             profile_name=profile_name,
             event=sample.event,
         )
-        if key:
-            # Alarme real tem prioridade sobre qualquer teste de bancada.
+        if key and mode not in SILENT_MODES:
+            # Alarme real tem prioridade sobre qualquer teste de bancada;
+            # os modos silenciosos (run/hold) não apagam um teste em curso.
             self._test_signal_key = ""
         if key != self._auto_signal_key:
             self._muted_signal_key = ""

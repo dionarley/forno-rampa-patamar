@@ -37,7 +37,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 |---|---|
 | `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais e a classificação das ligas por aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) usada para agrupar combo e atalhos da UI. |
 | `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()`. |
-| `signaling.py` | Lógica pura de sinalização física: `SignalCommand(mode, buzzer, beacon)` com LEDs derivados por prioridade (`led_red`/`led_amber`/`led_green`, `bitmask()` para o registro Modbus, `to_wire()` para o comando JSON `signal`), `signal_for_alert()`, `silence_signal()` (mantém LED + baliza em perigo/aviso, desliga só o buzzer) e `automatic_signal_for_sample()` (`FAULT:*` → danger, `GUARD:*` → warning, `DONE:*` → notice). Sem Qt, relógio ou hardware. |
+| `signaling.py` | Lógica pura de sinalização física: `SignalCommand(mode, buzzer, beacon)` com LEDs derivados por prioridade (`led_red`/`led_amber`/`led_green`, `bitmask()` para o registro Modbus, `to_wire()` para o comando JSON `signal`), `signal_for_alert()`, `silence_signal()` (mantém LED + baliza em perigo/aviso, desliga só o buzzer), modos silenciosos `run` (verde em `RAMP`/`SOAK`/`COOL`/`DONE` mantido) e `hold` (laranja em `HOLD` sem alarme) e `automatic_signal_for_sample()` (`FAULT:*` → danger, `GUARD:*` → warning, `DONE` com `profile_complete` → notice, execução normal → run). Sem Qt, relógio ou hardware. |
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e recalcula `soak_duration_s` ao escalonar. |
 | `carburizing.py` | Domínio de cementação em caixa: `CarburizingConfig`, `SoakStrategy` (`strict_soak`/`accumulated_soak`), `GuardAction` (`LOG_ONLY`/`NOTIFY_AUDIO_CMD`/`HOLD_SOAK`/`FAULT`), `CarburizingSupervisor` multiponto (`PV_controle` × `PV_aux`/carga: desvio, `delta_t_max`, atraso de sensor, runaway `dPV/dt`), mapeamento para `FaultCode`, estimativa indicativa de camada (`d ∝ √t` + Arrhenius) e checklist de pré-voo. |
 | `load_profiles.py` | `LoadGainProfile`, faixas padrão de ganhos/SSR por massa e `resolve_load_tuning()` para a peça ativa. |
@@ -194,8 +194,8 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   `pw-play`/`paplay`/`aplay`, beep do Qt ou silenciosa (`FORNO_AUDIO_BACKEND`); emite
   `alertStarted`/`alertEnded` para o indicador visual e o botão **Silenciar alerta**.
   Base: IEC 60204-1, ISO 7731 (500–2500 Hz, pulsante), IEC 60073 e NR-12.
-- `signal_leds.py`: `SignalLedWidget` em `QPainter` — três LEDs (verde=conclusão,
-  laranja=aviso, vermelho=falha) compactos na barra de status e ampliados no diálogo
+- `signal_leds.py`: `SignalLedWidget` em `QPainter` — três LEDs (verde=operação/
+  conclusão, laranja=pausa/aviso, vermelho=falha) compactos na barra de status e ampliados no diálogo
   de bancada; anel tracejado quando o estado é simulado/não confirmado no hardware,
   com propriedades `green`/`amber`/`red` e tooltip do comando ativo.
 - `signal_bench.py`: `SignalBenchDialog` não modal aberto pelo botão **Teste de beep
@@ -380,8 +380,12 @@ Condições monitoradas:
   controle + auxiliar via `read_channels()` e publica `TelemetrySample` com os campos
   de guarda/patamar.
 - **Sinalização física e LEDs lógicos**: o worker emite `signalChanged` a cada
-  mudança de prioridade; a barra de status atualiza o widget `SignalLedWidget`
-  (verde/laranja/vermelho) e o diálogo de bancada espelha o mesmo comando. Se o
+  mudança de estado/prioridade — operação normal (`RAMP`/`SOAK`/`COOL`) acende o
+  LED verde + baliza verde sem buzzer, `HOLD` sem alarme acende laranja silencioso,
+  `GUARD`/`FAULT`/`DONE` usam laranja/vermelho/verde com buzzer e o `DONE`
+  reconhecido mantém o verde silencioso; a barra de status atualiza o widget
+  `SignalLedWidget` (verde/laranja/vermelho) e o diálogo de bancada espelha o
+  mesmo comando. Se o
   backend conectado expõe `supports_signaling` (`DriverBackend`, `McuDriver`,
   `ModbusRTUDriver` com bloco `signaling`, `simulated_furnace`), o comando é escrito
   no hardware (JSON `signal` com `mode`/`buzzer`/`beacon`/`led_*` ou registro Modbus

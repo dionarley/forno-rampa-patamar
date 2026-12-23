@@ -237,6 +237,31 @@ class SignalingCoreTests(unittest.TestCase):
         self.assertEqual(notice.bitmask(), 4 | 8 | 16)
         self.assertIn("LED verde", notice.label_pt())
 
+        # Operação normal e pausa: indicação visual silenciosa (sem buzzer).
+        run = signal_for_alert("run", buzzer=True)
+        self.assertEqual(run.mode, "run")
+        self.assertTrue(run.led_green)
+        self.assertFalse(run.led_red or run.led_amber)
+        self.assertFalse(run.buzzer)
+        self.assertEqual(run.beacon, "green")
+        self.assertEqual(run.bitmask(), 4 | 8)
+        self.assertEqual(run.mode_code, 1)
+        self.assertIn("LED verde", run.label_pt())
+
+        hold = signal_for_alert("hold", buzzer=True)
+        self.assertEqual(hold.mode, "hold")
+        self.assertTrue(hold.led_amber)
+        self.assertFalse(hold.led_red or hold.led_green)
+        self.assertFalse(hold.buzzer)
+        self.assertEqual(hold.beacon, "amber")
+        self.assertEqual(hold.bitmask(), 2 | 8)
+        self.assertEqual(hold.mode_code, 2)
+        self.assertIn("LED laranja", hold.label_pt())
+
+        # Silenciar um modo já silencioso preserva o LED correspondente.
+        self.assertEqual(silence_signal("run"), run)
+        self.assertEqual(silence_signal("hold"), hold)
+
         self.assertEqual(signal_for_alert("off"), OFF_SIGNAL)
         self.assertFalse(OFF_SIGNAL.active)
         self.assertEqual(OFF_SIGNAL.bitmask(), 0)
@@ -283,7 +308,16 @@ class SignalingCoreTests(unittest.TestCase):
             automatic_signal_for_sample(state="DONE", event="profile_complete", profile_name="P1"),
             ("DONE:P1", "notice"),
         )
-        self.assertEqual(automatic_signal_for_sample(state="DONE", profile_name="P1"), ("", "off"))
+        # Execução normal acende o verde sem buzzer; pausa usa laranja silencioso.
+        for state in ("RAMP", "SOAK", "COOL"):
+            with self.subTest(state=state):
+                self.assertEqual(automatic_signal_for_sample(state=state), ("RUN", "run"))
+        self.assertEqual(automatic_signal_for_sample(state="HOLD"), ("HOLD", "hold"))
+        # Conclusão permanece verde (sem buzzer) após a rajada de notice.
+        self.assertEqual(
+            automatic_signal_for_sample(state="DONE", profile_name="P1"),
+            ("DONE_HOLD:P1", "run"),
+        )
         self.assertEqual(automatic_signal_for_sample(state="IDLE"), ("", "off"))
 
 
@@ -378,6 +412,22 @@ class DriverSignalingTests(unittest.TestCase):
         req = fake.requests[-1]
         self.assertEqual(req["led_green"], 1)
         self.assertEqual(req["beacon"], 1)
+        self.assertEqual((req["mode"], req["buzzer"]), (1, 1))
+
+        # Operação normal/pausa usam os mesmos códigos de cor do firmware,
+        # porém silenciosos e com os LEDs correspondentes acesos.
+        driver.write_signaling(signal_for_alert("run"))
+        req = fake.requests[-1]
+        self.assertEqual(
+            (req["mode"], req["buzzer"], req["beacon"], req["led_red"], req["led_amber"], req["led_green"]),
+            (1, 0, 1, 0, 0, 1),
+        )
+        driver.write_signaling(signal_for_alert("hold"))
+        req = fake.requests[-1]
+        self.assertEqual(
+            (req["mode"], req["buzzer"], req["beacon"], req["led_red"], req["led_amber"], req["led_green"]),
+            (2, 0, 2, 0, 1, 0),
+        )
 
         driver.write_signaling(OFF_SIGNAL)
         req = fake.requests[-1]
@@ -534,6 +584,38 @@ class WorkerSignalingTests(unittest.TestCase):
             self.assertTrue(worker._backend is backend)
             self.assertEqual(driver.signal, OFF_SIGNAL)
 
+            # Ciclo ativo normal: LED verde + baliza, buzzer silenciado.
+            worker._update_signal_from_sample(self._sample(state="RAMP"))
+            self.assertEqual(driver.signal.mode, "run")
+            self.assertTrue(driver.signal.led_green)
+            self.assertFalse(driver.signal.led_red or driver.signal.led_amber)
+            self.assertFalse(driver.signal.buzzer)
+            self.assertEqual(driver.signal.beacon, "green")
+            # Pausa sem guarda: laranja silencioso.
+            worker._update_signal_from_sample(self._sample(state="HOLD"))
+            self.assertEqual(driver.signal.mode, "hold")
+            self.assertTrue(driver.signal.led_amber)
+            self.assertFalse(driver.signal.led_green or driver.signal.led_red)
+            self.assertFalse(driver.signal.buzzer)
+            self.assertEqual(driver.signal.beacon, "amber")
+            # Volta a executar: verde novamente.
+            worker._update_signal_from_sample(self._sample(state="SOAK"))
+            self.assertEqual(driver.signal.mode, "run")
+            self.assertTrue(driver.signal.led_green)
+
+            # Teste de bancada sobrepõe temporariamente a operação normal;
+            # ao desligar o teste, o verde da operação é restaurado.
+            worker._handle_test_signal("danger")
+            self.assertEqual(driver.signal.mode, "danger")
+            self.assertTrue(driver.signal.buzzer)
+            worker._handle_test_signal("off")
+            self.assertEqual(driver.signal.mode, "run")
+            self.assertTrue(driver.signal.led_green)
+            self.assertFalse(driver.signal.buzzer)
+            # Em IDLE os sinalizadores ficam apagados; segue o teste da bancada.
+            worker._update_signal_from_sample(self._sample(state="IDLE"))
+            self.assertEqual(driver.signal, OFF_SIGNAL)
+
             # Padrão de bancada: LEDs + baliza + buzzer.
             worker._handle_test_signal("danger")
             self.assertEqual(driver.signal.mode, "danger")
@@ -589,6 +671,19 @@ class WorkerSignalingTests(unittest.TestCase):
             self.assertEqual(driver.signal.mode, "warning")
             self.assertTrue(driver.signal.led_amber)
             self.assertEqual(driver.signal.beacon, "amber")
+
+            # Conclusão: notice (verde + buzzer) no evento e depois verde
+            # silencioso persistente até o próximo início/reset.
+            worker._update_signal_from_sample(
+                self._sample(state="DONE", event="profile_complete")
+            )
+            self.assertEqual(driver.signal.mode, "notice")
+            self.assertTrue(driver.signal.led_green)
+            self.assertTrue(driver.signal.buzzer)
+            worker._update_signal_from_sample(self._sample(state="DONE"))
+            self.assertEqual(driver.signal.mode, "run")
+            self.assertTrue(driver.signal.led_green)
+            self.assertFalse(driver.signal.buzzer)
 
             # Desconectar apaga os sinalizadores físicos e emite estado desligado.
             worker._close_backend()
@@ -675,6 +770,16 @@ class SignalLedUiTests(unittest.TestCase):
         self.assertFalse(leds.red or leds.amber)
         self.assertIn("LED verde", leds.toolTip())
 
+        w._on_signal_changed(signal_for_alert("run"), True, "enviado ao hardware")
+        self.assertTrue(leds.green)
+        self.assertFalse(leds.red or leds.amber)
+        self.assertIn("LED verde", leds.toolTip())
+
+        w._on_signal_changed(signal_for_alert("hold"), True, "enviado ao hardware")
+        self.assertTrue(leds.amber)
+        self.assertFalse(leds.red or leds.green)
+        self.assertIn("LED laranja", leds.toolTip())
+
         w._on_signal_changed(OFF_SIGNAL, True, "enviado ao hardware")
         self.assertFalse(leds.green or leds.amber or leds.red)
         self.assertLessEqual(w.minimumSizeHint().width(), 900)
@@ -700,6 +805,62 @@ class SignalLedUiTests(unittest.TestCase):
         dialog.close()
         self.app.processEvents()
         self.assertTrue(_wait(self.app, lambda: w.signal_bench_dialog is None))
+
+    def test_virtual_furnace_run_lights_green_and_done_keeps_it_on(self) -> None:
+        from forno_app.core.profile import Profile, Segment
+
+        w = self.window
+        w._apply_log_dir(str(Path(self.tmp.name) / "logs"))
+        w.worker.set_time_scale(60.0)
+        w.connect_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._connected, 5.0), w.conn_status_label.text())
+        profile = Profile(
+            name="Teste LEDs execução",
+            max_temp_c=120.0,
+            segments=[
+                Segment(
+                    name="Curto",
+                    target_c=30.0,
+                    ramp_rate_c_h=3600.0,
+                    soak_min=0.1,
+                    controlled_cooling=True,
+                    cooling_rate_c_h=6000.0,
+                    cooling_end_c=26.0,
+                )
+            ],
+        )
+        w.profile_combo.addItem(profile.name, profile)
+        w.profile_combo.setCurrentIndex(w.profile_combo.count() - 1)
+        w.start_btn.click()
+        self.assertTrue(
+            _wait(self.app, lambda: w._current_state in ("RAMP", "SOAK"), 5.0),
+            w._current_state,
+        )
+        self.assertTrue(
+            _wait(self.app, lambda: w.signal_leds.green and w._last_signal_command is not None
+                  and w._last_signal_command.mode == "run", 5.0),
+            f"LEDs={w.signal_leds.mode} cmd={w._last_signal_command}",
+        )
+        driver = w.worker._backend.driver
+        self.assertEqual(driver.signal.mode, "run")
+        self.assertFalse(driver.signal.buzzer)
+        self.assertTrue(driver.signal.led_green)
+        self.assertTrue(
+            _wait(self.app, lambda: w._current_state == "DONE", 25.0),
+            w._current_state,
+        )
+        # Após a rajada de notice, o verde permanece aceso sem buzzer.
+        self.assertTrue(
+            _wait(
+                self.app,
+                lambda: w.signal_leds.green
+                and w._last_signal_command is not None
+                and w._last_signal_command.mode == "run"
+                and not w._last_signal_command.buzzer,
+                4.0,
+            ),
+            f"LEDs={w.signal_leds.mode} cmd={w._last_signal_command}",
+        )
 
     def test_sequence_runs_through_led_states_in_bench(self) -> None:
         w = self.window

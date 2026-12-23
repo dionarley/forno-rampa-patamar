@@ -1212,8 +1212,8 @@ class MainWindow(QMainWindow):
         self.setStatusBar(QStatusBar(self))
         self.signal_leds = SignalLedWidget(self, compact=True)
         self.signal_leds.setToolTip(
-            "LEDs de sinalização (verde=conclusão, laranja=aviso, vermelho=falha). "
-            "Anel tracejado indica estado simulado ainda não confirmado no hardware."
+            "LEDs de sinalização (verde=operação/conclusão, laranja=pausa/aviso, "
+            "vermelho=falha). Anel tracejado indica estado simulado ainda não confirmado no hardware."
         )
         self.alert_indicator_label = QLabel("")
         self.alert_indicator_label.setVisible(False)

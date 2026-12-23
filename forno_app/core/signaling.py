@@ -7,12 +7,19 @@ semântica é usada pela UI, pelo worker e pelo simulador de bancada.
 Codificação (compatível com o comando JSON ``signal`` dos perfis MCU e com o
 registro de sinalização Modbus):
 
-* ``mode``: 0 = off, 1 = notice (conclusão), 2 = warning (aviso), 3 = danger (falha);
+* ``mode``: 0 = off, 1 = run/notice (verde), 2 = hold/warning (âmbar),
+  3 = danger (falha);
 * ``buzzer``: 0/1 (habilita o padrão sonoro local do MCU/sirene; 0 silencia);
 * ``beacon``: 0 = off, 1 = verde, 2 = âmbar, 3 = vermelho (torre/baliza física);
 * ``led_red``, ``led_amber``, ``led_green``: 0/1 — três LEDs físicos distintos,
-  acesos conforme a prioridade (vermelho=falha, laranja=aviso, verde=conclusão).
-  O LED e a baliza permanecem acesos quando apenas o buzzer é silenciado.
+  acesos conforme a prioridade (vermelho=falha, laranja=aviso/pausa, verde=
+  operação normal/conclusão). O LED e a baliza permanecem acesos quando apenas o
+  buzzer é silenciado.
+
+Durante o ciclo ativo normal (``RAMP``/``SOAK``/``COOL``) o LED verde fica aceso
+e o buzzer permanece desligado; ``HOLD`` sem alarme usa o LED laranja sem buzzer.
+``DONE`` mantém o verde até novo início/reset. O buzzer só é habilitado nos modos
+de alerta (``notice``/``warning``/``danger``).
 
 O alarme de perigo mantém a baliza vermelha mesmo após o silenciamento do
 buzzer; a falha continua travada até o reset manual. Aviso mantém a baliza
@@ -25,23 +32,38 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-SIGNAL_MODES: tuple[str, ...] = ("off", "notice", "warning", "danger")
-SIGNAL_MODE_CODES: dict[str, int] = {"off": 0, "notice": 1, "warning": 2, "danger": 3}
+SIGNAL_MODES: tuple[str, ...] = ("off", "run", "hold", "notice", "warning", "danger")
+# Códigos no fio compatíveis com o firmware 1.1 (0..3): run usa o mesmo código
+# verde de notice e hold o mesmo código âmbar de warning.
+SIGNAL_MODE_CODES: dict[str, int] = {
+    "off": 0,
+    "run": 1,
+    "notice": 1,
+    "hold": 2,
+    "warning": 2,
+    "danger": 3,
+}
 BEACON_COLORS: tuple[str, ...] = ("off", "green", "amber", "red")
 BEACON_CODES: dict[str, int] = {"off": 0, "green": 1, "amber": 2, "red": 3}
 BEACON_BY_MODE: dict[str, str] = {
     "off": "off",
+    "run": "green",
     "notice": "green",
+    "hold": "amber",
     "warning": "amber",
     "danger": "red",
 }
 LED_COLORS: tuple[str, ...] = ("green", "amber", "red")
 LED_BY_MODE: dict[str, tuple[str, ...]] = {
     "off": (),
+    "run": ("green",),
     "notice": ("green",),
+    "hold": ("amber",),
     "warning": ("amber",),
     "danger": ("red",),
 }
+# Modos silenciosos: indicação visual sem acionar o buzzer físico.
+SILENT_MODES: frozenset[str] = frozenset({"run", "hold"})
 # Mapa padrão de bits do registro Modbus de sinalização (função 0x06, endereço 1).
 DEFAULT_SIGNAL_BITS: dict[str, int] = {
     "led_red": 0,
@@ -53,6 +75,8 @@ DEFAULT_SIGNAL_BITS: dict[str, int] = {
 
 MODE_LABELS_PT: dict[str, str] = {
     "off": "Desligado",
+    "run": "Operação normal / concluído",
+    "hold": "Pausa / standby",
     "notice": "Conclusão / informação",
     "warning": "Aviso / atenção",
     "danger": "Falha / perigo",
@@ -162,27 +186,35 @@ OFF_SIGNAL = SignalCommand()
 
 
 def signal_for_alert(key: str, *, buzzer: bool = True) -> SignalCommand:
-    """Comando físico correspondente a um padrão de alerta (danger/warning/notice)."""
+    """Comando físico correspondente a um modo/prioridade de sinalização.
+
+    ``run`` (verde) e ``hold`` (laranja) são indicações silenciosas: nunca
+    acionam o buzzer, mesmo com ``buzzer=True``. ``notice``/``warning``/``danger``
+    são os padrões de alerta com buzzer.
+    """
     mode = str(key).strip().lower()
     if mode == "off":
         return OFF_SIGNAL
-    if mode not in ("notice", "warning", "danger"):
+    if mode not in ("run", "hold", "notice", "warning", "danger"):
         raise ValueError(f"alerta de sinalização desconhecido: {key!r}")
-    return SignalCommand(mode=mode, buzzer=bool(buzzer), beacon=BEACON_BY_MODE[mode])
+    emit_buzzer = bool(buzzer) and mode not in SILENT_MODES
+    return SignalCommand(mode=mode, buzzer=emit_buzzer, beacon=BEACON_BY_MODE[mode])
 
 
 def silence_signal(key: str) -> SignalCommand:
     """Reconhece/silencia o buzzer mantendo a indicação visual pertinente.
 
     Perigo mantém a baliza vermelha (falha travada); aviso mantém a baliza âmbar
-    enquanto a condição existir. Conclusão/informação é apenas momentânea e
-    desliga por completo ao ser reconhecida.
+    enquanto a condição existir. Operação/pausa já são silenciosas e permanecem
+    visíveis. Conclusão/informação é apenas momentânea e desliga ao ser reconhecida.
     """
     mode = str(key).strip().lower()
     if mode == "danger":
         return SignalCommand("danger", False, "red")
     if mode == "warning":
         return SignalCommand("warning", False, "amber")
+    if mode in SILENT_MODES:
+        return signal_for_alert(mode, buzzer=False)
     return OFF_SIGNAL
 
 
@@ -210,10 +242,21 @@ def automatic_signal_for_sample(
     if codes or action in ("HOLD_SOAK", "NOTIFY_AUDIO_CMD"):
         mode = "danger" if action == "FAULT" else "warning"
         return f"GUARD:{action}:{codes}", mode
-    if state_txt == "DONE" and str(event or "") == "profile_complete":
-        return f"DONE:{profile_name}", "notice"
     if action == "FAULT":
         return "GUARD:FAULT", "danger"
+    if state_txt == "DONE":
+        if str(event or "") == "profile_complete":
+            return f"DONE:{profile_name}", "notice"
+        # Conclusão permanece verde (sem buzzer) até novo início/reset.
+        if profile_name:
+            return f"DONE_HOLD:{profile_name}", "run"
+        return "DONE_HOLD", "run"
+    if state_txt in ("RAMP", "SOAK", "COOL"):
+        return "RUN", "run"
+    if state_txt == "HOLD":
+        # HOLD com guarda já foi tratado acima (aviso com buzzer); pausa manual
+        # ou standby usa laranja silencioso.
+        return "HOLD", "hold"
     return "", "off"
 
 
@@ -230,6 +273,7 @@ __all__ = [
     "OFF_SIGNAL",
     "SIGNAL_MODES",
     "SIGNAL_MODE_CODES",
+    "SILENT_MODES",
     "SignalCommand",
     "automatic_signal_for_sample",
     "signal_for_alert",

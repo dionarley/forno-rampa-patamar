@@ -199,10 +199,19 @@ pelo worker a cada amostra, com prioridade do alarme real sobre testes de bancad
 |---|---|---|---|---|---|
 | **Perigo** (`danger`) | `FAULT` (qualquer código), sobretemperatura, falha de sensor/comunicação | **vermelho** | **vermelha** | ligado | desliga o buzzer; **LED vermelho e baliza vermelha permanecem** até reset |
 | **Aviso** (`warning`) | supervisão de processo `GUARD:*`/`HOLD_SOAK`/`NOTIFY_AUDIO_CMD`, desvio crítico | **laranja** | **âmbar** | ligado | desliga o buzzer; **LED laranja e baliza âmbar permanecem** enquanto a condição existir |
-| **Conclusão** (`notice`) | `DONE` (fim do último segmento) | **verde** | **verde** | ligado | desliga tudo (informativo momentâneo) |
-| **Desligado** (`off`) | `IDLE`, novo ciclo, reset, desconexão | apagados | apagada | desligado | — |
+| **Conclusão** (`notice`) | `DONE` (evento `profile_complete`) | **verde** | **verde** | ligado (rajada) | desliga o buzzer; o verde silencioso de `DONE` permanece até novo ciclo/reset |
+| **Operação** (`run`) | `RAMP`/`SOAK`/`COOL` e `DONE` já reconhecido | **verde** | **verde** | **desligado** | já é silencioso; LED/baliza verdes permanecem |
+| **Pausa** (`hold`) | `HOLD` sem alarme de processo (pausa manual/standby) | **laranja** | **âmbar** | **desligado** | já é silencioso; LED/baliza âmbar permanecem |
+| **Desligado** (`off`) | `IDLE`, reset, desconexão | apagados | apagada | desligado | — |
 
-- **Codificação**: comando JSON dos perfis MCU (`mode` 0–3, `buzzer` 0/1, `beacon`
+Assim, durante a execução normal no forno virtual (ou real) o painel fica **verde
+aceso** desde o primeiro trecho ativo, sem soar o buzzer; ao final, `DONE` emite a
+rajada de conclusão e mantém o verde aceso. Somente `warning`/`notice`/`danger`
+acionam o buzzer físico, e o alarme real (`FAULT`/`GUARD`) sempre prevalece sobre o
+teste de bancada.
+
+- **Codificação**: comando JSON dos perfis MCU (`mode` 0=off, 1=verde
+  `run`/`notice`, 2=âmbar `hold`/`warning`, 3=danger; `buzzer` 0/1, `beacon`
   0–3, `led_red`/`led_amber`/`led_green` 0/1) ou, no perfil **`esp32_modbus`**,
   registro Modbus `0x0001` (função `0x06`) com máscara de bits: bit 0 = LED vermelho,
   bit 1 = LED laranja, bit 2 = LED verde, bit 3 = baliza, bit 4 = buzzer.

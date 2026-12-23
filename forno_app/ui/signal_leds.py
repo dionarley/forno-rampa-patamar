@@ -12,7 +12,7 @@ from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from ..core.signaling import SignalCommand
+from ..core.signaling import BEACON_BY_MODE, OFF_SIGNAL, SignalCommand
 
 _LED_ORDER: tuple[tuple[str, str, str], ...] = (
     ("green", "verde", "#2fb344"),
@@ -52,11 +52,11 @@ class SignalLedWidget(QWidget):
 
     @property
     def green(self) -> bool:
-        return self._mode == "notice"
+        return self._mode in ("run", "notice")
 
     @property
     def amber(self) -> bool:
-        return self._mode == "warning"
+        return self._mode in ("hold", "warning")
 
     @property
     def red(self) -> bool:
@@ -86,9 +86,9 @@ class SignalLedWidget(QWidget):
         self._mode = self._command.mode if self._command is not None else "off"
         self._simulated = not bool(sent)
         self._detail = str(detail or "")
-        if self._mode == "notice":
+        if self._mode in ("run", "notice"):
             state_txt = "verde aceso"
-        elif self._mode == "warning":
+        elif self._mode in ("hold", "warning"):
             state_txt = "laranja aceso"
         elif self._mode == "danger":
             state_txt = "vermelho aceso"
@@ -109,9 +109,16 @@ class SignalLedWidget(QWidget):
     def set_mode(self, mode: str) -> None:
         """Atalho para estados sem detalhe (usado em testes e pré-visualização)."""
         normalized = str(mode or "off").strip().lower()
-        if normalized not in ("off", "notice", "warning", "danger"):
+        if normalized not in ("off", "run", "hold", "notice", "warning", "danger"):
             raise ValueError(f"modo de LED inválido: {mode!r}")
-        cmd = SignalCommand(mode=normalized, buzzer=False, beacon=normalized if normalized != "off" else "off")
+        if normalized == "off":
+            self.set_command(OFF_SIGNAL, sent=True, detail="")
+            return
+        cmd = SignalCommand(
+            mode=normalized,
+            buzzer=False,
+            beacon=BEACON_BY_MODE[normalized],
+        )
         self.set_command(cmd, sent=True, detail="")
 
     def sizeHint(self) -> QSize:  # noqa: N802

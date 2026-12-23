@@ -394,7 +394,13 @@ class SignalBenchDialog(QDialog):
         except RuntimeError:
             return
         if command.active:
-            colors = {"danger": "#c92a2a", "warning": "#e67700", "notice": "#2b8a3e"}
+            colors = {
+                "danger": "#c92a2a",
+                "warning": "#e67700",
+                "hold": "#e67700",
+                "notice": "#2b8a3e",
+                "run": "#2b8a3e",
+            }
             color = colors.get(command.mode, "#495057")
         else:
             color = "#495057"

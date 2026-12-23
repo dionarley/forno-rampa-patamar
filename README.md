@@ -83,11 +83,14 @@ para desenvolver e validar o controle antes de ligar o forno real.
 - **Sinalizadores físicos e LEDs lógicos (verde, laranja e vermelho)**: a lógica pura
   em `core/signaling.py` traduz cada prioridade em um `SignalCommand` com buzzer,
   **baliza física** (`off`/verde/âmbar/vermelho), **três LEDs distintos** (verde =
-  conclusão, laranja = aviso, vermelho = falha) e máscara de bits para o registro
-  Modbus/firmware. O worker aplica o estado automaticamente a partir da telemetria
-  (`FAULT:*` → vermelho, `GUARD:*` → laranja, `DONE:*` → verde) com prioridade do
-  alarme real sobre o teste de bancada; **Silenciar alerta** desliga o buzzer e
-  **mantém LED e baliza** acesos em perigo/aviso. A barra de status mostra um widget
+  operação normal/conclusão, laranja = pausa/aviso, vermelho = falha) e máscara de
+  bits para o registro Modbus/firmware. O worker aplica o estado automaticamente a
+  partir da telemetria: durante o ciclo ativo (`RAMP`/`SOAK`/`COOL`) o **LED verde
+  fica aceso** (baliza verde, sem buzzer); `HOLD` sem alarme acende o **LED laranja**
+  silencioso; `FAULT:*` → vermelho com buzzer; `GUARD:*` → laranja com buzzer;
+  `DONE` → rajada verde de conclusão e depois verde permanente até novo ciclo/reset.
+  O alarme real tem prioridade sobre o teste de bancada; **Silenciar alerta**
+  desliga o buzzer e **mantém LED e baliza** acesos em perigo/aviso. A barra de status mostra um widget
   compacto de LEDs (anel tracejado indica estado simulado ainda não confirmado no
   hardware). A seção **Conexão** ganha o botão **Teste de beep e sinalizadores
   físicos...**, que abre a bancada não modal (padrões de falha/aviso/conclusão,
