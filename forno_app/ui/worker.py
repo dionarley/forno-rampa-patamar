@@ -487,12 +487,19 @@ class EngineWorker(QThread):
             profile_name=profile_name,
             event=sample.event,
         )
-        if key and mode not in SILENT_MODES:
+        real_alert = bool(key and mode not in SILENT_MODES)
+        if real_alert:
             # Alarme real tem prioridade sobre qualquer teste de bancada;
             # os modos silenciosos (run/hold) não apagam um teste em curso.
             self._test_signal_key = ""
         if key != self._auto_signal_key:
-            self._muted_signal_key = ""
+            # Um novo alarme real volta a soar (limpa reconhecimento anterior).
+            # Transições entre modos silenciosos (run/hold/off) não podem
+            # reativar um teste de bancada que o operador já silenciou; apenas
+            # um reconhecimento antigo de alarme real é descartado.
+            muted_test = self._muted_signal_key.startswith("TEST:")
+            if real_alert or (self._muted_signal_key and not muted_test):
+                self._muted_signal_key = ""
             self._auto_signal_key = key
             self._auto_signal_mode = mode
         self._apply_signal()

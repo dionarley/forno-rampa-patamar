@@ -608,10 +608,23 @@ class WorkerSignalingTests(unittest.TestCase):
             worker._handle_test_signal("danger")
             self.assertEqual(driver.signal.mode, "danger")
             self.assertTrue(driver.signal.buzzer)
+            # Se o operador silenciar o teste, mudanças de estado silenciosas
+            # (run/hold) não podem fazer o buzzer do teste soar de novo.
+            worker._handle_ack_signal()
+            self.assertEqual(driver.signal.mode, "danger")
+            self.assertFalse(driver.signal.buzzer)
+            worker._update_signal_from_sample(self._sample(state="HOLD"))
+            self.assertEqual(driver.signal.mode, "danger")
+            self.assertFalse(driver.signal.buzzer)
+            worker._update_signal_from_sample(self._sample(state="RAMP"))
+            self.assertEqual(driver.signal.mode, "danger")
+            self.assertFalse(driver.signal.buzzer)
             worker._handle_test_signal("off")
             self.assertEqual(driver.signal.mode, "run")
             self.assertTrue(driver.signal.led_green)
             self.assertFalse(driver.signal.buzzer)
+            worker._update_signal_from_sample(self._sample(state="SOAK"))
+            self.assertEqual(driver.signal.mode, "run")
             # Em IDLE os sinalizadores ficam apagados; segue o teste da bancada.
             worker._update_signal_from_sample(self._sample(state="IDLE"))
             self.assertEqual(driver.signal, OFF_SIGNAL)
@@ -671,6 +684,20 @@ class WorkerSignalingTests(unittest.TestCase):
             self.assertEqual(driver.signal.mode, "warning")
             self.assertTrue(driver.signal.led_amber)
             self.assertEqual(driver.signal.beacon, "amber")
+            worker._handle_ack_signal()
+            self.assertFalse(driver.signal.buzzer)
+            self.assertTrue(driver.signal.led_amber)
+            # Novo alarme real (depois de um teste silenciado) volta a soar.
+            worker._handle_test_signal("danger")
+            worker._handle_ack_signal()  # silencia o aviso real, não o teste oculto
+            self.assertEqual(driver.signal.mode, "warning")
+            self.assertFalse(driver.signal.buzzer)
+            worker._update_signal_from_sample(
+                self._sample(state="FAULT", fault_code="OVERTEMP")
+            )
+            self.assertEqual(driver.signal.mode, "danger")
+            self.assertTrue(driver.signal.buzzer)
+            worker._reset_signals_for_new_cycle()
 
             # Conclusão: notice (verde + buzzer) no evento e depois verde
             # silencioso persistente até o próximo início/reset.
@@ -811,7 +838,7 @@ class SignalLedUiTests(unittest.TestCase):
 
         w = self.window
         w._apply_log_dir(str(Path(self.tmp.name) / "logs"))
-        w.worker.set_time_scale(60.0)
+        w.worker.set_time_scale(20.0)
         w.connect_btn.click()
         self.assertTrue(_wait(self.app, lambda: w._connected, 5.0), w.conn_status_label.text())
         profile = Profile(
@@ -822,10 +849,10 @@ class SignalLedUiTests(unittest.TestCase):
                     name="Curto",
                     target_c=30.0,
                     ramp_rate_c_h=3600.0,
-                    soak_min=0.1,
+                    soak_min=0.5,
                     controlled_cooling=True,
                     cooling_rate_c_h=6000.0,
-                    cooling_end_c=26.0,
+                    cooling_end_c=28.0,
                 )
             ],
         )

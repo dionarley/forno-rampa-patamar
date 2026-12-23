@@ -392,7 +392,9 @@ Condições monitoradas:
   `0x0001`); caso contrário o detalhe informa “simulado: …” e a UI marca o estado com
   anel tracejado. **Silenciar alerta** envia `ack_signal`: só o buzzer para, LED e
   baliza permanecem em perigo/aviso. Alarme real (`FAULT`/`GUARD`) sempre prevalece
-  sobre o teste manual. Em headless/offscreen não há áudio nem hardware reais, mas a
+  sobre o teste manual e volta a soar quando ocorre um novo alarme; transições entre
+  modos silenciosos (`run`/`hold`/`off`) preservam o silenciamento de um teste de
+  bancada em curso. Em headless/offscreen não há áudio nem hardware reais, mas a
   lógica e os estados são idênticos.
 
 ## Recuperação após queda de energia
