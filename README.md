@@ -67,6 +67,19 @@ para desenvolver e validar o controle antes de ligar o forno real.
   no JSON do perfil, reproduzíveis mesmo se o arquivo CAD for movido. O botão
   **Remover CAD** (ou **Cancelar** durante a leitura) descarta a peça importada e
   restaura a geometria manual anterior.
+- **Sinais sonoros de aviso/alerta (beeps)**: padrões pulsantes por prioridade,
+  baseados em ABNT NBR IEC 60204-1/IEC 60204-1, ABNT NBR ISO 7731/ISO 7731 (faixa
+  preferencial 500–2500 Hz, padrão temporal distinguível do ruído de fundo) e IEC 60073,
+  complementando o banner visual (NR-12). **Falha/perigo** (`FAULT`, sobretemperatura,
+  sensor/comunicação): 3 pulsos de 250 ms a 1000 Hz repetidos até reconhecimento/reset;
+  **aviso/atenção** (supervisão de processo `NOTIFY_AUDIO_CMD`/`HOLD_SOAK`): 2 pulsos de
+  300 ms a 700 Hz em 2 rajadas; **conclusão** (`DONE`): 2 pulsos breves de 100 ms a
+  1200 Hz. Há indicador visual persistente do padrão ativo e botão **Silenciar alerta**
+  (o banner de falha permanece até corrigir/resetar). Tons senoidais WAV são gerados
+  internamente e reproduzidos por `pw-play`/`paplay`/`aplay`, com fallback para o beep
+  do Qt (`FORNO_AUDIO_BACKEND=external|qt|silent`); em modo headless/offscreen o áudio
+  fica silencioso por padrão. O software não certifica nível sonoro nem substitui
+  sirene/buzzer/baliza física — veja `docs/seguranca.md`.
 - **Documentos opcionais do ciclo (ficha de processo e relatório de rampas)**:
   seção **Documentos do ciclo (opcional)** recolhida por padrão na Visão geral, com
   seletor de formato (**HTML** autocontido e pronto para imprimir/PDF pelo navegador ou

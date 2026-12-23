@@ -103,6 +103,7 @@ from ..storage.report_store import (
     save_ramp_report,
 )
 from ..storage.state_store import StateStore
+from .audio_alerts import ALERT_STANDARDS_PT, PATTERNS, AudioAlertPlayer
 from .cad_preview import CadPreviewWidget
 from .cad_worker import CadLoadWorker
 from .collapsible import CollapsibleSection
@@ -170,6 +171,7 @@ class MainWindow(QMainWindow):
         self.profile_store = ProfileStore(self.profiles_dir)
         self.state_store = StateStore(self.state_path)
         self._settings = QSettings("forno-rampa-patamar", "forno-app")
+        self.audio_alerts = AudioAlertPlayer(self)
 
         self._connected = False
         self._current_state = FurnaceState.IDLE.value
@@ -209,6 +211,8 @@ class MainWindow(QMainWindow):
         self._awaiting_fault_checkpoint = False
 
         self._build_ui()
+        self.audio_alerts.alertStarted.connect(self._on_audio_alert_started)
+        self.audio_alerts.alertEnded.connect(self._on_audio_alert_ended)
         self._build_worker()
         self._connect_signals()
         self._load_profiles()
@@ -1191,6 +1195,18 @@ class MainWindow(QMainWindow):
                 pass
 
         self.setStatusBar(QStatusBar(self))
+        self.alert_indicator_label = QLabel("")
+        self.alert_indicator_label.setVisible(False)
+        self.alert_indicator_label.setToolTip(ALERT_STANDARDS_PT)
+        self.silence_alert_btn = QPushButton("Silenciar alerta")
+        self.silence_alert_btn.setVisible(False)
+        self.silence_alert_btn.setToolTip(
+            "Reconhece e silencia o padrão sonoro ativo. O banner/indicador visual "
+            "permanece até a falha ser corrigida e resetada."
+        )
+        self.silence_alert_btn.clicked.connect(self._on_silence_alert_clicked)
+        self.statusBar().addPermanentWidget(self.alert_indicator_label)
+        self.statusBar().addPermanentWidget(self.silence_alert_btn)
         self._quit_shortcut = QShortcut(QKeySequence("Ctrl+Q"), self)
         self._quit_shortcut.activated.connect(self.close)
 
@@ -3563,8 +3579,57 @@ class MainWindow(QMainWindow):
         )
 
     @Slot(str)
+    def _on_audio_alert_started(self, key: str) -> None:
+        pattern = PATTERNS.get(key)
+        if pattern is None:
+            return
+        colors = {
+            3: ("#ffffff", "#c92a2a"),
+            2: ("#212529", "#ffd43b"),
+            1: ("#ffffff", "#2b8a3e"),
+        }
+        fg, bg = colors.get(pattern.priority, ("#212529", "#e9ecef"))
+        self.alert_indicator_label.setText(
+            f"Alerta sonoro — {pattern.label_pt}: {pattern.description_pt()}"
+        )
+        self.alert_indicator_label.setToolTip(f"{pattern.use_pt}\n{ALERT_STANDARDS_PT}")
+        self.alert_indicator_label.setStyleSheet(
+            f"background-color: {bg}; color: {fg}; border-radius: 6px; "
+            "padding: 2px 8px; font-size: 11px; font-weight: 700;"
+        )
+        self.alert_indicator_label.setVisible(True)
+        self.silence_alert_btn.setVisible(True)
+
+    @Slot(str, bool)
+    def _on_audio_alert_ended(self, key: str, acknowledged: bool) -> None:
+        if acknowledged and self._current_state == FurnaceState.FAULT.value:
+            self.alert_indicator_label.setText(
+                "Alerta sonoro silenciado — falha ativa (aviso visual permanece)"
+            )
+            self.alert_indicator_label.setStyleSheet(
+                "background-color: #e9ecef; color: #495057; border-radius: 6px; "
+                "padding: 2px 8px; font-size: 11px;"
+            )
+            self.alert_indicator_label.setVisible(True)
+        else:
+            self.alert_indicator_label.setVisible(False)
+        self.silence_alert_btn.setVisible(False)
+
+    @Slot()
+    def _on_silence_alert_clicked(self) -> None:
+        key = self.audio_alerts.acknowledge()
+        if not key:
+            return
+        pattern = PATTERNS.get(key)
+        label = pattern.label_pt if pattern is not None else key
+        self.statusBar().showMessage(
+            f"Alerta sonoro silenciado ({label}); o aviso visual permanece até a correção/reset.",
+            10000,
+        )
+
+    @Slot(str)
     def _on_audio_alert(self, text: str) -> None:
-        QApplication.beep()
+        self.audio_alerts.play("warning")
         self.statusBar().showMessage(f"Alarme sonoro de processo: {text}", 15000)
 
     @Slot(str, str)
@@ -3599,6 +3664,9 @@ class MainWindow(QMainWindow):
                 "(confirmação manual) para voltar a Aguardando. O perfil não é retomado automaticamente."
             )
         elif state == FurnaceState.IDLE.value:
+            self.audio_alerts.stop()
+            self.alert_indicator_label.setVisible(False)
+            self.silence_alert_btn.setVisible(False)
             self._telem_value_labels["pv"].setText("—")
             self._telem_value_labels["sp"].setText("—")
             self._telem_value_labels["err"].setText("—")
@@ -3689,14 +3757,14 @@ class MainWindow(QMainWindow):
             f"'Resetar falha' (confirmação manual) para voltar a Aguardando.{extra}"
         )
         self.fault_banner.setVisible(True)
-        QApplication.beep()
+        self.audio_alerts.play("danger")
         self.statusBar().showMessage(f"FALHA {code}: {description}", 15000)
         self._refresh_controls()
 
     @Slot(str)
     def _on_profile_completed(self, profile_name: str) -> None:
         self.statusBar().showMessage(f"Perfil concluído: {profile_name}", 15000)
-        QApplication.beep()
+        self.audio_alerts.play("notice")
 
     @Slot(str)
     def _on_error(self, message: str) -> None:
@@ -3967,6 +4035,7 @@ class MainWindow(QMainWindow):
 
     # ---- encerramento --------------------------------------------------------------------
     def closeEvent(self, event) -> None:  # noqa: N802
+        self.audio_alerts.stop()
         state = self._current_state
         active = state in (
             FurnaceState.RAMP.value,

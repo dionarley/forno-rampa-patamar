@@ -142,6 +142,46 @@ metálica vedada com pasta/argila refratária. Riscos específicos e regras:
 
 ---
 
+## 2c. Sinais sonoros de aviso/alerta (beeps)
+
+Os beeps da UI (`forno_app/ui/audio_alerts.py`) seguem boas práticas de sinalização
+audível industrial, **sem constituir certificação**:
+
+| Referência | O que é aplicado no software |
+|---|---|
+| **ABNT NBR IEC 60204-1 / IEC 60204-1** | Sinais audíveis distinguíveis, associados a indicação visual (banner/estado/status), com prioridade entre falha, aviso e informação. |
+| **ABNT NBR ISO 7731 / ISO 7731** | Tons na faixa preferencial de **500–2500 Hz** (audível 300–3000 Hz), padrão **pulsante** (não contínuo) e distinto do ruído de fundo; o operador deve perceber o alarme acima do ruído ambiente do forno. |
+| **IEC 60073** | Codificação por prioridade/cor: perigo (vermelho), aviso (amarelo), informação/conclusão (verde). |
+| **NR-12** | O alarme sonoro é complementar à sinalização visual e às proteções físicas independentes (corte do aquecedor); não substitui nenhuma delas. |
+
+Padrões implementados:
+
+| Prioridade | Chave | Quando toca | Padrão sonoro | Repetição |
+|---|---|---|---|---|
+| Perigo | `danger` | `FAULT` (qualquer código), sobretemperatura, sensor/comunicação, falha de processo | 3 pulsos de 250 ms a **1000 Hz** (pausas 150 ms; intervalo de 1,6 s entre rajadas) | **Repete até** o operador usar **Silenciar alerta** ou resetar a falha |
+| Aviso | `warning` | Supervisão de processo (`NOTIFY_AUDIO_CMD`, `HOLD_SOAK`, desvio de patamar/`Delta_T`/sensor lento/runaway) | 2 pulsos de 300 ms a **700 Hz** (pausa 180 ms; intervalo de 1,2 s) | 2 rajadas |
+| Conclusão | `notice` | Perfil concluído (`DONE`) | 2 pulsos breves de 100 ms a **1200 Hz** (pausa 120 ms) | 1 rajada |
+
+- **Redundância visual**: além do som, a barra de status mostra o padrão ativo
+  (ex.: `Alerta sonoro — Falha / perigo: 3× 250 ms a 1000 Hz...`) e o banner de falha
+  vermelho permanece visível. **Silenciar alerta** reconhece o som, mas **não** apaga o
+  banner nem libera o reset: a falha continua travada até a confirmação manual de reset.
+  Um aviso de prioridade menor não interrompe o padrão de perigo ativo; uma nova
+  ocorrência após o silenciamento volta a soar.
+- **Saída de áudio**: tons senoidais WAV PCM 16 bits (fade de 5 ms para evitar estalos)
+  gerados internamente e reproduzidos por `pw-play` (PipeWire), `paplay` (PulseAudio)
+  ou `aplay` (ALSA); sem player externo, usa o beep do Qt. `FORNO_AUDIO_BACKEND=external`
+  / `qt` / `silent` força o backend (em `offscreen`/`minimal`, como nos testes, o padrão
+  é silencioso). O volume final depende do mixer do sistema — ajuste-o na bancada.
+- **Limitações e complemento físico**: o software não mede o nível sonoro (dB(A)) nem
+  garante audibilidade acima do ruído do forno/ventilação; para operação real,
+  recomenda-se buzzer/sirene de painel e baliza luminosa redundantes, com teste de
+  audibilidade à distância de operação e, se aplicável, avaliação de risco/NR-12 por
+  profissional habilitado. Em falha de energia ou travamento do PC, o corte físico
+  independente continua sendo a proteção final.
+
+---
+
 ## 3. Boas práticas de montagem elétrica
 
 1. **Caixa elétrica fechada** com abertura apenas por ferramenta, aterramento da
@@ -278,8 +318,12 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
       runaway) e confirmar `FAULT` com duty 0 %, latch até reset manual e oferta de
       retomada somente após o reset.
 - [ ] Em bancada com carga simulada/forno vazio, testar o canal auxiliar (se usado),
-      o beep de alarme, `HOLD_SOAK` com retomada automática e o indicador de espaço em
-      disco; confirmar a rotação do CSV sem perda de linhas.
+      o padrão de beep de alarme (3 pulsos a 1000 Hz repetindo no `FAULT` até
+      **Silenciar alerta**/reset, 2 rajadas a 700 Hz no aviso e 2 pulsos a 1200 Hz no
+      `DONE`), o indicador visual/barra de status, `HOLD_SOAK` com retomada automática
+      e o indicador de espaço em disco; confirmar a rotação do CSV sem perda de linhas.
+      Ajuste o volume do sistema para audibilidade acima do ruído do forno e registre
+      o teste; para instalação industrial, complemente com sirene/baliza física.
 - [ ] Só então executar um ciclo real curto com caixa vedada, folga de expansão
       conferida, termopar de controle/carga posicionados e corte físico independente
       testado; acompanhar o primeiro aquecimento à distância e registrar os desvios.

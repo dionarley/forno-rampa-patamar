@@ -174,6 +174,13 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   SVG próprias de combo/spin, tabelas, barras de rolagem e variantes de botão
   (`primary`, `start`, `danger`, `danger-soft`); `app.py` e `MainWindow` aplicam o tema
   de forma idempotente.
+- `audio_alerts.py`: padrões de beep por prioridade (`danger`/`warning`/`notice`,
+  `AlertPattern`, `validate_pattern`, `generate_tone_wav`) e `AudioAlertPlayer(QObject)`
+  não bloqueante com `QTimer`, fila temporal de pulsos, reconhecimento (`acknowledge`),
+  parada (`stop`), prioridade (aviso não interrompe perigo ativo) e saída por
+  `pw-play`/`paplay`/`aplay`, beep do Qt ou silenciosa (`FORNO_AUDIO_BACKEND`); emite
+  `alertStarted`/`alertEnded` para o indicador visual e o botão **Silenciar alerta**.
+  Base: IEC 60204-1, ISO 7731 (500–2500 Hz, pulsante), IEC 60073 e NR-12.
 - `plot.py`: `FurnacePlot` em `QPainter` — PV, SP tracejado, duty com preenchimento e
   eixo direito 0–100 %, marcadores de segmento/transição, zoom com roda, pan com
   arraste, duplo clique volta ao acompanhamento ao vivo. Mantém todos os pontos em
@@ -337,9 +344,14 @@ Condições monitoradas:
   estimada com disclaimer, espaço em disco (alerta se livre < 200 MB ou < 2× a
   estimativa de CSV do ciclo) e status ao vivo (`soak_accum_s`/restante/`guard_action`/
   `alarm_codes`/`hold_reason`). O início exige checklist + vedação; após iniciar, os
-  checkboxes são zerados. Sinais `audioAlert` e `guardRaised` do worker tocam o beep e
-  atualizam a barra de status. O worker lê o canal de controle + auxiliar via
-  `read_channels()` e publica `TelemetrySample` com os campos de guarda/patamar.
+  checkboxes são zerados. Sinais `audioAlert` e `guardRaised` do worker disparam o
+  padrão sonoro de aviso (`AudioAlertPlayer.play("warning")`, 2 rajadas limitadas) e
+  atualizam a barra de status; `faultRaised` dispara `danger` repetitivo até
+  reconhecimento/reset e `profileCompleted` dispara `notice`. O indicador visual do
+  status bar mostra o padrão ativo e o botão **Silenciar alerta** reconhece o som sem
+  apagar o banner visual; `IDLE`/fechamento encerram o áudio. O worker lê o canal de
+  controle + auxiliar via `read_channels()` e publica `TelemetrySample` com os campos
+  de guarda/patamar.
 
 ## Recuperação após queda de energia
 
