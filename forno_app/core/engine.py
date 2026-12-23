@@ -864,6 +864,16 @@ class ControlEngine:
                     duty = self.pid.update(sp, pv, dt)
                 else:
                     duty = self._last_duty_pct
+                # Resfriamento controlado: com PV acima do setpoint o aquecedor
+                # não deve atuar. O termo derivativo (PV caindo) poderia gerar
+                # duty positivo e frear a queda perto da temperatura ambiente,
+                # impedindo o perfil de atingir cooling_end_c.
+                if (
+                    self.runner.active_phase == "COOL_CONTROLLED"
+                    and pv_finite
+                    and pv > sp
+                ):
+                    duty = 0.0
                 enabled = True
             else:
                 duty = 0.0

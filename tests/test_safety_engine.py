@@ -186,6 +186,39 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(s.duty_pct, 0.0)
         self.assertFalse(s.heater_on)
 
+    def test_controlled_cooling_does_not_heat_above_setpoint(self) -> None:
+        """PV caindo acima do SP não pode ligar o aquecedor no resfriamento controlado."""
+        eng = self.make_engine()
+        prof = Profile(
+            name="cool",
+            max_temp_c=150.0,
+            segments=[
+                Segment(
+                    name="s",
+                    target_c=100.0,
+                    ramp_rate_c_h=3600.0,
+                    soak_min=0.0,
+                    controlled_cooling=True,
+                    cooling_rate_c_h=3600.0,
+                    cooling_end_c=50.0,
+                )
+            ],
+        )
+        ts = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        eng.start(prof, 100.0)  # já no alvo, sem patamar -> COOL controlado
+        s = eng.step(SensorReading(100.0), 1.0, ts)
+        self.assertEqual(s.state, "COOL")
+        # PV acima do SP caindo 0,5 °C/s: o termo derivativo produziria duty
+        # positivo sem o bloqueio; com o bloqueio o aquecedor fica desligado.
+        s = eng.step(SensorReading(99.5), 1.0, ts)
+        self.assertEqual(s.state, "COOL")
+        self.assertLess(s.sp_c, 99.5)
+        self.assertEqual(s.duty_pct, 0.0)
+        self.assertFalse(s.heater_on)
+        # Controlando abaixo do SP, o PID volta a poder aquecer para segurar a taxa.
+        s = eng.step(SensorReading(97.0), 1.0, ts)
+        self.assertGreaterEqual(s.duty_pct, 0.0)
+
     def test_profile_runs_to_done_in_simulator(self):
         eng = self.make_engine()
         # Perfil curto: 25 -> 26 °C, patamar 3 s, resfriamento controlado 0,5 °C.

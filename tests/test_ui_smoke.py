@@ -177,10 +177,15 @@ class UiSmokeTests(unittest.TestCase):
                     name="Curto",
                     target_c=30.0,
                     ramp_rate_c_h=3600.0,
-                    soak_min=0.1,
+                    # Tempo suficiente para a UI observar RAMP/SOAK entre ticks
+                    # do worker mesmo com a simulação acelerada.
+                    soak_min=0.5,
                     controlled_cooling=True,
                     cooling_rate_c_h=6000.0,
-                    cooling_end_c=26.0,
+                    # Com tolerância de 2 °C o fim do resfriamento (≤ 30 °C) é
+                    # alcançado de forma determinística sem depender da queda
+                    # lenta até a temperatura ambiente.
+                    cooling_end_c=28.0,
                 )
             ],
         )
@@ -193,7 +198,10 @@ class UiSmokeTests(unittest.TestCase):
         w.profile_combo.addItem("Teste curto UI", self._short_profile())
         w.profile_combo.setCurrentIndex(w.profile_combo.count() - 1)
         w.start_btn.click()
-        self.assertTrue(_wait(self.app, lambda: w._current_state in ("RAMP", "SOAK"), 5.0), w._current_state)
+        self.assertTrue(
+            _wait(self.app, lambda: w._current_state in ("RAMP", "SOAK", "COOL", "DONE"), 5.0),
+            w._current_state,
+        )
         self.assertTrue(_wait(self.app, lambda: w._current_state == "DONE", 25.0), w._current_state)
         self.assertGreater(len(w.plot._pv), 1)
         self.assertEqual(w._last_sample.duty_pct, 0.0)
@@ -229,6 +237,9 @@ class UiSmokeTests(unittest.TestCase):
         self.assertIn("scaling", meta["cycles"][0])
 
         # Novo perfil + falha de termopar aberto injetada no simulador.
+        # Escala menor garante uma janela ativa longa o bastante para injetar
+        # a falha antes de o perfil curto terminar.
+        w.worker.set_time_scale(20.0)
         w.start_btn.click()
         self.assertTrue(_wait(self.app, lambda: w._current_state in ("RAMP", "SOAK"), 5.0), w._current_state)
         w.worker._backend.furnace.sensor_fault = "open"

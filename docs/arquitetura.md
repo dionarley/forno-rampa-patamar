@@ -257,7 +257,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   - **COOL controlado** (último segmento, ou intermediário em perfis com
     `carburizing`): `sp` desce a `cooling_rate_c_h` a partir do alvo até
     `cooling_end_c`; `heater_allowed=True` (o PID só aquece, então segura a queda
-    limitando a perda); ao chegar em `cooling_end_c` conclui o segmento (`DONE` ou
+    limitando a perda; com **PV acima do SP o duty é forçado a 0**, evitando que o
+    termo derivativo positivo freie a queda e trave o perfil acima de
+    `cooling_end_c`); ao chegar em `cooling_end_c` conclui o segmento (`DONE` ou
     inicia o segmento seguinte a partir de `cooling_end_c`).
   - **COOL natural**: `heater_allowed=False` (duty 0), `sp = cooling_end_c`; aguarda
     `pv ≤ cooling_end_c` → `DONE` (ou próximo segmento em perfil de cementação).
