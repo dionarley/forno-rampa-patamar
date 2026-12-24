@@ -413,6 +413,13 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
   divergente, ruído no contator), **desligue a alimentação no disjuntor físico** —
   não confie apenas nos botões Abortar/Concluir ciclo (ambos são comandos lógicos;
   o corte físico independente continua sendo a barreira de segurança).
+- A reorganização visual da UI (lateral com Conexão/Perfil/Execução e cartão de
+  contexto; abas à direita para Visão geral, Telemetria, Editor e Configuração) não
+  altera a lógica de segurança: **Execução** (incluindo **Abortar** e **Resetar
+  falha**) permanece sempre visível na lateral esquerda, o banner de falha fica acima
+  de qualquer aba e o alerta sonoro/visual de `FAULT` continua ativo; a troca
+  automática para **Telemetria** ao iniciar um ciclo é apenas navegação e não esconde
+  falhas nem impede o reset manual.
 - Manutenção periódica: aperto de conexões (com energia desligada), teste do DR,
   teste do termostato de limite/contator, verificação da calibração do termopar.
 - O log CSV serve como trilha de auditoria; mantenha backups dos arquivos em `logs/`.

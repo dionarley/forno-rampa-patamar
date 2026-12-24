@@ -139,18 +139,29 @@ para desenvolver e validar o controle antes de ligar o forno real.
     diretório + `fsync` + `os.replace`). CSV ausente/vazio/Sem as 8 colunas ou sem
     amostras válidas (ex.: `elapsed_s` `nan`) mostra erro claro no rótulo de status e
     na barra de status, **sem diálogo modal e sem gravar arquivo**.
-- **Lateral enxuta + viewport de material/processo**: o painel esquerdo mantém apenas
-  os controles essenciais, com seções colapsáveis (estado expandido/recolhido lembrado
-  em `QSettings`), parâmetros avançados da peça (paredes, volume, patamares), atalhos de
-  ligas e opções CAD recolhidos por padrão, deixando os campos básicos de geometria,
-  densidade e massa à vista. A área principal (viewport) abre na **Visão geral** com o
-  material selecionado (liga, aplicação, densidade nominal/em uso e perfis
-  cadastrados), o processo selecionado (etapas, descrição/norma e avisos), a peça com
-  escalonamento e a **prévia geral da curva do ciclo**; ao trocar liga/perfil/peça ou
-  dimensões os cartões e o preview são recalculados. A barra do viewport permite voltar
-  à **Visão geral** a qualquer momento. O tema visual (`ui/theme.py`) unifica cartões,
-  campos, setas de combo/spin, tabelas e gráficos (cartão arredondado e estado vazio
-  legível) em toda a aplicação.
+- **Lateral enxuta + painel direito em abas**: o painel esquerdo (~300–380 px) mantém
+  sempre visíveis apenas a **Conexão** compacta (status, **Conectar/Desconectar** e
+  **Configurar**), o seletor de perfil e o bloco **Execução** (Iniciar, Pausar/Retomar,
+  Avançar segmento, Concluir ciclo, Abortar e Resetar falha), além de um cartão
+  **Próximo passo / contexto** que muda conforme o estado (desconectado, pré-voo de
+  cementação pendente/completo, override manual, ciclo ativo, `DONE` ou `FAULT`) com
+  uma ação única. O hardware detalhado, teste de comunicação, teste de beep e
+  sinalizadores físicos, PID/SSR, override manual e log/recuperação ficam na aba
+  **Configuração**, sempre acessível. A área principal é um **viewport** com abas:
+  **Visão geral** (padrão), **Telemetria** (contextual, só aparece com backend
+  conectado, ciclo ativo/falha ou histórico), **Editor de perfis** (habilitado apenas
+  em `IDLE`/`DONE`) e **Configuração**. A Visão geral traz o pré-voo de cementação
+  (visível apenas quando o perfil selecionado é de cementação), os cartões de material
+  e processo selecionados, a seção **Perfil e preparação** (método de seleção, recarregar
+  e editar no editor), o **preview geral da curva do ciclo**, a seção **Peça: geometria,
+  massa e escalonamento** (campos básicos à vista; atalhos de ligas, opções CAD e
+  parâmetros avançados recolhidos por padrão) e os documentos opcionais do ciclo. Ao
+  iniciar ou retomar um ciclo a UI vai automaticamente para **Telemetria**, sem forçar
+  troca de aba em `DONE`/`FAULT`; a Telemetria também exibe o caminho do **log CSV
+  ativo** e o status de espaço em disco (com alerta destacado se livre < 200 MB ou
+  < 2× o CSV estimado). As seções colapsáveis lembram o estado expandido/recolhido em
+  `QSettings`. O tema visual (`ui/theme.py`) unifica cartões, campos, setas de
+  combo/spin, tabelas e gráficos em toda a aplicação.
 - **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
   com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
   **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100),
@@ -165,8 +176,8 @@ para desenvolver e validar o controle antes de ligar o forno real.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
-- **Seleção de perfil por rádio**: no painel **Perfil de tratamento**, escolha o método
-  **Todos** (catálogo completo), **Por material** (filtra pela liga do painel Peça) ou
+- **Seleção de perfil por rádio**: na seção **Perfil e preparação** (Visão geral), escolha o método
+  **Todos** (catálogo completo), **Por material** (filtra pela liga da seção de peça) ou
   **Material + peça** (filtra pela liga, prioriza perfis com `workpiece`/escalonamento
   compatíveis com a geometria/tamanho informados e ativa o escalonamento pela peça ao
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
@@ -175,9 +186,9 @@ para desenvolver e validar o controle antes de ligar o forno real.
   `taxa_rampa_c_h`, `patamar_min`, atraso de patamar, ajuste `fixed`/`geometry`,
   `resfriamento_controlado`, taxa e temperatura final de resfriamento), com validação,
   prévia da curva teórica, importação/exportação JSON e repositório em `profiles/`.
-  Abre pelo botão **Editor de perfis** no viewport (ou **Editar no editor** no painel
-  Perfil), habilitado apenas em `IDLE`/`DONE`; em ciclo ativo o viewport volta ao
-  contexto operacional.
+  Abre pelo botão **Editor de perfis** no viewport (ou **Editar no editor** na seção
+  Perfil e preparação da Visão geral), habilitado apenas em `IDLE`/`DONE`; em ciclo
+  ativo o viewport volta ao contexto operacional.
 - **Telemetria ao vivo sob demanda**: o botão **Telemetria** só aparece quando há
   contexto operacional (backend conectado, ciclo ativo/falha ou dados no histórico) e
   revela `PV`, `SP`, `Erro`, `Duty %`, `Estado`, `Tempo restante`, segmento e falha,
@@ -209,7 +220,8 @@ para desenvolver e validar o controle antes de ligar o forno real.
     `box_seal_ack`) e retomada manual pós-queda ou pós-falha de processo: **Retomar do
     último estado válido**, **Reiniciar segmento** ou **Descartar/Abortar**; o forno
     nunca religa sozinho e a vedação é confirmada novamente;
-  - **pré-voo obrigatório** na UI (checklist dinâmico do perfil: caixa vedada, folga de
+  - **pré-voo obrigatório** na UI em seção contextual da Visão geral (visível apenas
+    para perfis de cementação; checklist dinâmico do perfil: caixa vedada, folga de
     expansão, termopar íntegro, corte físico independente ativo + confirmação de
     vedação), duração total formatada, **estimativa indicativa de camada** (`d ∝ √t`
     com fator de Arrhenius aproximado, com aviso explícito de que só metalografia/amostra
@@ -389,21 +401,24 @@ script de novo apenas se mover a pasta do projeto.
 
 Fluxo típico:
 
-1. **Conexão**: escolha a **família** (`Simulação / bancada`,
+1. **Conexão**: na aba **Configuração** (ou pelo botão **Configurar** no cartão
+   **Conexão** da lateral esquerda) escolha a **família** (`Simulação / bancada`,
    `Microcontrolador (MCU)` ou `Controladora PID dedicada`), o **modelo/perfil**, o
    **papel** (`FULL_LOOP`, `SUPERVISED_DUTY` ou `READ_ONLY_MONITOR`) e, conforme o
    enlace, porta/baud/paridade/slave-ID ou host/porta TCP. Use **Testar comunicação**
    para ler PV, ID/versão e canais sem conectar o ciclo; o painel mostra as capacidades
    e limitações do perfil (canais, termopar, watchdog, payload máximo etc.). Clique
-   **Conectar**: a UI cria o driver a partir do JSON, grava `hardware_session.json` e
-   passa a operar pelo adaptador `DriverBackend`. Em simulação/replay é possível
-   acelerar o tempo simulado (1×, 10×, 30×, 60×) — o worker subdivide o passo para
-   manter PID e segurança na mesma resolução de 1 s.
-2. **Perfil e viewport**: selecione um perfil em `profiles/`; a **Visão geral** no
-   viewport atualiza os cartões de material e processo (etapas, descrição/norma) e o
-   preview geral da curva. Para editar, abra o botão **Editor de perfis** (valide e veja
-   a **Prévia da curva**) ou importe/exporte JSON; use **Visão geral** para voltar. No
-   painel **Peça: geometria, massa e escalonamento** informe liga/geometria/dimensões
+   **Conectar** (sempre disponível na lateral esquerda): a UI cria o driver a partir
+   do JSON, grava `hardware_session.json` e passa a operar pelo adaptador
+   `DriverBackend`. Em simulação/replay é possível acelerar o tempo simulado (1×, 10×,
+   30×, 60×) — o worker subdivide o passo para manter PID e segurança na mesma
+   resolução de 1 s.
+2. **Perfil e viewport**: selecione um perfil no combo da lateral esquerda ou na seção
+   **Perfil e preparação** da **Visão geral**; a Visão geral atualiza os cartões de
+   material e processo (etapas, descrição/norma) e o preview geral da curva. Para
+   editar, abra o botão **Editor de perfis** (valide e veja a **Prévia da curva**) ou
+   importe/exporte JSON; use **Visão geral** para voltar. Na seção **Peça: geometria,
+   massa e escalonamento** (Visão geral) informe liga/geometria/dimensões
    (ou use o `workpiece` do JSON) ou clique em **Importar CAD (STEP/STL/DXF/SVG)** para
    calcular volume, área superficial, bbox, S/V, massa e seção crítica (unidade de
    entrada, extrusão 2D e demais opções no subgrupo recolhível **Opções CAD**; o
@@ -412,19 +427,21 @@ Fluxo típico:
    separadas por aplicação) ou nos atalhos agrupados por aplicação; paredes, volume e
    parâmetros de patamar ficam em **Parâmetros avançados**. Ative o escalonamento e
    confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
-3. **PID/SSR**: revise `Kp`, `Ki`, `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
+3. **PID/SSR**: na aba **Configuração**, abra **PID e janela SSR**, revise `Kp`, `Ki`,
+   `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
    houver peça ativa com perfis de ganho, o motor aplica os ganhos da faixa de carga
    correspondente no início do ciclo e registra os ganhos efetivos no `.meta.json`.
 4. **Iniciar**: confirme o diálogo (inclui o resumo do tempo estimado, os diffs de
    escalonamento, eventual alerta de meio de têmpera e o lembrete do corte físico
-   independente). Para **cementação em caixa**, abra a seção **Cementação em caixa
-   (pré-voo)**, marque todo o checklist (vedação da caixa, folga de expansão, termopar
-   íntegro, corte físico independente testado) e a confirmação de vedação: sem isso o
-   início é bloqueado. O painel mostra a duração total, a camada estimada (indicativa,
+   independente). Para **cementação em caixa**, a seção **Cementação em caixa
+   (pré-voo)** aparece no topo da **Visão geral** (apenas para perfis de cementação):
+   marque todo o checklist (vedação da caixa, folga de expansão, termopar íntegro,
+   corte físico independente testado) e a confirmação de vedação: sem isso o início é
+   bloqueado. O painel mostra a duração total, a camada estimada (indicativa,
    d ∝ √t), o espaço em disco com alerta de insuficiência e o status ao vivo do
-   patamar/supervisão (`soak_accum_s`, restante, `guard_action` e códigos de alarme). O
-   gráfico e a barra de telemetria passam a atualizar em tempo real quando o botão
-   **Telemetria** do viewport é aberto; o CSV é gravado no diretório de logs
+   patamar/supervisão (`soak_accum_s`, restante, `guard_action` e códigos de alarme).
+   Ao iniciar, a UI muda automaticamente para a aba **Telemetria** (que exibe também o
+   caminho do log CSV ativo e o espaço em disco); o CSV é gravado no diretório de logs
    configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`) e rotacionado a cada
    5 MB mantendo os 20 arquivos mais recentes.
 5. **Pausar/Retomar** congela o setpoint (`HOLD`) e pausa os temporizadores de patamar;
@@ -516,7 +533,9 @@ importação CAD (STL fechado/aberto/invertido, DXF/SVG em anel com furo, unidad
 mm/cm/in/px, fator de forma e override de seção, fallback de STEP sem dependência,
 STEP multi-corpo simulado, roundtrip JSON pós-movimento do arquivo) e fluxo assíncrono
 do painel CAD na UI, além do viewport (visão geral de material/processo/preview,
-telemetria e editor sob demanda, largura mínima responsiva). `tests/test_carburizing.py`
+telemetria e editor sob demanda, aba Configuração, cartão contextual, painel de
+cementação condicional, troca automática para telemetria, largura mínima responsiva).
+`tests/test_carburizing.py`
 cobre cementação em caixa: deriva zero em patamar de 48 h, estratégias
 `strict_soak`/`accumulated_soak`, supervisão multiponto (`HOLD_SOAK`/`FAULT`/runaway/
 `delta_t_max`/atraso), checkpoint atômico e retomada (hash, vedação, reinício/descarte),

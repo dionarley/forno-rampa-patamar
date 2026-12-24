@@ -154,30 +154,43 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
   agenda `check_interrupted_session()`.
-- `main_window.py`: painel esquerdo enxuto com seções colapsáveis (conexão; perfil com
-  rádios **Todos** / **Por material** / **Material + peça** que filtram o combo pelo
-  material e, no último modo, priorizam perfis adequados à geometria/tamanho e ativam o
-  escalonamento; peça com combo de liga editável e atalhos dinâmicos agrupados por
-  aplicação, recolhidos em subseção; campos básicos de geometria/densidade/massa,
-  **Parâmetros avançados** recolhidos com paredes/volume/patamares; subgrupo CAD com
-  botões importar/remover ou cancelar, arquivo, indicador de origem, resumo numérico,
-  **Opções CAD** recolhidas (unidade, extrusão 2D, fator de forma, corpo STEP) e preview;
-  execução; PID/SSR; override manual; log). A área principal é um **viewport**
-  (`QStackedWidget`) com barra de navegação: a página **Visão geral** (padrão) mostra
-  cartões do material selecionado (liga, aplicação, densidade nominal/em uso e perfis),
-  do processo (etapas, descrição/norma) e da peça/escalonamento, além do **preview geral
-  do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado); a página **Telemetria**
-  só é habilitada/visível quando há contexto operacional (conectado, estado
-  ativo/falha ou dados no gráfico) e exibe os 8 campos + `FurnacePlot`; a página
-  **Editor de perfis** abre sob demanda pelo botão (ou por **Editar no editor**) e fica
-  indisponível fora de `IDLE`/`DONE`, com retorno automático ao contexto operacional em
-  ciclo ativo. A Visão geral traz ainda a seção recolhida **Documentos do ciclo
-  (opcional)** com formato HTML/Markdown e botões para gerar a ficha de processo e o
-  relatório de rampas sob demanda (diálogos de salvar/selecionar CSV; erros e
-  cancelamentos aparecem no rótulo de status/barra de status, sem modal e sem gravar).
-  O banner de falha permanece acima do viewport em qualquer página. Ao
-  remover o CAD, os campos manuais anteriores (snapshot) são restaurados; ligas
-  conhecidas atualizam a densidade sugerida, sem sobrescrever valores explícitos do JSON.
+- `main_window.py`: painel esquerdo enxuto (~300–380 px) com **Conexão** compacta
+  (`conn_status_label`, `connect_btn` e `open_config_btn`), perfil selecionado
+  (`profile_combo`), bloco **Execução** e o cartão **Próximo passo / contexto**
+  (`context_label` + ação única: configurar conexão, abrir pré-voo, ver telemetria,
+  ajustar override, abrir documentos ou revisar preparação). A área principal é um
+  **viewport** (`QStackedWidget`) com barra de abas: **Visão geral** (padrão),
+  **Telemetria** (habilitada apenas quando há contexto operacional: backend conectado,
+  estado ativo/falha ou dados no gráfico), **Editor de perfis** (apenas em
+  `IDLE`/`DONE`) e **Configuração** (sempre acessível). A Visão geral contém o pré-voo
+  de cementação contextual (visível apenas para perfis de cementação), os cartões do
+  material selecionado (liga, aplicação, densidade nominal/em uso e perfis) e do
+  processo (etapas, descrição/norma), a seção **Perfil e preparação** (rádios **Todos**
+  / **Por material** / **Material + peça** que filtram o combo pelo material e, no
+  último modo, priorizam perfis adequados à geometria/tamanho e ativam o
+  escalonamento; recarregar e editar no editor), o **preview geral do ciclo**
+  (`PreviewPlot`, curva teórica do perfil escalonado), a seção de peça com combo de liga
+  editável e atalhos dinâmicos agrupados por aplicação (recolhidos em subseção),
+  campos básicos de geometria/densidade/massa, **Parâmetros avançados** recolhidos com
+  paredes/volume/patamares, subgrupo CAD (importar/remover ou cancelar, arquivo,
+  indicador de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão
+  2D, fator de forma e corpo STEP, preview), o resumo da peça e a seção recolhida
+  **Documentos do ciclo (opcional)** com formato HTML/Markdown e geração sob demanda
+  da ficha de processo e do relatório de rampas (diálogos de salvar/selecionar CSV;
+  erros e cancelamentos aparecem no rótulo de status/barra de status, sem modal e sem
+  gravar). A página **Telemetria** exibe os 8 campos + `FurnacePlot` e o rótulo com o
+  caminho do log CSV ativo e o status de espaço em disco (alerta destacado quando
+  livre < 200 MB ou < 2× o CSV estimado do ciclo). A aba **Configuração** reúne os
+  grupos colapsáveis **Conexão / hardware** (incluindo testar comunicação, testar beep
+  e sinalizadores físicos e informações do driver), **PID e janela SSR**, **Override
+  manual de duty (somente IDLE)** e **Log CSV e recuperação**. Ao iniciar ou retomar um
+  ciclo (`RAMP`/`SOAK`/`COOL`/`HOLD`) a UI troca automaticamente para a Telemetria,
+  sem forçar troca de aba em `DONE`/`FAULT`; em ciclo ativo a aba **Editor de perfis**
+  fica desabilitada e o viewport volta ao contexto operacional. O banner de falha
+  permanece acima do viewport em qualquer página. Em janelas estreitas a legenda do
+  painel é ocultada e os cartões de material/processo empilham; ao remover o CAD, os
+  campos manuais anteriores (snapshot) são restaurados; ligas conhecidas atualizam a
+  densidade sugerida, sem sobrescrever valores explícitos do JSON.
 - `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread
   da UI; para 2D sem extrusão emite `inspected` (aguarda o campo de extrusão), senão
   `loaded` com `CadLoadResult` ou `failed` com a mensagem de erro.
@@ -185,7 +198,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   escala automática e rótulo/dimensões (sem OpenGL).
 - `collapsible.py`: `CollapsibleSection` — cabeçalho clicável que recolhe/expande o
   conteúdo e persiste o estado em `QSettings` (`sections/<chave>`); usado nos grupos do
-  painel esquerdo e no subgrupo CAD.
+  painel esquerdo, nas seções à direita (Visão geral e Configuração) e no subgrupo CAD.
 - `theme.py`: paleta e QSS global (`apply_theme`), incluindo cartões, campos, setas
   SVG próprias de combo/spin, tabelas, barras de rolagem e variantes de botão
   (`primary`, `start`, `danger`, `danger-soft`); `app.py` e `MainWindow` aplicam o tema
