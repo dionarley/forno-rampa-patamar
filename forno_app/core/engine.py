@@ -38,6 +38,58 @@ def compute_profile_hash(profile: Profile) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def catalog_reference_for_profile(profile: Profile | None) -> dict[str, Any]:
+    """Resolve ``profile_id``/``source_ref`` do catálogo aberto para a sessão.
+
+    Usa primeiro os metadados opcionais persistidos no próprio perfil
+    (``taxonomy_path``/``catalog_version``/``data_source_ref``) e completa o
+    que faltar consultando o catálogo local (sem rede). Perfis legados sem
+    metadados continuam funcionando: o ID vem do catálogo pelo nome quando
+    disponível, ou do próprio nome do perfil.
+    """
+    empty = {
+        "profile_id": None,
+        "source_ref": None,
+        "taxonomy_path": None,
+        "catalog_version": None,
+    }
+    if profile is None:
+        return empty
+    entry = None
+    catalog = None
+    try:
+        from .catalog import default_catalog
+
+        catalog = default_catalog()
+        entry = catalog.entry_for_profile_name(profile.name)
+    except Exception:
+        catalog = None
+        entry = None
+    source_ref = (
+        getattr(profile, "data_source_ref", None)
+        or (catalog.source_ref_for_entry(entry) if catalog is not None and entry is not None else None)
+    )
+    profile_id = entry.profile_id if entry is not None else None
+    if not profile_id and isinstance(source_ref, str) and "#" in source_ref:
+        profile_id = source_ref.rsplit("#", 1)[-1]
+    if not profile_id:
+        profile_id = profile.name
+    taxonomy_path = getattr(profile, "taxonomy_path", None) or (
+        catalog.taxonomy_path_for(entry)
+        if catalog is not None and entry is not None
+        else None
+    )
+    catalog_version = getattr(profile, "catalog_version", None) or (
+        catalog.catalog_version if catalog is not None else None
+    )
+    return {
+        "profile_id": profile_id,
+        "source_ref": source_ref,
+        "taxonomy_path": taxonomy_path,
+        "catalog_version": catalog_version,
+    }
+
+
 @dataclass
 class EngineConfig:
     pid_gains: PIDGains = field(default_factory=PIDGains)
@@ -512,14 +564,22 @@ class ControlEngine:
         """Metadados iniciais do ciclo para o arquivo lateral do CSV."""
         base = self.base_profile
         effective = self.profile
+        catalog_ref = catalog_reference_for_profile(base)
         return {
             "timestamp_iso": _iso_now(),
             "controller_version": "0.1.0",
+            "profile_id": catalog_ref["profile_id"],
+            "source_ref": catalog_ref["source_ref"],
+            "catalog_version": catalog_ref["catalog_version"],
             "profile": {
                 "name": base.name if base is not None else "",
                 "material": base.material if base is not None else "",
                 "schema_version": base.schema_version if base is not None else None,
                 "max_temp_c": base.max_temp_c if base is not None else None,
+                "profile_id": catalog_ref["profile_id"],
+                "source_ref": catalog_ref["source_ref"],
+                "taxonomy_path": catalog_ref["taxonomy_path"],
+                "catalog_version": catalog_ref["catalog_version"],
             },
             "workpiece": (
                 effective.workpiece.to_dict()

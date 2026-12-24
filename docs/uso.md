@@ -24,6 +24,8 @@ forno-rampa-patamar/
 │   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, massa térmica relativa
 │   │   ├── signaling.py       # LEDs/baliza/buzzer por prioridade (puro, sem Qt/hardware)
 │   │   ├── profile.py         # Profile/Segment, validação, JSON (v2 + legado v1), preview_curve
+│   │   ├── catalog.py         # catálogo aberto versionado, proveniência, aliases e validação
+│   │   ├── taxonomy.py        # árvore de 3 níveis, opções guiadas e compatibilidade da peça
 │   │   ├── carburizing.py     # cementação em caixa: supervisor multiponto, estratégias de patamar, camada e checklist
 │   │   ├── profile_scaler.py  # ScalingPolicy, scale_profile, diffs, alerta de têmpera
 │   │   ├── load_profiles.py   # perfis de ganho PID/SSR por faixa de carga/peça
@@ -52,6 +54,7 @@ forno-rampa-patamar/
 │       ├── app.py             # main() / ponto de entrada
 │       ├── main_window.py     # janela principal, telemetria, controles
 │       ├── profile_editor.py  # editor de perfis + prévia da curva
+│       ├── catalog_widgets.py # seletor guiado (4 etapas) e árvore navegável do catálogo
 │       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
 │       ├── cad_preview.py     # prévia 2D de contornos CAD em QPainter
 │       ├── cad_worker.py      # QThread de leitura/inspeção CAD
@@ -60,6 +63,8 @@ forno-rampa-patamar/
 │       ├── signal_bench.py    # diálogo de teste de beep + sinalizadores físicos
 │       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
 ├── profiles/                  # 61 perfis prontos (aços, alumínio, ligas aeronáuticas/navais, cementação)
+├── data/
+│   └── alloys_open/           # catálogo aberto indicativo (catalog.json, schema.json, README)
 ├── tests/                     # unittest da stdlib + smoke test Qt offscreen (pytest-compatível)
 ├── docs/
 │   ├── img/                   # capturas de tela reais da UI (PNG)
@@ -174,6 +179,17 @@ Fluxo típico:
    separadas por aplicação) ou nos atalhos agrupados por aplicação; paredes, volume e
    parâmetros de patamar ficam em **Parâmetros avançados**. Ative o escalonamento e
    confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
+   Para escolher pelo catálogo aberto, use o **seletor guiado** em **Perfil e
+   preparação** (`Finalidade → Processo → Liga → Perfil recomendado`) e o botão
+   **Aplicar ao perfil e escalonamento** (que também seleciona a liga e ativa o
+   escalonamento), ou a seção recolhível **Catálogo em árvore** na **Visão geral**:
+   a busca filtra os três níveis (`Processo → Finalidade → Liga/Perfil`), o duplo
+   clique carrega o perfil e o botão direito oferece carregar, aplicar com
+   escalonamento, abrir no editor e usar a liga pelo atalho. Alertas de
+   compatibilidade com a peça/hardware (`T_max`, liga, seção crítica, massa) são
+   apenas sinalizados e não escondem perfis. O cartão de material exibe o badge de
+   origem/licença e avisos de segurança do dataset; os valores numéricos do catálogo
+   são **indicativos** e requerem validação em norma/fabricante.
 3. **PID/SSR**: na aba **Configuração**, abra **PID e janela SSR**, revise `Kp`, `Ki`,
    `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
    houver peça ativa com perfis de ganho, o motor aplica os ganhos da faixa de carga

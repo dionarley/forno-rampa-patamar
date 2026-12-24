@@ -49,6 +49,11 @@ exige o corte independente descrito acima.
   time-proportioning (janela 1–5 s, transporte de erro).
 - **Perfis versionados** (`profiles/*.json`, `schema_version: 2`, leitura legada v1),
   validados na edição com prévia de curva.
+- **Catálogo aberto e taxonomia** (`data/alloys_open/`, `core/catalog.py`,
+  `core/taxonomy.py`): 30 ligas e 61 perfis com proveniência explícita, seletor guiado
+  `Finalidade → Processo → Liga → Perfil` e árvore navegável com busca e
+  compatibilidade da peça sinalizada sem bloquear (dados **indicativos**: validar em
+  norma/certificado).
 - **Máquina de estados** `IDLE → RAMP → SOAK → … → COOL → DONE`, `HOLD`, `FAULT`
   travado e conclusão manual de ciclo.
 - **Segurança e sinalização**: watchdog, limites de PV/desvio/rampa, latch em falha,

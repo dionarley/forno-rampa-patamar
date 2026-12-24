@@ -315,6 +315,11 @@ class Profile:
     scaling_policy: ScalingPolicy = field(default_factory=ScalingPolicy)
     gain_profiles: list[LoadGainProfile] = field(default_factory=list)
     carburizing: CarburizingConfig | None = None
+    # Metadados opcionais de rastreabilidade (catálogo aberto/taxonomia).
+    # Ausentes em perfis legados; só são serializados quando informados.
+    taxonomy_path: str | None = None
+    catalog_version: str | None = None
+    data_source_ref: str | None = None
 
     @property
     def is_carburizing(self) -> bool:
@@ -389,6 +394,10 @@ class Profile:
                     errors.append(f"gain_profiles[{i}]: {msg}")
         if self.scaling_policy is not None and self.scaling_policy.enabled and self.workpiece is None:
             errors.append("scaling_policy.enabled=true exige bloco 'workpiece' válido")
+        for field_name in ("taxonomy_path", "catalog_version", "data_source_ref"):
+            value = getattr(self, field_name)
+            if value is not None and not isinstance(value, str):
+                errors.append(f"{field_name} deve ser string ou null")
         return errors
 
     def validated(self) -> "Profile":
@@ -398,7 +407,7 @@ class Profile:
         return self
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "schema_version": int(self.schema_version),
             "name": self.name,
             "description": self.description,
@@ -410,6 +419,13 @@ class Profile:
             "carburizing": self.carburizing.to_dict() if self.carburizing is not None else None,
             "segments": [s.to_dict() for s in self.segments],
         }
+        # Metadados opcionais: só entram no JSON quando informados (perfis
+        # legados permanecem byte-a-byte compatíveis no roundtrip).
+        for field_name in ("taxonomy_path", "catalog_version", "data_source_ref"):
+            value = getattr(self, field_name)
+            if isinstance(value, str) and value.strip():
+                data[field_name] = value.strip()
+        return data
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), ensure_ascii=False, indent=2) + "\n"
@@ -461,6 +477,15 @@ class Profile:
             carburizing = CarburizingConfig.from_dict(carb_raw)
         else:
             raise ValueError("'carburizing' deve ser um objeto JSON ou null")
+        optional_meta: dict[str, str | None] = {}
+        for field_name in ("taxonomy_path", "catalog_version", "data_source_ref"):
+            raw_meta = data.get(field_name)
+            if raw_meta is None:
+                optional_meta[field_name] = None
+            elif isinstance(raw_meta, str):
+                optional_meta[field_name] = raw_meta.strip() or None
+            else:
+                raise ValueError(f"'{field_name}' deve ser string ou null")
         profile = cls(
             name=str(data.get("name", "")),
             description=str(data.get("description", "")),
@@ -472,6 +497,7 @@ class Profile:
             scaling_policy=scaling_policy,
             gain_profiles=gain_profiles,
             carburizing=carburizing,
+            **optional_meta,
         )
         profile.validated()
         return profile

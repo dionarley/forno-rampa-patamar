@@ -158,6 +158,31 @@ Voltar ao [README](../README.md).
   compatíveis com a geometria/tamanho informados e ativa o escalonamento pela peça ao
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
   referência/escalonamento.
+- **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
+  (`schema_version = 1`, `catalog_version = 2026.12-open.1`) reúne 30 ligas e 61
+  entradas de perfil com proveniência explícita por liga (`source_name`,
+  `standard_ref`, `license`, `nominal_density_kg_m3`, `typical_temp_range_c`,
+  `notes`, `is_indicative`, `requires_user_validation`, `safety_warnings`). Todo o
+  dataset inicial é marcado como **indicativo** e requer validação do usuário em
+  norma/certificado; não há acesso à rede em runtime. `core/catalog.py` valida
+  estrutura, referências e cobertura dos perfis, resolve aliases atuais (`AA_2024`,
+  `SAE_1020`, `SAE_4140`, `AISI_D2`, `AISI_H13`, `AISI_O1` etc.) e expõe
+  `data_source_ref = data/alloys_open/catalog.json#<entry_id>`; `core/taxonomy.py`
+  deriva a árvore de três níveis (`Processo/Tratamento → Finalidade/Aplicação →
+  Liga/Perfil`) e as opções encadeadas do seletor guiado (`Finalidade → Processo →
+  Liga → Perfil recomendado`), ocultando ramos sem perfis (ex.: austêmpera), mantendo
+  perfis personalizados em **Outros / não classificados**. Na **Visão geral**, o
+  seletor guiado e a seção recolhível **Catálogo em árvore** permitem busca textual
+  nos três níveis, duplo clique para carregar, atalhos de contexto (carregar, aplicar
+  perfil + escalonamento, abrir no editor, usar liga) e **Aplicar ao perfil e
+  escalonamento**; o estado da peça/hardware (`massa_kg`, `secao_critica_mm`,
+  `T_max` do driver conectado, liga atual) sinaliza alertas/incompatibilidades
+  (`t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga`, `secao_exige_oleo`,
+  `massa_fora_faixas_ganhos`, `massa_distante_referencia`) sem bloquear nem esconder
+  a inspeção. O cartão de material mostra o badge de origem/licença junto à densidade
+  nominal e os avisos de segurança/validação. O schema do dataset fica em
+  `data/alloys_open/schema.json` e a validação de integridade roda em
+  `tests/test_catalog_taxonomy.py` (`validate_catalog_dataset()`).
 - **Editor de perfis sob demanda** em tabela editável (`nome`, `temp_alvo_c`,
   `taxa_rampa_c_h`, `patamar_min`, atraso de patamar, ajuste `fixed`/`geometry`,
   `resfriamento_controlado`, taxa e temperatura final de resfriamento), com validação,
@@ -212,11 +237,14 @@ Voltar ao [README](../README.md).
     `timestamp_iso,elapsed_s,state,seg_idx,sp_c,pv_c,duty_pct,fault_code` e rotação por
     tamanho com retenção (`<stem>.rotNNNN.csv` + `.meta.json` copiado);
   - perfis JSON (`schema_version = 2`, com leitura retrocompatível de perfis
-    `schema_version = 1`), incluindo blocos opcionais `workpiece`, `scaling_policy` e
-    `gain_profiles`;
+    `schema_version = 1`), incluindo blocos opcionais `workpiece`, `scaling_policy`,
+    `gain_profiles` e os metadados opcionais do catálogo (`taxonomy_path`,
+    `catalog_version`, `data_source_ref`, só gravados quando presentes);
   - arquivo lateral `<stem>.meta.json` por CSV registrando os metadados iniciais de cada
     ciclo (geometria/massa, seção crítica, diffs de escalonamento e ganhos/limites
-    efetivos) e o encerramento do ciclo (`finished_at`, `outcome`, `final_state`,
+    efetivos), a rastreabilidade do perfil (`profile_id`, `source_ref`,
+    `catalog_version`, `taxonomy_path` no ciclo e ecoados no cabeçalho da sessão) e o
+    encerramento do ciclo (`finished_at`, `outcome`, `final_state`,
     `final_elapsed_s`, `final_pv_c`, `final_sp_c`, `fault_code`), sem alterar as 8
     colunas obrigatórias do CSV;
   - snapshot atômico de sessão para oferecer restauração de perfil/ganhos após queda

@@ -1,0 +1,1767 @@
+{
+  "schema_version": 1,
+  "catalog_version": "2026.12-open.1",
+  "title": "Catálogo aberto indicativo de ligas e processos de tratamento térmico",
+  "description": "Dataset local, sem rede em tempo de execução, com ligas, processos/finalidades e mapeamento para os perfis JSON do repositório. Todos os valores são indicativos e exigem validação do usuário; não há receitas certificadas.",
+  "license": "MIT (estrutura e metadados do projeto); dados numéricos indicativos",
+  "data_source_ref": "data/alloys_open/catalog.json",
+  "sources": [
+    {
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos"
+    }
+  ],
+  "processes": [
+    {
+      "id": "recozimento",
+      "name": "Recozimento",
+      "purpose_ids": [
+        "usinabilidade",
+        "resistencia_corrosao",
+        "estrutural_leve"
+      ],
+      "notes": "Amaciamento/recristalização para usinabilidade ou restauração microestrutural.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "repo-profiles-indicative"
+    },
+    {
+      "id": "normalizacao",
+      "name": "Normalização",
+      "purpose_ids": [
+        "usinabilidade"
+      ],
+      "notes": "Refino de grão e uniformização microestrutural.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "repo-profiles-indicative"
+    },
+    {
+      "id": "tempera_revenimento",
+      "name": "Têmpera e revenimento",
+      "purpose_ids": [
+        "desgaste_eixos",
+        "tenacidade_choque",
+        "resistencia_quente",
+        "estabilidade_dimensional"
+      ],
+      "notes": "Austenitização seguida de resfriamento e revenido para dureza/tenacidade.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "repo-profiles-indicative"
+    },
+    {
+      "id": "envelhecimento_solubilizacao",
+      "name": "Envelhecimento / Solubilização",
+      "purpose_ids": [
+        "estrutural_leve",
+        "resistencia_quente",
+        "resistencia_corrosao",
+        "desgaste_eixos",
+        "tenacidade_choque"
+      ],
+      "notes": "Solubilização e precipitação controlada em ligas de alumínio, PH, superligas e inox.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "repo-profiles-indicative"
+    },
+    {
+      "id": "alivio_tensoes",
+      "name": "Alívio de tensões",
+      "purpose_ids": [
+        "estabilidade_dimensional"
+      ],
+      "notes": "Redução de tensões residuais sem alterar substancialmente a microestrutura.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "repo-profiles-indicative"
+    },
+    {
+      "id": "cementacao_caixa",
+      "name": "Cementação em caixa",
+      "purpose_ids": [
+        "desgaste_eixos",
+        "endurecimento_superficial"
+      ],
+      "notes": "Enriquecimento superficial de carbono em caixa, com pré-voo e supervisão multiponto.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "repo-profiles-indicative"
+    },
+    {
+      "id": "austempera",
+      "name": "Austêmpera",
+      "purpose_ids": [],
+      "notes": "Transformação bainítica isotérmica; sem perfis indicativos neste dataset.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "repo-profiles-indicative"
+    }
+  ],
+  "purposes": [
+    {
+      "id": "usinabilidade",
+      "name": "Usinabilidade"
+    },
+    {
+      "id": "desgaste_eixos",
+      "name": "Resistência ao desgaste / eixos"
+    },
+    {
+      "id": "tenacidade_choque",
+      "name": "Tenacidade ao choque"
+    },
+    {
+      "id": "estabilidade_dimensional",
+      "name": "Estabilidade dimensional"
+    },
+    {
+      "id": "resistencia_quente",
+      "name": "Resistência a quente"
+    },
+    {
+      "id": "estrutural_leve",
+      "name": "Estrutural leve"
+    },
+    {
+      "id": "resistencia_corrosao",
+      "name": "Resistência à corrosão / solubilização"
+    },
+    {
+      "id": "endurecimento_superficial",
+      "name": "Endurecimento superficial / cementação"
+    }
+  ],
+  "materials": [
+    {
+      "id": "AA_2024",
+      "canonical_name": "AA 2024",
+      "aliases": [
+        "AA_2024",
+        "AA 2024",
+        "AA2024",
+        "2024",
+        "AlCu4Mg1"
+      ],
+      "application_group": "aero_aluminum",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 2780.0,
+      "typical_temp_range_c": [
+        20.0,
+        500.0
+      ],
+      "notes": "Liga aeronáutica de alumínio-cobre; solubilização e envelhecimento T3/T6/T8. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Não exceder a faixa de solubilização da liga; confirmar composição e têmpera.",
+        "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "AA_5083",
+      "canonical_name": "AA 5083",
+      "aliases": [
+        "AA_5083",
+        "AA 5083",
+        "AA5083",
+        "5083"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 2660.0,
+      "typical_temp_range_c": [
+        20.0,
+        550.0
+      ],
+      "notes": "Alumínio-magnésio marítimo; temperos H116/H321 típicos de uso naval. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "AA_6061",
+      "canonical_name": "AA 6061",
+      "aliases": [
+        "AA_6061",
+        "AA 6061",
+        "AA6061",
+        "6061"
+      ],
+      "application_group": "aero_aluminum",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 2700.0,
+      "typical_temp_range_c": [
+        20.0,
+        580.0
+      ],
+      "notes": "Alumínio-magnésio-silício; solubilização e envelhecimento T6. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Não exceder a faixa de solubilização da liga; confirmar composição e têmpera.",
+        "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "AA_7075",
+      "canonical_name": "AA 7075",
+      "aliases": [
+        "AA_7075",
+        "AA 7075",
+        "AA7075",
+        "7075"
+      ],
+      "application_group": "aero_aluminum",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 2810.0,
+      "typical_temp_range_c": [
+        20.0,
+        480.0
+      ],
+      "notes": "Alumínio-zinco de alta resistência; envelhecimento T6. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Não exceder a faixa de solubilização da liga; confirmar composição e têmpera.",
+        "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "A286",
+      "canonical_name": "A286",
+      "aliases": [
+        "A286",
+        "A-286",
+        "Alloy A286",
+        "UNS S66286"
+      ],
+      "application_group": "aero_superalloy",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7940.0,
+      "typical_temp_range_c": [
+        20.0,
+        1150.0
+      ],
+      "notes": "Superliga de ferro-níquel-cromo para temperatura elevada. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Liga de aplicação crítica: confirmar faixa e tempo em norma/AMS/fabricante.",
+        "Usar corte físico independente; validar o ciclo em amostra/teste controlado.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "C46400",
+      "canonical_name": "C46400",
+      "aliases": [
+        "C46400",
+        "C4640",
+        "Naval brass",
+        "Latão naval"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 8410.0,
+      "typical_temp_range_c": [
+        20.0,
+        850.0
+      ],
+      "notes": "Latão naval estanho; alívio de tensões após conformação. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "C70600",
+      "canonical_name": "C70600",
+      "aliases": [
+        "C70600",
+        "CuNi 90/10",
+        "CN90"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 8940.0,
+      "typical_temp_range_c": [
+        20.0,
+        1000.0
+      ],
+      "notes": "Cobre-níquel 90/10 marítimo; recozimento e alívio de tensões. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "C71500",
+      "canonical_name": "C71500",
+      "aliases": [
+        "C71500",
+        "CuNi 70/30",
+        "CN70"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 8940.0,
+      "typical_temp_range_c": [
+        20.0,
+        1000.0
+      ],
+      "notes": "Cobre-níquel 70/30 marítimo; recozimento e alívio de tensões. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "C95800",
+      "canonical_name": "C95800",
+      "aliases": [
+        "C95800",
+        "C9580",
+        "Bronze alumínio-níquel"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7640.0,
+      "typical_temp_range_c": [
+        20.0,
+        950.0
+      ],
+      "notes": "Bronze alumínio-níquel; estabilização/tratamento térmico é sensível à liga. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "AISI_D2",
+      "canonical_name": "AISI D2",
+      "aliases": [
+        "AISI D2",
+        "AISI_D2",
+        "D2",
+        "D2 tool steel"
+      ],
+      "application_group": "tool",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7700.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Aço ferramenta alto carbono/alto cromo; têmpera ao ar/óleo e revenido. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Têmpera de aço ferramenta exige meio e agitação adequados; risco de trinca.",
+        "Confirmar taxa de aquecimento e revenido em norma/fabricante.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "Duplex_2205",
+      "canonical_name": "Duplex 2205",
+      "aliases": [
+        "Duplex 2205",
+        "Duplex_2205",
+        "2205",
+        "UNS S32205"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7800.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Inox duplex; solubilização para restaurar austenita/ferrita. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "AISI_H13",
+      "canonical_name": "AISI H13",
+      "aliases": [
+        "AISI H13",
+        "AISI_H13",
+        "H13",
+        "H13 tool steel"
+      ],
+      "application_group": "tool",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7800.0,
+      "typical_temp_range_c": [
+        20.0,
+        1200.0
+      ],
+      "notes": "Aço ferramenta cromo-molibdênio resistente a quente. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Têmpera de aço ferramenta exige meio e agitação adequados; risco de trinca.",
+        "Confirmar taxa de aquecimento e revenido em norma/fabricante.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "HY-100",
+      "canonical_name": "HY-100",
+      "aliases": [
+        "HY-100",
+        "HY100"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7870.0,
+      "typical_temp_range_c": [
+        20.0,
+        1000.0
+      ],
+      "notes": "Aço naval alta resistência; têmpera e revenido. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "HY-80",
+      "canonical_name": "HY-80",
+      "aliases": [
+        "HY-80",
+        "HY80"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7870.0,
+      "typical_temp_range_c": [
+        20.0,
+        1000.0
+      ],
+      "notes": "Aço naval de soldabilidade elevada; têmpera e revenido. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "Inconel_718",
+      "canonical_name": "Inconel 718",
+      "aliases": [
+        "Inconel 718",
+        "Inconel_718",
+        "IN718",
+        "UNS N07718"
+      ],
+      "application_group": "aero_superalloy",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 8190.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Superliga níquel-ferro; solubilização e envelhecimento duplo. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Liga de aplicação crítica: confirmar faixa e tempo em norma/AMS/fabricante.",
+        "Usar corte físico independente; validar o ciclo em amostra/teste controlado.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "Monel_400",
+      "canonical_name": "Monel 400",
+      "aliases": [
+        "Monel 400",
+        "Monel_400",
+        "UNS N04400"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 8800.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Níquel-cobre resistente à corrosão; recozimento/alívio. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "Monel_K-500",
+      "canonical_name": "Monel K-500",
+      "aliases": [
+        "Monel K-500",
+        "Monel_K-500",
+        "K500",
+        "UNS N05500"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 8440.0,
+      "typical_temp_range_c": [
+        20.0,
+        1050.0
+      ],
+      "notes": "Monel endurecível por precipitação; solubilização + envelhecimento. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "AISI_O1",
+      "canonical_name": "AISI O1",
+      "aliases": [
+        "AISI O1",
+        "AISI_O1",
+        "O1",
+        "O1 tool steel"
+      ],
+      "application_group": "tool",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7810.0,
+      "typical_temp_range_c": [
+        20.0,
+        1000.0
+      ],
+      "notes": "Aço ferramenta temperável em óleo. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Têmpera de aço ferramenta exige meio e agitação adequados; risco de trinca.",
+        "Confirmar taxa de aquecimento e revenido em norma/fabricante.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "15-5PH",
+      "canonical_name": "15-5PH",
+      "aliases": [
+        "15-5PH",
+        "155PH",
+        "15_5PH",
+        "UNS S15500"
+      ],
+      "application_group": "aero_steel",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7800.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Aço inoxidável PH martensítico; solubilização e envelhecimento. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Liga de aplicação crítica: confirmar faixa e tempo em norma/AMS/fabricante.",
+        "Usar corte físico independente; validar o ciclo em amostra/teste controlado.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "17-4PH",
+      "canonical_name": "17-4PH",
+      "aliases": [
+        "17-4PH",
+        "174PH",
+        "17_4PH",
+        "UNS S17400"
+      ],
+      "application_group": "aero_steel",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7800.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Aço inoxidável PH martensítico; solubilização e envelhecimento. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Liga de aplicação crítica: confirmar faixa e tempo em norma/AMS/fabricante.",
+        "Usar corte físico independente; validar o ciclo em amostra/teste controlado.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "SAE_1020",
+      "canonical_name": "SAE 1020",
+      "aliases": [
+        "SAE 1020",
+        "SAE_1020",
+        "SAE1020",
+        "AISI 1020"
+      ],
+      "application_group": "industrial",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7850.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Aço-carbono baixo carbono; têmpera, revenido e cementação em caixa. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar têmpera/revenido em norma/fabricante; usar corte físico independente.",
+        "Valores típicos indicativos; validar em bancada antes do forno real.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "SAE_1045",
+      "canonical_name": "SAE 1045",
+      "aliases": [
+        "SAE 1045",
+        "SAE_1045",
+        "SAE1045",
+        "AISI 1045"
+      ],
+      "application_group": "industrial",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7850.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Aço-carbono médio carbono; têmpera em água e revenido. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar têmpera/revenido em norma/fabricante; usar corte físico independente.",
+        "Valores típicos indicativos; validar em bancada antes do forno real.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "SAE_4140",
+      "canonical_name": "SAE 4140",
+      "aliases": [
+        "SAE 4140",
+        "SAE_4140",
+        "SAE4140",
+        "AISI 4140",
+        "42CrMo4"
+      ],
+      "application_group": "industrial",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7850.0,
+      "typical_temp_range_c": [
+        20.0,
+        1200.0
+      ],
+      "notes": "Aço baixa liga cromo-molibdênio; normalização, têmpera e revenido. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar têmpera/revenido em norma/fabricante; usar corte físico independente.",
+        "Valores típicos indicativos; validar em bancada antes do forno real.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "SAE_4340",
+      "canonical_name": "SAE 4340",
+      "aliases": [
+        "SAE 4340",
+        "SAE_4340",
+        "SAE4340",
+        "AISI 4340"
+      ],
+      "application_group": "industrial",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7850.0,
+      "typical_temp_range_c": [
+        20.0,
+        1200.0
+      ],
+      "notes": "Aço baixa liga Ni-Cr-Mo de alta temperabilidade. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar têmpera/revenido em norma/fabricante; usar corte físico independente.",
+        "Valores típicos indicativos; validar em bancada antes do forno real.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "SAE_5160",
+      "canonical_name": "SAE 5160",
+      "aliases": [
+        "SAE 5160",
+        "SAE_5160",
+        "SAE5160",
+        "AISI 5160"
+      ],
+      "application_group": "industrial",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7850.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Aço-mola cromo; têmpera em óleo e revenido. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar têmpera/revenido em norma/fabricante; usar corte físico independente.",
+        "Valores típicos indicativos; validar em bancada antes do forno real.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "SAE_52100",
+      "canonical_name": "SAE 52100",
+      "aliases": [
+        "SAE 52100",
+        "SAE_52100",
+        "SAE52100",
+        "AISI 52100",
+        "100Cr6"
+      ],
+      "application_group": "industrial",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7810.0,
+      "typical_temp_range_c": [
+        20.0,
+        1100.0
+      ],
+      "notes": "Aço alto carbono para rolamentos; austenitização e revenido. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar têmpera/revenido em norma/fabricante; usar corte físico independente.",
+        "Valores típicos indicativos; validar em bancada antes do forno real.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "316L",
+      "canonical_name": "316L",
+      "aliases": [
+        "316L",
+        "AISI 316L",
+        "UNS S31603"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 8000.0,
+      "typical_temp_range_c": [
+        20.0,
+        1150.0
+      ],
+      "notes": "Inox austenítico molibdênio baixo carbono; solubilização. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "300M",
+      "canonical_name": "300M",
+      "aliases": [
+        "300M",
+        "300-M",
+        "UNS K44220"
+      ],
+      "application_group": "aero_steel",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7850.0,
+      "typical_temp_range_c": [
+        20.0,
+        1200.0
+      ],
+      "notes": "Aço alta resistência tipo 4340 com silício/vanádio. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Liga de aplicação crítica: confirmar faixa e tempo em norma/AMS/fabricante.",
+        "Usar corte físico independente; validar o ciclo em amostra/teste controlado.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "Superduplex_2507",
+      "canonical_name": "Superduplex 2507",
+      "aliases": [
+        "Superduplex 2507",
+        "Superduplex_2507",
+        "2507",
+        "UNS S32750"
+      ],
+      "application_group": "naval",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 7800.0,
+      "typical_temp_range_c": [
+        20.0,
+        1150.0
+      ],
+      "notes": "Inox superduplex; solubilização para equilíbrio de fases. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Usar corte físico independente; não confiar apenas no software.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    },
+    {
+      "id": "Ti-6Al-4V",
+      "canonical_name": "Ti-6Al-4V",
+      "aliases": [
+        "Ti-6Al-4V",
+        "Ti6Al4V",
+        "Ti64",
+        "UNS R56400"
+      ],
+      "application_group": "aero_titanium",
+      "source_id": "repo-profiles-indicative",
+      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "nominal_density_kg_m3": 4430.0,
+      "typical_temp_range_c": [
+        20.0,
+        1000.0
+      ],
+      "notes": "Liga de titânio alfa-beta; recozimento e alívio de tensões. Proveniência indicativa; requer validação do usuário.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Liga de aplicação crítica: confirmar faixa e tempo em norma/AMS/fabricante.",
+        "Usar corte físico independente; validar o ciclo em amostra/teste controlado.",
+        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa2024_envelhecimento_t6",
+      "profile_id": "aa2024_envelhecimento_t6",
+      "profile_file": "aa2024_envelhecimento_t6.json",
+      "material_id": "AA_2024",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AA 2024 — Envelhecimento T6",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'aa2024_envelhecimento_t6.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa2024_solubilizacao",
+      "profile_id": "aa2024_solubilizacao",
+      "profile_file": "aa2024_solubilizacao.json",
+      "material_id": "AA_2024",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AA 2024 — Solubilização",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'aa2024_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+    },
+    {
+      "entry_id": "recozimento/estrutural_leve/aa5083_recozimento",
+      "profile_id": "aa5083_recozimento",
+      "profile_file": "aa5083_recozimento.json",
+      "material_id": "AA_5083",
+      "process_id": "recozimento",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AA 5083 — Recozimento pleno (O)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'aa5083_recozimento.json' do repositório classificado de forma indicativa em recozimento/estrutural_leve."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa6061_envelhecimento_t6",
+      "profile_id": "aa6061_envelhecimento_t6",
+      "profile_file": "aa6061_envelhecimento_t6.json",
+      "material_id": "AA_6061",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AA 6061 — Envelhecimento T6",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'aa6061_envelhecimento_t6.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa6061_solubilizacao",
+      "profile_id": "aa6061_solubilizacao",
+      "profile_file": "aa6061_solubilizacao.json",
+      "material_id": "AA_6061",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AA 6061 — Solubilização (T6)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'aa6061_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa7075_envelhecimento_t6",
+      "profile_id": "aa7075_envelhecimento_t6",
+      "profile_file": "aa7075_envelhecimento_t6.json",
+      "material_id": "AA_7075",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AA 7075 — Envelhecimento T6",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'aa7075_envelhecimento_t6.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa7075_solubilizacao",
+      "profile_id": "aa7075_solubilizacao",
+      "profile_file": "aa7075_solubilizacao.json",
+      "material_id": "AA_7075",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AA 7075 — Solubilização (T6)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'aa7075_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/resistencia_quente/alloy_a286_envelhecimento_718",
+      "profile_id": "alloy_a286_envelhecimento_718",
+      "profile_file": "alloy_a286_envelhecimento_718.json",
+      "material_id": "A286",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "resistencia_quente",
+      "profile_name": "A286 — Envelhecimento 718 °C (16 h)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'alloy_a286_envelhecimento_718.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/resistencia_quente."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/resistencia_quente/alloy_a286_solubilizacao",
+      "profile_id": "alloy_a286_solubilizacao",
+      "profile_file": "alloy_a286_solubilizacao.json",
+      "material_id": "A286",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "resistencia_quente",
+      "profile_name": "A286 — Solubilização (982 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'alloy_a286_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/resistencia_quente."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/c46400_alivio_tensoes",
+      "profile_id": "c46400_alivio_tensoes",
+      "profile_file": "c46400_alivio_tensoes.json",
+      "material_id": "C46400",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "C46400 (Latão naval) — Alívio de tensões (450 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'c46400_alivio_tensoes.json' do repositório classificado de forma indicativa em alivio_tensoes/estabilidade_dimensional."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/c70600_alivio_tensoes",
+      "profile_id": "c70600_alivio_tensoes",
+      "profile_file": "c70600_alivio_tensoes.json",
+      "material_id": "C70600",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "C70600 (CuNi 90/10) — Alívio de tensões (350 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'c70600_alivio_tensoes.json' do repositório classificado de forma indicativa em alivio_tensoes/estabilidade_dimensional."
+    },
+    {
+      "entry_id": "recozimento/usinabilidade/c70600_recozimento",
+      "profile_id": "c70600_recozimento",
+      "profile_file": "c70600_recozimento.json",
+      "material_id": "C70600",
+      "process_id": "recozimento",
+      "purpose_id": "usinabilidade",
+      "profile_name": "C70600 (CuNi 90/10) — Recozimento (775 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'c70600_recozimento.json' do repositório classificado de forma indicativa em recozimento/usinabilidade."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/c71500_alivio_tensoes",
+      "profile_id": "c71500_alivio_tensoes",
+      "profile_file": "c71500_alivio_tensoes.json",
+      "material_id": "C71500",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "C71500 (CuNi 70/30) — Alívio de tensões (350 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'c71500_alivio_tensoes.json' do repositório classificado de forma indicativa em alivio_tensoes/estabilidade_dimensional."
+    },
+    {
+      "entry_id": "recozimento/usinabilidade/c71500_recozimento",
+      "profile_id": "c71500_recozimento",
+      "profile_file": "c71500_recozimento.json",
+      "material_id": "C71500",
+      "process_id": "recozimento",
+      "purpose_id": "usinabilidade",
+      "profile_name": "C71500 (CuNi 70/30) — Recozimento (775 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'c71500_recozimento.json' do repositório classificado de forma indicativa em recozimento/usinabilidade."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/resistencia_corrosao/c95800_recozimento_estabilizacao",
+      "profile_id": "c95800_recozimento_estabilizacao",
+      "profile_file": "c95800_recozimento_estabilizacao.json",
+      "material_id": "C95800",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "resistencia_corrosao",
+      "profile_name": "C95800 (Bronze alumínio-níquel) — Recozimento de estabilização (675 °C, 6 h)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'c95800_recozimento_estabilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/resistencia_corrosao."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/d2_revenido_200",
+      "profile_id": "d2_revenido_200",
+      "profile_file": "d2_revenido_200.json",
+      "material_id": "AISI_D2",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "AISI D2 — Revenido 200 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'd2_revenido_200.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/d2_tempera_oleo_ar",
+      "profile_id": "d2_tempera_oleo_ar",
+      "profile_file": "d2_tempera_oleo_ar.json",
+      "material_id": "AISI_D2",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "AISI D2 — Têmpera (óleo/ar)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'd2_tempera_oleo_ar.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/resistencia_corrosao/duplex2205_solubilizacao",
+      "profile_id": "duplex2205_solubilizacao",
+      "profile_file": "duplex2205_solubilizacao.json",
+      "material_id": "Duplex_2205",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "resistencia_corrosao",
+      "profile_name": "Duplex 2205 — Solubilização (1050 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'duplex2205_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/resistencia_corrosao."
+    },
+    {
+      "entry_id": "tempera_revenimento/resistencia_quente/h13_revenido_550",
+      "profile_id": "h13_revenido_550",
+      "profile_file": "h13_revenido_550.json",
+      "material_id": "AISI_H13",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "resistencia_quente",
+      "profile_name": "AISI H13 — Revenido 550 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'h13_revenido_550.json' do repositório classificado de forma indicativa em tempera_revenimento/resistencia_quente."
+    },
+    {
+      "entry_id": "tempera_revenimento/resistencia_quente/h13_tempera_ar",
+      "profile_id": "h13_tempera_ar",
+      "profile_file": "h13_tempera_ar.json",
+      "material_id": "AISI_H13",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "resistencia_quente",
+      "profile_name": "AISI H13 — Têmpera (ar/óleo)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'h13_tempera_ar.json' do repositório classificado de forma indicativa em tempera_revenimento/resistencia_quente."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/hy100_revenido_615",
+      "profile_id": "hy100_revenido_615",
+      "profile_file": "hy100_revenido_615.json",
+      "material_id": "HY-100",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "HY-100 — Revenido 615 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'hy100_revenido_615.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/hy100_tempera_agua",
+      "profile_id": "hy100_tempera_agua",
+      "profile_file": "hy100_tempera_agua.json",
+      "material_id": "HY-100",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "HY-100 — Têmpera (água)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'hy100_tempera_agua.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/hy80_revenido_650",
+      "profile_id": "hy80_revenido_650",
+      "profile_file": "hy80_revenido_650.json",
+      "material_id": "HY-80",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "HY-80 — Revenido 650 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'hy80_revenido_650.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/hy80_tempera_agua",
+      "profile_id": "hy80_tempera_agua",
+      "profile_file": "hy80_tempera_agua.json",
+      "material_id": "HY-80",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "HY-80 — Têmpera (água)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'hy80_tempera_agua.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/resistencia_quente/inconel718_envelhecimento_duplo",
+      "profile_id": "inconel718_envelhecimento_duplo",
+      "profile_file": "inconel718_envelhecimento_duplo.json",
+      "material_id": "Inconel_718",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "resistencia_quente",
+      "profile_name": "Inconel 718 — Envelhecimento duplo (720/620 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'inconel718_envelhecimento_duplo.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/resistencia_quente."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/resistencia_quente/inconel718_solubilizacao",
+      "profile_id": "inconel718_solubilizacao",
+      "profile_file": "inconel718_solubilizacao.json",
+      "material_id": "Inconel_718",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "resistencia_quente",
+      "profile_name": "Inconel 718 — Solubilização (980 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'inconel718_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/resistencia_quente."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/monel400_alivio_tensoes",
+      "profile_id": "monel400_alivio_tensoes",
+      "profile_file": "monel400_alivio_tensoes.json",
+      "material_id": "Monel_400",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "Monel 400 — Alívio de tensões (600 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'monel400_alivio_tensoes.json' do repositório classificado de forma indicativa em alivio_tensoes/estabilidade_dimensional."
+    },
+    {
+      "entry_id": "recozimento/usinabilidade/monel400_recozimento",
+      "profile_id": "monel400_recozimento",
+      "profile_file": "monel400_recozimento.json",
+      "material_id": "Monel_400",
+      "process_id": "recozimento",
+      "purpose_id": "usinabilidade",
+      "profile_name": "Monel 400 — Recozimento (900 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'monel400_recozimento.json' do repositório classificado de forma indicativa em recozimento/usinabilidade."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/tenacidade_choque/monelk500_envelhecimento_595",
+      "profile_id": "monelk500_envelhecimento_595",
+      "profile_file": "monelk500_envelhecimento_595.json",
+      "material_id": "Monel_K-500",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "Monel K-500 — Envelhecimento 595 °C (16 h)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'monelk500_envelhecimento_595.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/tenacidade_choque."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/tenacidade_choque/monelk500_solubilizacao",
+      "profile_id": "monelk500_solubilizacao",
+      "profile_file": "monelk500_solubilizacao.json",
+      "material_id": "Monel_K-500",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "Monel K-500 — Solubilização (1000 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'monelk500_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/o1_revenido_180",
+      "profile_id": "o1_revenido_180",
+      "profile_file": "o1_revenido_180.json",
+      "material_id": "AISI_O1",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "AISI O1 — Revenido 180 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'o1_revenido_180.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/o1_tempera_oleo",
+      "profile_id": "o1_tempera_oleo",
+      "profile_file": "o1_tempera_oleo.json",
+      "material_id": "AISI_O1",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "AISI O1 — Têmpera (óleo)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'o1_tempera_oleo.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/desgaste_eixos/ph155_envelhecimento_h900",
+      "profile_id": "ph155_envelhecimento_h900",
+      "profile_file": "ph155_envelhecimento_h900.json",
+      "material_id": "15-5PH",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "15-5PH — Envelhecimento H900",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'ph155_envelhecimento_h900.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/desgaste_eixos."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/desgaste_eixos/ph155_solubilizacao",
+      "profile_id": "ph155_solubilizacao",
+      "profile_file": "ph155_solubilizacao.json",
+      "material_id": "15-5PH",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "15-5PH — Solubilização (Condição A)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'ph155_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/desgaste_eixos."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/desgaste_eixos/ph174_envelhecimento_h1025",
+      "profile_id": "ph174_envelhecimento_h1025",
+      "profile_file": "ph174_envelhecimento_h1025.json",
+      "material_id": "17-4PH",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "17-4PH — Envelhecimento H1025",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'ph174_envelhecimento_h1025.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/desgaste_eixos."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/desgaste_eixos/ph174_envelhecimento_h900",
+      "profile_id": "ph174_envelhecimento_h900",
+      "profile_file": "ph174_envelhecimento_h900.json",
+      "material_id": "17-4PH",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "17-4PH — Envelhecimento H900",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'ph174_envelhecimento_h900.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/desgaste_eixos."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/desgaste_eixos/ph174_solubilizacao",
+      "profile_id": "ph174_solubilizacao",
+      "profile_file": "ph174_solubilizacao.json",
+      "material_id": "17-4PH",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "17-4PH — Solubilização (Condição A)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'ph174_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/desgaste_eixos."
+    },
+    {
+      "entry_id": "cementacao_caixa/desgaste_eixos/sae1020_cementacao_caixa",
+      "profile_id": "sae1020_cementacao_caixa",
+      "profile_file": "sae1020_cementacao_caixa.json",
+      "material_id": "SAE_1020",
+      "process_id": "cementacao_caixa",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 1020 — Cementação em caixa (longo patamar)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae1020_cementacao_caixa.json' do repositório classificado de forma indicativa em cementacao_caixa/desgaste_eixos."
+    },
+    {
+      "entry_id": "cementacao_caixa/desgaste_eixos/sae1020_cementacao_caixa_ciclo_longo",
+      "profile_id": "sae1020_cementacao_caixa_ciclo_longo",
+      "profile_file": "sae1020_cementacao_caixa_ciclo_longo.json",
+      "material_id": "SAE_1020",
+      "process_id": "cementacao_caixa",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 1020 — Cementação em caixa (ciclo longo 24 h + têmpera e revenido)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae1020_cementacao_caixa_ciclo_longo.json' do repositório classificado de forma indicativa em cementacao_caixa/desgaste_eixos."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/sae1020_revenido_180",
+      "profile_id": "sae1020_revenido_180",
+      "profile_file": "sae1020_revenido_180.json",
+      "material_id": "SAE_1020",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "SAE 1020 — Revenido 180 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae1020_revenido_180.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/sae1020_tempera_agua",
+      "profile_id": "sae1020_tempera_agua",
+      "profile_file": "sae1020_tempera_agua.json",
+      "material_id": "SAE_1020",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "SAE 1020 — Têmpera (água)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae1020_tempera_agua.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/sae1045_revenido_500",
+      "profile_id": "sae1045_revenido_500",
+      "profile_file": "sae1045_revenido_500.json",
+      "material_id": "SAE_1045",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 1045 — Revenido 500 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae1045_revenido_500.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/sae1045_tempera_agua",
+      "profile_id": "sae1045_tempera_agua",
+      "profile_file": "sae1045_tempera_agua.json",
+      "material_id": "SAE_1045",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 1045 — Têmpera (água)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae1045_tempera_agua.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/sae4140_alivio_tensoes",
+      "profile_id": "sae4140_alivio_tensoes",
+      "profile_file": "sae4140_alivio_tensoes.json",
+      "material_id": "SAE_4140",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "SAE 4140 — Alívio de tensões",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae4140_alivio_tensoes.json' do repositório classificado de forma indicativa em alivio_tensoes/estabilidade_dimensional."
+    },
+    {
+      "entry_id": "normalizacao/usinabilidade/sae4140_normalizacao",
+      "profile_id": "sae4140_normalizacao",
+      "profile_file": "sae4140_normalizacao.json",
+      "material_id": "SAE_4140",
+      "process_id": "normalizacao",
+      "purpose_id": "usinabilidade",
+      "profile_name": "SAE 4140 — Normalização",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae4140_normalizacao.json' do repositório classificado de forma indicativa em normalizacao/usinabilidade."
+    },
+    {
+      "entry_id": "recozimento/usinabilidade/sae4140_recozimento",
+      "profile_id": "sae4140_recozimento",
+      "profile_file": "sae4140_recozimento.json",
+      "material_id": "SAE_4140",
+      "process_id": "recozimento",
+      "purpose_id": "usinabilidade",
+      "profile_name": "SAE 4140 — Recozimento",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae4140_recozimento.json' do repositório classificado de forma indicativa em recozimento/usinabilidade."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/sae4140_revenido_550",
+      "profile_id": "sae4140_revenido_550",
+      "profile_file": "sae4140_revenido_550.json",
+      "material_id": "SAE_4140",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 4140 — Revenido 550 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae4140_revenido_550.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
+      "profile_id": "sae4140_tempera_oleo",
+      "profile_file": "sae4140_tempera_oleo.json",
+      "material_id": "SAE_4140",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 4140 — Têmpera (óleo)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae4140_tempera_oleo.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo_eixo_escalonado",
+      "profile_id": "sae4140_tempera_oleo_eixo_escalonado",
+      "profile_file": "sae4140_tempera_oleo_eixo_escalonado.json",
+      "material_id": "SAE_4140",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 4140 — Têmpera (óleo) — eixo Ø50×300 escalonado",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae4140_tempera_oleo_eixo_escalonado.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/sae4340_revenido_450",
+      "profile_id": "sae4340_revenido_450",
+      "profile_file": "sae4340_revenido_450.json",
+      "material_id": "SAE_4340",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "SAE 4340 — Revenido 450 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae4340_revenido_450.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/sae4340_tempera_oleo",
+      "profile_id": "sae4340_tempera_oleo",
+      "profile_file": "sae4340_tempera_oleo.json",
+      "material_id": "SAE_4340",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "SAE 4340 — Têmpera (óleo)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae4340_tempera_oleo.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/sae5160_revenido_450",
+      "profile_id": "sae5160_revenido_450",
+      "profile_file": "sae5160_revenido_450.json",
+      "material_id": "SAE_5160",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "SAE 5160 — Revenido 450 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae5160_revenido_450.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/sae5160_tempera_oleo",
+      "profile_id": "sae5160_tempera_oleo",
+      "profile_file": "sae5160_tempera_oleo.json",
+      "material_id": "SAE_5160",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "SAE 5160 — Têmpera (óleo)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae5160_tempera_oleo.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/sae52100_revenido_170",
+      "profile_id": "sae52100_revenido_170",
+      "profile_file": "sae52100_revenido_170.json",
+      "material_id": "SAE_52100",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 52100 — Revenido 170 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae52100_revenido_170.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/sae52100_tempera_oleo",
+      "profile_id": "sae52100_tempera_oleo",
+      "profile_file": "sae52100_tempera_oleo.json",
+      "material_id": "SAE_52100",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "SAE 52100 — Têmpera (óleo)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'sae52100_tempera_oleo.json' do repositório classificado de forma indicativa em tempera_revenimento/desgaste_eixos."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/resistencia_corrosao/ss316l_solubilizacao",
+      "profile_id": "ss316l_solubilizacao",
+      "profile_file": "ss316l_solubilizacao.json",
+      "material_id": "316L",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "resistencia_corrosao",
+      "profile_name": "316L — Solubilização (1060 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'ss316l_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/resistencia_corrosao."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/steel300m_revenido_302",
+      "profile_id": "steel300m_revenido_302",
+      "profile_file": "steel300m_revenido_302.json",
+      "material_id": "300M",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "300M — Revenido 302 °C",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'steel300m_revenido_302.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "tempera_revenimento/tenacidade_choque/steel300m_tempera_oleo",
+      "profile_id": "steel300m_tempera_oleo",
+      "profile_file": "steel300m_tempera_oleo.json",
+      "material_id": "300M",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "300M — Têmpera (óleo)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'steel300m_tempera_oleo.json' do repositório classificado de forma indicativa em tempera_revenimento/tenacidade_choque."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/resistencia_corrosao/superduplex2507_solubilizacao",
+      "profile_id": "superduplex2507_solubilizacao",
+      "profile_file": "superduplex2507_solubilizacao.json",
+      "material_id": "Superduplex_2507",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "resistencia_corrosao",
+      "profile_name": "Superduplex 2507 — Solubilização (1080 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'superduplex2507_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/resistencia_corrosao."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/ti6al4v_alivio_tensoes",
+      "profile_id": "ti6al4v_alivio_tensoes",
+      "profile_file": "ti6al4v_alivio_tensoes.json",
+      "material_id": "Ti-6Al-4V",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "Ti-6Al-4V — Alívio de tensões (595 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'ti6al4v_alivio_tensoes.json' do repositório classificado de forma indicativa em alivio_tensoes/estabilidade_dimensional."
+    },
+    {
+      "entry_id": "recozimento/usinabilidade/ti6al4v_recozimento",
+      "profile_id": "ti6al4v_recozimento",
+      "profile_file": "ti6al4v_recozimento.json",
+      "material_id": "Ti-6Al-4V",
+      "process_id": "recozimento",
+      "purpose_id": "usinabilidade",
+      "profile_name": "Ti-6Al-4V — Recozimento (705 °C)",
+      "source_id": "repo-profiles-indicative",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Perfil 'ti6al4v_recozimento.json' do repositório classificado de forma indicativa em recozimento/usinabilidade."
+    }
+  ]
+}

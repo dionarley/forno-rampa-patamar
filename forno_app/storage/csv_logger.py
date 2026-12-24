@@ -154,11 +154,17 @@ class CsvLogger:
         return self.metadata_path
 
     def _write_document(self) -> None:
-        document = {
+        last_cycle = self._cycles[-1] if self._cycles else {}
+        document: dict[str, Any] = {
             "schema_version": 1,
             "csv_file": self.path.name,
-            "cycles": self._cycles,
         }
+        # Cabeçalho da sessão: ecoa os identificadores de rastreabilidade do
+        # ciclo mais recente (perfis legados/sem catálogo ficam sem as chaves).
+        for key in ("profile_id", "source_ref", "catalog_version"):
+            if isinstance(last_cycle, dict) and last_cycle.get(key) is not None:
+                document[key] = last_cycle[key]
+        document["cycles"] = self._cycles
         tmp = self.metadata_path.with_name(self.metadata_path.name + ".tmp")
         with open(tmp, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(document, ensure_ascii=False, indent=2))

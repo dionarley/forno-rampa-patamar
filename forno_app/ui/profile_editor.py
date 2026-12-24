@@ -668,6 +668,9 @@ class ProfileEditorWidget(QWidget):
             scaling_policy=copy.deepcopy(self._scaling_policy) if self._scaling_policy is not None else ScalingPolicy(),
             gain_profiles=copy.deepcopy(self._gain_profiles),
             carburizing=copy.deepcopy(self._carburizing),
+            taxonomy_path=getattr(self, "_taxonomy_path", None),
+            catalog_version=getattr(self, "_catalog_version", None),
+            data_source_ref=getattr(self, "_data_source_ref", None),
         )
         if validate:
             errors = profile.validate()
@@ -680,6 +683,9 @@ class ProfileEditorWidget(QWidget):
         self._scaling_policy = copy.deepcopy(profile.scaling_policy) if profile.scaling_policy is not None else ScalingPolicy()
         self._gain_profiles = copy.deepcopy(list(profile.gain_profiles or []))
         self._carburizing = copy.deepcopy(getattr(profile, "carburizing", None))
+        self._taxonomy_path = getattr(profile, "taxonomy_path", None)
+        self._catalog_version = getattr(profile, "catalog_version", None)
+        self._data_source_ref = getattr(profile, "data_source_ref", None)
         self._loading = True
         try:
             self.name_edit.setText(profile.name)

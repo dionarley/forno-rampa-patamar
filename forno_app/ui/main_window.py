@@ -44,6 +44,7 @@ from ..core.carburizing import (
     DEFAULT_PREFLIGHT_ITEMS,
     estimate_profile_case_depth_mm,
 )
+from ..core.catalog import CatalogError, OpenCatalog, default_catalog
 from ..core.engine import EngineConfig, TelemetrySample
 from ..core.geometry import (
     CAD_SOURCE_LABELS_PT,
@@ -69,6 +70,7 @@ from ..core.profile_scaler import (
 from ..core.process_sheet import build_process_sheet
 from ..core.safety import SafetyConfig
 from ..core.state_machine import STATE_LABELS_PT, FurnaceState
+from ..core.taxonomy import PieceState, build_taxonomy_tree
 from ..io.cad_loader import (
     CAD_FILE_FILTER,
     CadLoadError,
@@ -104,6 +106,7 @@ from ..storage.report_store import (
 )
 from ..storage.state_store import StateStore
 from .audio_alerts import ALERT_STANDARDS_PT, PATTERNS, AudioAlertPlayer
+from .catalog_widgets import CatalogTreeWidget, GuidedProfileSelector
 from .signal_leds import SignalLedWidget
 from .cad_preview import CadPreviewWidget
 from .cad_worker import CadLoadWorker
@@ -202,6 +205,9 @@ class MainWindow(QMainWindow):
         # Catálogo completo de perfis (para filtrar por material / material+peça).
         self._profile_catalog: list[dict[str, Any]] = []
         self._populating_profiles = False
+        # Catálogo aberto/taxonomia (carregado sob demanda do dataset local).
+        self._open_catalog_loaded = False
+        self._open_catalog_obj: OpenCatalog | None = None
         # Cementação em caixa: pré-voo, retomada pendente e espaço em disco.
         self._preflight_checks: list[QCheckBox] = []
         self._preflight_items_key: tuple[str, ...] | None = None
@@ -1108,6 +1114,23 @@ class MainWindow(QMainWindow):
         )
         self.overview_material_label.setStyleSheet("color: #334155; font-size: 12px;")
         material_layout.addWidget(self.overview_material_label)
+        self.overview_provenance_badge = QLabel("")
+        self.overview_provenance_badge.setWordWrap(True)
+        self.overview_provenance_badge.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.overview_provenance_badge.setStyleSheet(
+            "color: #0b7285; font-size: 11px; font-weight: 600;"
+        )
+        material_layout.addWidget(self.overview_provenance_badge)
+        self.overview_safety_label = QLabel("")
+        self.overview_safety_label.setWordWrap(True)
+        self.overview_safety_label.setTextFormat(Qt.TextFormat.RichText)
+        self.overview_safety_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.overview_safety_label.setStyleSheet("color: #9c36b5; font-size: 11px;")
+        material_layout.addWidget(self.overview_safety_label)
         summary_grid.addWidget(material_box, 0, 0)
 
         process_box = QGroupBox("Processo selecionado")
@@ -1160,7 +1183,31 @@ class MainWindow(QMainWindow):
         profile_tools_buttons.addWidget(self.profile_edit_btn)
         profile_tools_buttons.addStretch(1)
         profile_tools_layout.addLayout(profile_tools_buttons, 2, 0, 1, 2)
+        self.guided_profile_selector = GuidedProfileSelector()
+        self.guided_profile_selector.applyRequested.connect(self._on_guided_apply_requested)
+        profile_tools_layout.addWidget(self.guided_profile_selector, 3, 0, 1, 2)
         overview_layout.addWidget(self.section_profile_selection)
+
+        # Catálogo em árvore: Processo → Finalidade → Liga/Perfil (busca e duplo clique).
+        catalog_tree_layout = QVBoxLayout()
+        self.catalog_tree = CatalogTreeWidget()
+        self.catalog_tree.profileActivated.connect(self._on_tree_profile_activated)
+        self.catalog_tree.applyRequested.connect(self._on_tree_apply_requested)
+        self.catalog_tree.openInEditorRequested.connect(self._on_tree_open_editor_requested)
+        self.catalog_tree.materialActivated.connect(self._on_tree_material_activated)
+        catalog_tree_layout.addWidget(self.catalog_tree)
+        self.section_catalog_tree = CollapsibleSection(
+            "Catálogo em árvore (processo → finalidade → liga/perfil)",
+            layout=catalog_tree_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="catalog_tree_overview",
+        )
+        self.section_catalog_tree.setToolTip(
+            "Navegue pelos três níveis do catálogo aberto; a busca e a compatibilidade "
+            "com a peça atual são indicativas e não bloqueiam a inspeção."
+        )
+        overview_layout.addWidget(self.section_catalog_tree)
 
         preview_box = QGroupBox("Preview geral do ciclo")
         preview_layout = QVBoxLayout(preview_box)
@@ -1617,6 +1664,266 @@ class MainWindow(QMainWindow):
         self.worker.signalChanged.connect(self._on_signal_changed)
         self.editor.profileSaved.connect(self._on_profile_saved)
 
+    # ---- catálogo aberto / taxonomia ------------------------------------------
+    def _get_open_catalog(self) -> OpenCatalog | None:
+        if not getattr(self, "_open_catalog_loaded", False):
+            self._open_catalog_loaded = True
+            try:
+                self._open_catalog_obj = default_catalog()
+            except (CatalogError, OSError, ValueError):
+                self._open_catalog_obj = None
+        return self._open_catalog_obj
+
+    def _catalog_profile_map(self) -> dict[str, Profile]:
+        result: dict[str, Profile] = {}
+        for item in getattr(self, "_profile_catalog", []):
+            filename = str(item.get("filename") or "")
+            profile = item.get("profile")
+            if filename and isinstance(profile, Profile):
+                result[filename] = profile
+        return result
+
+    def _current_profile_file(self) -> str | None:
+        if not hasattr(self, "profile_combo"):
+            return None
+        data = self.profile_combo.currentData()
+        if isinstance(data, Path):
+            return data.name
+        if isinstance(data, Profile):
+            for item in getattr(self, "_profile_catalog", []):
+                if item.get("name") == data.name and item.get("filename"):
+                    return str(item["filename"])
+        return None
+
+    def _current_hardware_t_max_c(self) -> float | None:
+        if not hasattr(self, "hardware_profile_combo"):
+            return None
+        try:
+            prof = self._current_driver_profile()
+            if prof is None:
+                return None
+            role = self._selected_role() if hasattr(self, "hardware_role_combo") else None
+            caps = prof.capabilities(role=role)
+            return float(caps.range_max_c)
+        except Exception:
+            return None
+
+    def _current_piece_state(self) -> PieceState:
+        material = self._current_material() if hasattr(self, "geom_material_combo") else None
+        t_max = self._current_hardware_t_max_c()
+        spec = None
+        try:
+            spec = self._panel_workpiece()
+        except Exception:
+            spec = None
+        if spec is None:
+            return PieceState(t_max_c=t_max, material_liga=material)
+        return PieceState.from_workpiece(spec, t_max_c=t_max)
+
+    def _sync_guided_selector_to_profile(self, profile_file: str) -> None:
+        """Posiciona o seletor guiado no caminho do perfil atualmente carregado."""
+        if not hasattr(self, "guided_profile_selector"):
+            return
+        catalog = self._get_open_catalog()
+        self.guided_profile_selector.set_catalog(
+            catalog,
+            self._catalog_profile_map(),
+            self._current_piece_state(),
+            selected_profile_file=profile_file,
+        )
+
+    def _refresh_catalog_ui(self, *, rebuild: bool = True) -> None:
+        """Atualiza seletor guiado e árvore com o estado atual da peça/hardware."""
+        catalog = self._get_open_catalog()
+        profiles = self._catalog_profile_map()
+        piece = self._current_piece_state()
+        selected_file = self._current_profile_file()
+        if hasattr(self, "guided_profile_selector"):
+            if rebuild:
+                self.guided_profile_selector.set_catalog(
+                    catalog,
+                    profiles,
+                    piece,
+                    selected_profile_file=selected_file,
+                )
+            else:
+                self.guided_profile_selector.update_piece(profiles, piece)
+        if hasattr(self, "catalog_tree"):
+            if rebuild:
+                tree = (
+                    build_taxonomy_tree(
+                        catalog,
+                        profiles,
+                        piece=piece,
+                        selected_profile_file=selected_file,
+                    )
+                    if catalog is not None
+                    else None
+                )
+                self.catalog_tree.set_tree(
+                    tree,
+                    profiles=profiles,
+                    selected_profile_file=selected_file,
+                )
+            else:
+                self.catalog_tree.update_compatibility(profiles, piece)
+        if hasattr(self, "overview_provenance_badge"):
+            self._render_overview_material(
+                self.current_profile() if hasattr(self, "profile_combo") else None
+            )
+
+    def _refresh_catalog_piece_state(self) -> None:
+        """Atualiza apenas a compatibilidade sinalizada (sem reconstruir a árvore)."""
+        if not hasattr(self, "catalog_tree") or not hasattr(self, "guided_profile_selector"):
+            return
+        if self._get_open_catalog() is None:
+            return
+        profiles = self._catalog_profile_map()
+        piece = self._current_piece_state()
+        self.guided_profile_selector.update_piece(profiles, piece)
+        self.catalog_tree.update_compatibility(profiles, piece)
+        if hasattr(self, "overview_provenance_badge"):
+            self._render_overview_material(
+                self.current_profile() if hasattr(self, "profile_combo") else None
+            )
+
+    def _catalog_item_for(
+        self, profile_file: str = "", profile_name: str = ""
+    ) -> dict[str, Any] | None:
+        for item in getattr(self, "_profile_catalog", []):
+            if profile_file and str(item.get("filename") or "") == profile_file:
+                return item
+        if profile_name:
+            for item in getattr(self, "_profile_catalog", []):
+                if str(item.get("name") or "") == profile_name:
+                    return item
+        return None
+
+    def _activate_catalog_profile(
+        self,
+        profile_file: str,
+        profile_name: str = "",
+        *,
+        enable_scaling: bool = False,
+    ) -> bool:
+        """Carrega um perfil do catálogo/árvore no seletor principal.
+
+        ``enable_scaling=True`` é usado pelo botão "Aplicar ao perfil e
+        escalonamento" e pelo atalho equivalente da árvore; o duplo clique usa
+        o carregamento normal do perfil.
+        """
+        item = self._catalog_item_for(profile_file, profile_name)
+        if item is None or not isinstance(item.get("profile"), Profile):
+            self.statusBar().showMessage(
+                f"Perfil do catálogo não encontrado: {profile_file or profile_name}", 6000
+            )
+            return False
+        catalog = self._get_open_catalog()
+        entry = None
+        if catalog is not None:
+            entry = catalog.entry_for_profile_file(profile_file)
+            if entry is None and profile_name:
+                entry = catalog.entry_for_profile_name(profile_name)
+        material = catalog.material(entry.material_id) if (catalog and entry) else None
+        if material is not None:
+            self._loading_geometry = True
+            try:
+                self._set_material(material.id)
+                if abs(float(self.geom_density_spin.value()) - material.nominal_density_kg_m3) > 0.5:
+                    self.geom_density_spin.setValue(float(material.nominal_density_kg_m3))
+                self._sync_material_buttons()
+            finally:
+                self._loading_geometry = False
+        method = self._profile_selection_method()
+        if method != "all" and not self._profile_matches_material(
+            item["profile"], self._current_material()
+        ):
+            # Mantém o fallback disponível e garante que o perfil escolhido
+            # apareça no combo mesmo fora do filtro atual.
+            self._loading_geometry = True
+            try:
+                self.profile_method_all_radio.setChecked(True)
+            finally:
+                self._loading_geometry = False
+        self._populate_profile_combo(select_name=str(item["name"]), keep_current=False)
+        target_index = -1
+        target_path = item.get("data")
+        target_name = str(item["name"])
+        for idx in range(self.profile_combo.count()):
+            data = self.profile_combo.itemData(idx)
+            if isinstance(data, Profile) and data.name == target_name:
+                target_index = idx
+                break
+            if isinstance(data, Path) and target_path is not None and data == target_path:
+                target_index = idx
+                break
+        if target_index < 0 and self._profile_selection_method() != "all":
+            self._loading_geometry = True
+            try:
+                self.profile_method_all_radio.setChecked(True)
+            finally:
+                self._loading_geometry = False
+            self._populate_profile_combo(select_name=target_name, keep_current=False)
+            for idx in range(self.profile_combo.count()):
+                data = self.profile_combo.itemData(idx)
+                if isinstance(data, Profile) and data.name == target_name:
+                    target_index = idx
+                    break
+                if isinstance(data, Path) and target_path is not None and data == target_path:
+                    target_index = idx
+                    break
+        if target_index < 0:
+            self.statusBar().showMessage(
+                f"Perfil do catálogo não está disponível no seletor: {target_name}", 6000
+            )
+            return False
+        self.profile_combo.setCurrentIndex(target_index)
+        self._on_profile_selected(target_index)
+        selected = self.current_profile()
+        if enable_scaling:
+            self._loading_geometry = True
+            try:
+                if not self.geom_scale_check.isChecked():
+                    self.geom_scale_check.setChecked(True)
+            finally:
+                self._loading_geometry = False
+            self._update_geometry_preview(selected)
+        if selected is not None:
+            self.statusBar().showMessage(
+                f"Perfil do catálogo carregado: {selected.name}"
+                + (" (escalonamento ativo)" if enable_scaling else ""),
+                5000,
+            )
+        return True
+
+    @Slot(str, str)
+    def _on_guided_apply_requested(self, profile_file: str, profile_name: str) -> None:
+        self._activate_catalog_profile(profile_file, profile_name, enable_scaling=True)
+
+    @Slot(str, str)
+    def _on_tree_profile_activated(self, profile_file: str, profile_name: str) -> None:
+        self._activate_catalog_profile(profile_file, profile_name, enable_scaling=False)
+
+    @Slot(str, str)
+    def _on_tree_apply_requested(self, profile_file: str, profile_name: str) -> None:
+        self._activate_catalog_profile(profile_file, profile_name, enable_scaling=True)
+
+    @Slot(str, str)
+    def _on_tree_open_editor_requested(self, profile_file: str, profile_name: str) -> None:
+        if self._activate_catalog_profile(profile_file, profile_name, enable_scaling=False):
+            self._on_edit_selected_profile()
+
+    @Slot(str)
+    def _on_tree_material_activated(self, material_id: str) -> None:
+        # Reaproveita o atalho de liga já existente (mesmo modelo de aplicação).
+        self._on_material_shortcut(str(material_id))
+        catalog = self._get_open_catalog()
+        material = catalog.resolve_material(material_id) if catalog is not None else None
+        if material is not None:
+            self.statusBar().showMessage(
+                f"Liga do catálogo: {material.id} — {material.provenance_badge_pt}", 5000
+            )
+
     # ---- manipulação de perfis -------------------------------------------------
     def _load_profiles(self, select_name: str | None = None) -> None:
         if not isinstance(select_name, str):
@@ -1666,6 +1973,7 @@ class MainWindow(QMainWindow):
         finally:
             self._just_loaded = False
         self._on_profile_selected(self.profile_combo.currentIndex())
+        self._refresh_catalog_ui(rebuild=True)
 
     # ---- método de seleção de perfil (todos / material / material+peça) -------
     def _profile_selection_method(self) -> str:
@@ -2849,6 +3157,7 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "geom_preview_label"):
             return
         self._sync_material_buttons()
+        self._refresh_catalog_piece_state()
         if profile is None:
             profile = self.current_profile()
         if profile is None:
@@ -3025,6 +3334,55 @@ class MainWindow(QMainWindow):
             lines.append("<span style='color:#64748b;'>Perfil selecionado:</span> nenhum")
         self.overview_material_label.setText("<br>".join(lines))
 
+        # Badge de proveniência/licença do catálogo aberto junto à densidade
+        # nominal e avisos de segurança/validação do dado indicativo.
+        catalog = self._get_open_catalog()
+        catalog_material = catalog.resolve_material(material) if catalog is not None else None
+        if catalog is not None and catalog_material is not None:
+            badge = (
+                f"🏷 {catalog_material.canonical_name} ({catalog_material.id}) · "
+                f"Dado aberto {catalog.catalog_version} · "
+                f"{catalog_material.provenance_badge_pt} · "
+                f"{catalog_material.standard_ref}"
+            )
+            self.overview_provenance_badge.setText(badge)
+            self.overview_provenance_badge.setToolTip(
+                f"Fonte: {catalog_material.source_name}\n"
+                f"Referência: {catalog_material.standard_ref}\n"
+                f"Licença: {catalog_material.license}\n"
+                f"Registro: {catalog.data_source_ref}\n"
+                f"Notas: {catalog_material.notes}"
+            )
+            warnings = list(catalog_material.safety_warnings)
+            if profile is not None and profile.max_temp_c > catalog_material.temp_max_c:
+                warnings.insert(
+                    0,
+                    f"T_máx do perfil {profile.max_temp_c:g} °C acima da faixa típica "
+                    f"indicativa da liga ({catalog_material.temp_min_c:g}–"
+                    f"{catalog_material.temp_max_c:g} °C).",
+                )
+            if catalog_material.is_indicative or catalog_material.requires_user_validation:
+                warnings.append(
+                    "Valores indicativos do catálogo aberto: requer validação do usuário "
+                    "em norma/fabricante antes do uso."
+                )
+            self.overview_safety_label.setText(
+                "<b>⚠ Segurança / validação:</b><br>"
+                + "<br>".join(f"• {html_escape(w)}" for w in warnings)
+            )
+            self.overview_safety_label.setVisible(bool(warnings))
+        else:
+            self.overview_provenance_badge.setText(
+                "Fora do catálogo aberto — liga/perfil personalizado sem proveniência catalogada."
+            )
+            self.overview_provenance_badge.setToolTip("")
+            self.overview_safety_label.setText(
+                "<b>⚠ Segurança / validação:</b><br>"
+                "• Confirme densidade, faixa térmica e processo em norma/fabricante "
+                "antes de usar; não há dados de catálogo para esta liga."
+            )
+            self.overview_safety_label.setVisible(True)
+
     def _render_overview_process(self, profile: Profile | None) -> None:
         """Descrição/normas e avisos do processo selecionado no viewport."""
         if not hasattr(self, "overview_description_label"):
@@ -3088,6 +3446,11 @@ class MainWindow(QMainWindow):
         self._render_profile_summary(profile)
         self.plot.set_profile(profile)
         self._render_carburizing_panel(profile)
+        selected_file = self._current_profile_file()
+        if selected_file and hasattr(self, "catalog_tree"):
+            self.catalog_tree.select_profile_file(selected_file)
+        if selected_file:
+            self._sync_guided_selector_to_profile(selected_file)
 
     def _render_profile_summary(self, profile: Profile) -> None:
         parts = [
@@ -3187,6 +3550,7 @@ class MainWindow(QMainWindow):
         if idx >= 0:
             self.hardware_role_combo.setCurrentIndex(idx)
         self.hardware_role_combo.blockSignals(False)
+        self._refresh_catalog_piece_state()
         if getattr(self, "_connected", False):
             self._refresh_hardware_field_states()
             return

@@ -36,7 +36,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 | Módulo | Responsabilidade |
 |---|---|
 | `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais e a classificação das ligas por aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) usada para agrupar combo e atalhos da UI. |
-| `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()`. |
+| `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()` e metadados opcionais do catálogo (`taxonomy_path`, `catalog_version`, `data_source_ref`) só serializados quando presentes. |
+| `catalog.py` | Catálogo aberto local/versionado (`data/alloys_open/catalog.json`, schema `1`, versão `2026.12-open.1`): `OpenCatalog`, `load_catalog()`, `default_catalog()`, proveniência explícita por liga (`source_name`, `standard_ref`, `license`, densidade nominal, faixa térmica típica, notas, `is_indicative`, `requires_user_validation`, avisos), resolução normalizada de IDs/aliases, `data_source_ref`, validação sem rede (`validate_catalog_data()`/`validate_catalog_dataset()`) e helpers de agrupamento. Todo o dataset inicial é indicativo. |
+| `taxonomy.py` | `PieceState`, `Compatibility`, `check_compatibility()` (sinaliza `t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga`, `secao_exige_oleo`, `massa_fora_faixas_ganhos`, `massa_distante_referencia` sem bloquear), `build_taxonomy_tree()` (Processo → Finalidade → Liga/Perfil; ramos sem perfis omitidos; personalizados em `Outros / não classificados`) e `guided_options()` para as quatro etapas do seletor. |
 | `signaling.py` | Lógica pura de sinalização física: `SignalCommand(mode, buzzer, beacon)` com LEDs derivados por prioridade (`led_red`/`led_amber`/`led_green`, `bitmask()` para o registro Modbus, `to_wire()` para o comando JSON `signal`), `signal_for_alert()`, `silence_signal()` (mantém LED + baliza em perigo/aviso, desliga só o buzzer), modos silenciosos `run` (verde em `RAMP`/`SOAK`/`COOL`/`DONE` mantido) e `hold` (laranja em `HOLD` sem alarme) e `automatic_signal_for_sample()` (`FAULT:*` → danger, `GUARD:*` → warning, `DONE` com `profile_complete` → notice, execução normal → run). Sem Qt, relógio ou hardware. |
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque, tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e recalcula `soak_duration_s` ao escalonar. |
 | `carburizing.py` | Domínio de cementação em caixa: `CarburizingConfig`, `SoakStrategy` (`strict_soak`/`accumulated_soak`), `GuardAction` (`LOG_ONLY`/`NOTIFY_AUDIO_CMD`/`HOLD_SOAK`/`FAULT`), `CarburizingSupervisor` multiponto (`PV_controle` × `PV_aux`/carga: desvio, `delta_t_max`, atraso de sensor, runaway `dPV/dt`), mapeamento para `FaultCode`, estimativa indicativa de camada (`d ∝ √t` + Arrhenius) e checklist de pré-voo. |
@@ -47,7 +49,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 | `pid.py` | `PIDGains` e `PIDController`: PID posicional, derivada na medição com filtro de 1ª ordem (`τ = 10 s`), anti-windup condicional, saída 0–100 %; `restore(integral, prev_measurement)` para retomada sem *kick*. |
 | `ssr.py` | `TimeProportioner`: janela 1–5 s, liga o SSR nos primeiros `duty% × janela` segundos, quantização ao passo de amostragem com transporte de erro. |
 | `safety.py` | `SafetyMonitor`, `SafetyConfig` (com `scaled_for_mass()` para limites de sensor/runaway proporcionais à inércia), `FaultCode`, `SensorReading` e `FAULT_DESCRIPTIONS_PT`. Falhas com latch até `reset()`. |
-| `engine.py` | `ControlEngine`: integra runner, PID, SSR, segurança e `CarburizingSupervisor`; aplica perfil escalado, ganhos por carga e limites de segurança por massa no `start()` sem alterar o perfil-base; `compute_profile_hash()` (SHA-256 do `profile.to_dict()` canônico), `start(..., box_seal_ack)`, `restore_from_snapshot(..., restart_segment, box_seal_ack)`, `finish_cycle()` (conclusão manual → `DONE`, amostra final), `abort()` (→ `IDLE`, amostra terminal), `process_checkpoint`; `effective_config_dict()`, `cycle_metadata()`; override manual; snapshot/restauração; `TelemetrySample` com `guard_action`/`alarm_codes`/`hold_reason`/`soak_*`/`audio_alert`. |
+| `engine.py` | `ControlEngine`: integra runner, PID, SSR, segurança e `CarburizingSupervisor`; aplica perfil escalado, ganhos por carga e limites de segurança por massa no `start()` sem alterar o perfil-base; `compute_profile_hash()` (SHA-256 do `profile.to_dict()` canônico), `catalog_reference_for_profile()` (`profile_id`/`source_ref`/`taxonomy_path`/`catalog_version` a partir dos metadados do perfil ou do catálogo local), `start(..., box_seal_ack)`, `restore_from_snapshot(..., restart_segment, box_seal_ack)`, `finish_cycle()` (conclusão manual → `DONE`, amostra final), `abort()` (→ `IDLE`, amostra terminal), `process_checkpoint`; `effective_config_dict()`, `cycle_metadata()` (inclui `profile_id`, `source_ref`, `catalog_version` e metadados no bloco `profile`); override manual; snapshot/restauração; `TelemetrySample` com `guard_action`/`alarm_codes`/`hold_reason`/`soak_*`/`audio_alert`. |
 
 ### `io/`
 
@@ -132,6 +134,8 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   encerra o ciclo em `finalize_cycle()` (atualiza a última entrada com `finished_at`,
   `outcome`, `final_state`, `final_elapsed_s`, `final_pv_c`, `final_sp_c` e
   `fault_code`, sem criar novo ciclo).
+  O cabeçalho do sidecar ecoa `profile_id`, `source_ref` e `catalog_version` do ciclo
+  mais recente (quando presentes), mantendo o CSV com 8 colunas fixas.
   Rotação opcional por tamanho (`max_bytes`, padrão do worker 5 MB): o arquivo ativo é
   renomeado para `<stem>.rotNNNN.csv` e um novo arquivo com cabeçalho é aberto em modo
   append, sem descartar linhas nem bloquear o laço; um thread daemon copia os metadados
@@ -146,7 +150,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   limpeza do temporário em falha). Cancelar ou falhar na leitura/análise não grava
   nada.
 - `profile_store.py`: repositório de perfis com escrita atômica (`tmp` + `fsync` +
-  `os.replace`), importação/exportação.
+  `os.replace`), importação/exportação; preserva os metadados opcionais do catálogo.
 - `state_store.py`: snapshot atômico da sessão e `load_interrupted()` (snapshot com
   estado ativo e perfil presente).
 
@@ -191,6 +195,15 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   painel é ocultada e os cartões de material/processo empilham; ao remover o CAD, os
   campos manuais anteriores (snapshot) são restaurados; ligas conhecidas atualizam a
   densidade sugerida, sem sobrescrever valores explícitos do JSON.
+- `catalog_widgets.py`: `GuidedProfileSelector` (quatro etapas encadeadas
+  `Finalidade → Processo → Liga → Perfil recomendado`, aviso de proveniência,
+  compatibilidade da peça e botão **Aplicar ao perfil e escalonamento**) e
+  `CatalogTreeWidget` (`QTreeWidget` de três níveis com busca textual sem acento,
+  expansão por processo, cor/estado de compatibilidade, duplo clique para carregar e
+  menu contextual com carregar, aplicar + escalonamento, abrir no editor e usar liga).
+  Ambos consomem apenas `core/catalog.py`/`core/taxonomy.py` locais, sem rede, e são
+  integrados à **Visão geral** de `main_window.py`; o cartão de material exibe badge
+  de origem/licença e avisos de segurança.
 - `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread
   da UI; para 2D sem extrusão emite `inspected` (aguarda o campo de extrusão), senão
   `loaded` com `CadLoadResult` ou `failed` com a mensagem de erro.

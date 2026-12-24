@@ -80,6 +80,7 @@ completo em `profiles/sae1020_cementacao_caixa_ciclo_longo.json`).
 | `workpiece` | object ou null | — | Opcional. Ver bloco `workpiece` abaixo. Obrigatório quando `scaling_policy.enabled = true`. |
 | `scaling_policy` | object ou null | — | Opcional. Política de escalonamento (padrão desativada). |
 | `gain_profiles` | array | — | Opcional. Faixas de ganho PID/SSR por massa/liga/geometria; se vazio, o motor usa as faixas padrão internas. |
+| `taxonomy_path`, `catalog_version`, `data_source_ref` | string/null | — | Opcionais (somente metadados do catálogo aberto). Só são serializados quando não vazios; perfis legados sem essas chaves continuam válidos e idênticos no roundtrip. `data_source_ref` tem o formato `data/alloys_open/catalog.json#<entry_id>`. |
 | `segments[].controlled_cooling` | bool | — | Permitido no **último segmento** ou em segmento intermediário quando o perfil tem `carburizing` (ex.: resfriamento em caixa antes do reaquecimento para têmpera). |
 | `segments[].cooling_rate_c_h` | number | °C/h | Usado quando `controlled_cooling=true`: `0 < taxa ≤ 6000`. |
 | `segments[].cooling_end_c` | number | °C | Se controlado: `20 ≤ cooling_end_c < target_c`. Se natural: `20 ≤ cooling_end_c ≤ 1200`. |
@@ -252,11 +253,26 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
 {
   "schema_version": 1,
   "csv_file": "forno_20261221_002115.csv",
+  "profile_id": "sae4140_tempera_oleo",
+  "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
+  "catalog_version": "2026.12-open.1",
   "cycles": [
     {
       "timestamp_iso": "2026-12-21T00:21:15.538-03:00",
       "controller_version": "0.1.0",
-      "profile": {"name": "…", "material": "SAE 4140", "schema_version": 2, "max_temp_c": 1000.0},
+      "profile_id": "sae4140_tempera_oleo",
+      "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
+      "catalog_version": "2026.12-open.1",
+      "profile": {
+        "name": "…",
+        "material": "SAE 4140",
+        "schema_version": 2,
+        "max_temp_c": 1000.0,
+        "profile_id": "sae4140_tempera_oleo",
+        "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
+        "taxonomy_path": "Têmpera e revenimento > Resistência ao desgaste / eixos > SAE 4140 (SAE_4140)",
+        "catalog_version": "2026.12-open.1"
+      },
       "workpiece": {"geometria": "cilindro_solido", "massa_kg": 4.624032, "secao_critica_in": 0.984252, "...": "..."},
       "scaling": {"policy_enabled": true, "adjusted_segments": [0, 1], "changed_diffs": ["..."], "warnings": ["..."], "total_duration_s": 29572.1},
       "effective_profile": {"schema_version": 2, "segments": ["..."]},
@@ -276,7 +292,11 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
 }
 ```
 
-Cada novo ciclo no mesmo CSV acrescenta uma entrada em `cycles`. `profile_hash` é o
+Cada novo ciclo no mesmo CSV acrescenta uma entrada em `cycles`; o cabeçalho do
+documento (`profile_id`, `source_ref`, `catalog_version`) ecoa o ciclo mais recente.
+`profile_id` e `source_ref` vêm dos metadados opcionais do perfil ou do catálogo
+aberto local (`catalog_reference_for_profile()`; perfis sem correspondência usam o
+próprio nome como `profile_id`, sem `source_ref`). `profile_hash` é o
 SHA-256 do `profile.to_dict()` canônico (mesma base usada no checkpoint de sessão);
 `carburizing.enabled` é `false` em perfis comuns.
 
