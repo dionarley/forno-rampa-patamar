@@ -1,0 +1,301 @@
+# Uso, instalação e estrutura do repositório
+
+Voltar ao [README](../README.md).
+
+## Capturas de tela
+
+As imagens abaixo estão em [`img/`](img/) e foram capturadas da aplicação real em
+modo offscreen, com o simulador embutido e diretório de logs temporário:
+
+| Visão geral | Telemetria ao vivo |
+|---|---|
+| <img src="img/01-visao-geral.png" alt="Visão geral com cartões de material, processo e preview do ciclo" width="480"> | <img src="img/05-telemetria.png" alt="Telemetria ao vivo com PV, SP, duty e gráfico" width="480"> |
+| **Cementação em caixa (pré-voo contextual)** | **Configuração de bancada** |
+| <img src="img/02-cementacao.png" alt="Pré-voo de cementação no topo da Visão geral" width="480"> | <img src="img/03-configuracao.png" alt="Aba Configuração com conexão, PID, override manual e logs" width="480"> |
+| **Editor de perfis** | **Bancada de beep e sinalizadores** |
+| <img src="img/04-editor-perfis.png" alt="Editor de perfis com tabela de segmentos e prévia" width="480"> | <img src="img/06-bancada-sinalizadores.png" alt="Diálogo de teste de beep, LEDs, baliza e buzzer" width="480"> |
+
+## Estrutura do repositório
+
+```text
+forno-rampa-patamar/
+├── forno_app/
+│   ├── core/                  # sem Qt: regras de controle e segurança
+│   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, massa térmica relativa
+│   │   ├── signaling.py       # LEDs/baliza/buzzer por prioridade (puro, sem Qt/hardware)
+│   │   ├── profile.py         # Profile/Segment, validação, JSON (v2 + legado v1), preview_curve
+│   │   ├── carburizing.py     # cementação em caixa: supervisor multiponto, estratégias de patamar, camada e checklist
+│   │   ├── profile_scaler.py  # ScalingPolicy, scale_profile, diffs, alerta de têmpera
+│   │   ├── load_profiles.py   # perfis de ganho PID/SSR por faixa de carga/peça
+│   │   ├── process_sheet.py   # ficha de processo: dados estruturados + HTML printável/Markdown
+│   │   ├── process_report.py  # relatório de rampas pós-tratamento a partir da telemetria
+│   │   ├── state_machine.py   # ProfileRunner, FurnaceState (RAMP/SOAK/COOL/HOLD/…)
+│   │   ├── pid.py             # PID anti-windup, derivada na medição
+│   │   ├── ssr.py             # TimeProportioner (janela 1–5 s, transporte de erro)
+│   │   ├── safety.py          # SafetyMonitor, FaultCode, SafetyConfig
+│   │   └── engine.py          # ControlEngine: orquestra runner + PID + SSR + segurança
+│   ├── io/                    # abstração de hardware e leitura de arquivos
+│   │   ├── backend.py         # HardwareBackend (contrato legado)
+│   │   ├── drivers/           # FurnaceDriver, MCU JSON, Modbus RTU/TCP, simulação/HIL
+│   │   ├── profiles/          # 15 perfis declarativos de driver (JSON)
+│   │   ├── simulator.py       # SimulatedFurnace + SimulatedBackend
+│   │   ├── serial_modbus.py   # Modbus RTU legado (CRC16, funções 0x04/0x06 + sinalização)
+│   │   ├── signal_bench.py    # CLI de bancada: sequência de LEDs/baliza/buzzer
+│   │   ├── cad_loader.py      # STL/STEP/DXF/SVG → métricas normalizadas + preview
+│   │   └── headless_sim.py    # CLI de simulação offline (sem Qt)
+│   ├── storage/
+│   │   ├── csv_logger.py      # CSV append-only (8 colunas) + metadados laterais .meta.json
+│   │   ├── report_store.py    # leitura CSV+rotações+sidecar, escrita atômica de ficha/relatório
+│   │   ├── profile_store.py   # repositório de perfis JSON (atômico)
+│   │   └── state_store.py     # snapshot de sessão + detecção de interrupção
+│   └── ui/                    # PySide6
+│       ├── app.py             # main() / ponto de entrada
+│       ├── main_window.py     # janela principal, telemetria, controles
+│       ├── profile_editor.py  # editor de perfis + prévia da curva
+│       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
+│       ├── cad_preview.py     # prévia 2D de contornos CAD em QPainter
+│       ├── cad_worker.py      # QThread de leitura/inspeção CAD
+│       ├── collapsible.py     # seções colapsáveis dos painéis laterais
+│       ├── signal_leds.py     # widget dos 3 LEDs lógicos (verde/laranja/vermelho)
+│       ├── signal_bench.py    # diálogo de teste de beep + sinalizadores físicos
+│       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
+├── profiles/                  # 61 perfis prontos (aços, alumínio, ligas aeronáuticas/navais, cementação)
+├── tests/                     # unittest da stdlib + smoke test Qt offscreen (pytest-compatível)
+├── docs/
+│   ├── img/                   # capturas de tela reais da UI (PNG)
+│   ├── arquitetura.md         # camadas, máquina de estados, controle, worker
+│   ├── esquemas.md            # JSON de perfil, CSV, Modbus, snapshot
+│   ├── seguranca.md           # falhas, corte físico independente, comissionamento
+│   ├── firmware.md            # camada embarcada C++ e formato PRF
+│   ├── recursos.md            # recursos detalhados e limitações
+│   ├── perfis.md              # catálogo comentado dos 61 perfis incluídos
+│   └── uso.md                 # instalação, ícone, fluxo de uso, CAD, testes
+├── firmware/
+│   ├── lib/nucleo/            # núcleo C++ embarcado (complementar)
+│   └── platformio.ini         # esqueleto de projeto PlatformIO (ESP32)
+├── requirements.txt
+├── pyproject.toml             # empacotamento e scripts forno-app / forno-sim
+├── uv.lock
+├── README.md
+└── LICENSE
+```
+
+---
+
+## Instalação
+
+Requisitos: Python ≥ 3.10, Linux x86_64. Para a interface gráfica: `PySide6` e
+`pyserial` (para o backend serial). O núcleo, o simulador, os testes e a CLI de
+simulação funcionam **apenas com a biblioteca padrão**.
+
+O projeto é gerenciado com **[uv](https://docs.astral.sh/uv/)** (`pyproject.toml` +
+`uv.lock`). O grupo de dependências `dev` inclui `pytest`.
+
+```bash
+
+# com uv (recomendado): cria .venv e instala PySide6, pyserial e pytest
+uv sync
+
+# rodar a aplicação / simulação / testes dentro do ambiente uv
+uv run forno-app
+uv run forno-sim profiles/sae4140_normalizacao.json --log-dir /tmp/forno_logs
+uv run python -m unittest discover -s tests -v
+uv run pytest
+```
+
+Alternativa sem uv: `python3 -m venv .venv && source .venv/bin/activate && pip install -e .`
+(ou `pip install PySide6 pyserial`). Sem instalar nada, os módulos rodam direto do
+repositório com `python3 -m ...` (desde que `PySide6`/`pyserial` estejam disponíveis
+para a UI/backend serial).
+
+Em ambientes com pouco espaço em disco, `uv sync` instala o pacote `PySide6` completo
+(inclui WebEngine/PDF, desnecessários aqui). Alternativamente, instale só o essencial
+no `.venv` e execute com o Python do venv (sem `uv run`, que ressincronizaria o
+ambiente):
+
+```bash
+uv venv && uv pip install pyside6-essentials pyserial
+.venv/bin/python -m forno_app.ui.app
+```
+
+---
+
+## Como executar
+
+### Aplicação desktop
+
+```bash
+uv run forno-app           # ou: uv run python -m forno_app.ui.app
+# fora do uv, com as dependências já disponíveis:
+python3 -m forno_app.ui.app
+```
+
+### Ícone e atalho no menu do sistema
+
+O ícone-fonte fica em `forno_app/assets/` (PNGs de 32 a 512 px + `.ico`, gerados a
+partir da arte do projeto). Para instalar o atalho `.desktop`, o ícone no tema
+`hicolor` e o lançador `~/.local/bin/forno-rampa-patamar` (que já seleciona Wayland e
+o caminho da `libGL` quando necessário):
+
+```bash
+./packaging/install-desktop.sh
+```
+
+Depois disso o app abre pelo menu de aplicativos (procure por **Forno Rampa/Patamar**)
+e a janela usa o `app_id`/ícone `forno-rampa-patamar` na barra de tarefas e no
+alternador de janelas (Umbriel, GNOME, KDE etc.). Ao atualizar o checkout, rode o
+script de novo apenas se mover a pasta do projeto.
+
+Fluxo típico:
+
+1. **Conexão**: na aba **Configuração** (ou pelo botão **Configurar** no cartão
+   **Conexão** da lateral esquerda) escolha a **família** (`Simulação / bancada`,
+   `Microcontrolador (MCU)` ou `Controladora PID dedicada`), o **modelo/perfil**, o
+   **papel** (`FULL_LOOP`, `SUPERVISED_DUTY` ou `READ_ONLY_MONITOR`) e, conforme o
+   enlace, porta/baud/paridade/slave-ID ou host/porta TCP. Use **Testar comunicação**
+   para ler PV, ID/versão e canais sem conectar o ciclo; o painel mostra as capacidades
+   e limitações do perfil (canais, termopar, watchdog, payload máximo etc.). Clique
+   **Conectar** (sempre disponível na lateral esquerda): a UI cria o driver a partir
+   do JSON, grava `hardware_session.json` e passa a operar pelo adaptador
+   `DriverBackend`. Em simulação/replay é possível acelerar o tempo simulado (1×, 10×,
+   30×, 60×) — o worker subdivide o passo para manter PID e segurança na mesma
+   resolução de 1 s.
+2. **Perfil e viewport**: selecione um perfil no combo da lateral esquerda ou na seção
+   **Perfil e preparação** da **Visão geral**; a Visão geral atualiza os cartões de
+   material e processo (etapas, descrição/norma) e o preview geral da curva. Para
+   editar, abra o botão **Editor de perfis** (valide e veja a **Prévia da curva**) ou
+   importe/exporte JSON; use **Visão geral** para voltar. Na seção **Peça: geometria,
+   massa e escalonamento** (Visão geral) informe liga/geometria/dimensões
+   (ou use o `workpiece` do JSON) ou clique em **Importar CAD (STEP/STL/DXF/SVG)** para
+   calcular volume, área superficial, bbox, S/V, massa e seção crítica (unidade de
+   entrada, extrusão 2D e demais opções no subgrupo recolhível **Opções CAD**; o
+   indicador mostra **calculado via CAD** ou **override manual**; use **Remover CAD**
+   para desfazer uma importação). A liga pode ser escolhida no combo (com as ligas
+   separadas por aplicação) ou nos atalhos agrupados por aplicação; paredes, volume e
+   parâmetros de patamar ficam em **Parâmetros avançados**. Ative o escalonamento e
+   confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
+3. **PID/SSR**: na aba **Configuração**, abra **PID e janela SSR**, revise `Kp`, `Ki`,
+   `Kd` e a janela SSR (1–5 s) e clique **Aplicar**. Se
+   houver peça ativa com perfis de ganho, o motor aplica os ganhos da faixa de carga
+   correspondente no início do ciclo e registra os ganhos efetivos no `.meta.json`.
+4. **Iniciar**: confirme o diálogo (inclui o resumo do tempo estimado, os diffs de
+   escalonamento, eventual alerta de meio de têmpera e o lembrete do corte físico
+   independente). Para **cementação em caixa**, a seção **Cementação em caixa
+   (pré-voo)** aparece no topo da **Visão geral** (apenas para perfis de cementação):
+   marque todo o checklist (vedação da caixa, folga de expansão, termopar íntegro,
+   corte físico independente testado) e a confirmação de vedação: sem isso o início é
+   bloqueado. O painel mostra a duração total, a camada estimada (indicativa,
+   d ∝ √t), o espaço em disco com alerta de insuficiência e o status ao vivo do
+   patamar/supervisão (`soak_accum_s`, restante, `guard_action` e códigos de alarme).
+   Ao iniciar, a UI muda automaticamente para a aba **Telemetria** (que exibe também o
+   caminho do log CSV ativo e o espaço em disco); o CSV é gravado no diretório de logs
+   configurado (padrão `logs/`, nome `forno_AAAAMMDD_HHMMSS.csv`) e rotacionado a cada
+   5 MB mantendo os 20 arquivos mais recentes.
+5. **Pausar/Retomar** congela o setpoint (`HOLD`) e pausa os temporizadores de patamar;
+   **Avançar segmento** pula para o próximo; **Concluir ciclo** encerra o ciclo ativo
+   como `DONE` (setpoint removido, aquecedor em 0 %, sem retomar) e registra o
+   desfecho `completed_manual` no `.meta.json` + linha final `DONE` no CSV;
+   **Abortar** cancela o ciclo e vai para `IDLE`, registrando `outcome=aborted` e a
+   linha final `IDLE`. O ciclo também é fechado automaticamente como `completed` em
+   `DONE`, `fault` em `FAULT` (com o código da falha) ou `interrupted` se o
+   controlador for encerrado com o ciclo ativo.
+6. Em **FAULT** o duty vai a 0 %, o banner vermelho mostra código e descrição, e o botão
+   **Resetar falha (confirmação manual)** só libera após o diálogo de confirmação —
+   voltando para `IDLE` sem retomar o perfil. Em falhas de processo de cementação
+   (`PROCESS_DEVIATION`, `LOAD_TEMP_DEVIATION`, `SENSOR_LAG`, `RUNAWAY_RATE`) o
+   checkpoint é preservado e, após o reset, a UI oferece **Retomar do último estado
+   válido** (com nova confirmação de vedação), **Reiniciar segmento** ou **Descartar**.
+   Após queda de energia ou fechamento com ciclo ativo, a abertura da UI faz a mesma
+   oferta; o forno nunca religa automaticamente.
+7. **Override manual** de duty (0–100 %) só é habilitado em `IDLE` com backend conectado.
+
+### Importação CAD (STL/DXF/SVG/STEP)
+
+As dependências obrigatórias já incluem `numpy`, `trimesh` (STL) e `ezdxf` (DXF);
+o SVG usa um parser XML nativo (sem biblioteca extra). O suporte a **STEP/STP** é um
+extra opcional pesado (OpenCascade/cadquery), separado para manter o app base leve:
+
+```bash
+uv sync                       # instala STL/DXF/SVG + app
+uv sync --extra step          # adiciona cadquery/OCP para STEP/STP
+# ou via requirements: pip install -r requirements-step.txt
+```
+
+Sem o extra `step`, a importação de STEP mostra uma mensagem clara com a instrução de
+instalação e o restante do aplicativo (inclusive STL/DXF/SVG) segue funcionando.
+Também é possível inspecionar um CAD pela linha de comando:
+
+```bash
+uv run python -m forno_app.io.cad_loader anel.dxf --unit mm --extrusion 5 --json
+uv run python -m forno_app.io.cad_loader eixo.stl --unit in --factor 2
+```
+
+Regras e limitações:
+
+- **STL**: precisa ser fechado (*watertight*) e com normais consistentes; malha
+  aberta, degenerada ou invertida gera `CadMeshError` e o volume **não** é calculado.
+- **DXF/SVG**: são perfis 2D; exigem `extrusao_mm > 0` (o campo é habilitado
+  automaticamente na UI). O volume é `área_líquida × extrusão`, onde a área líquida
+  desconta furos/ilhas internos (critério par-ímpar) e a área superficial do sólido é
+  `2×área + perímetro×extrusão`. Unidades: `mm`, `cm`, `in`; `px` (25,4/96 mm) só vale
+  para SVG.
+- **STEP**: extrai volume/área exatos de cada sólido e permite selecionar um corpo
+  alvo no combo **Corpo STEP** ou somar todos.
+- **Seção crítica estimada**: `fator_forma_secao × volume / área_superficial` (em mm;
+  padrão 2,0; para um cilindro longo isso devolve o raio). O campo **Espessura seção**
+  do painel atua como override manual e nunca altera a estimativa CAD original; a
+  massa também pode ser sobrescrita. Todas as métricas e o hash SHA-256 do arquivo são
+  persistidos no JSON do perfil, então o ciclo continua reproduzível mesmo se o CAD
+  for movido/apagado (ao reabrir o perfil, o arquivo não é relido automaticamente).
+
+### Simulação offline (sem Qt)
+
+```bash
+uv run python -m forno_app.io.headless_sim profiles/sae4140_normalizacao.json \
+    --log-dir /tmp/forno_logs --max-hours 30
+# ou: uv run forno-sim profiles/sae4140_normalizacao.json --log-dir /tmp/forno_logs
+# opcional: --gains 3.0,0.04,400 --ssr-window 2 --dt 1 --order 2
+```
+
+A saída mostra estado final, tempo simulado, amostras, temperatura máxima, PV final,
+energia e tempo de parede; o CSV fica em `<log-dir>/headless_sim.csv` e os metadados do
+ciclo em `<log-dir>/headless_sim.meta.json`. Os perfis SAE 4140 (incluindo o exemplo
+escalonado de eixo) concluem em `DONE` sem falha na simulação nominal.
+
+### Testes
+
+```bash
+uv run python -m unittest discover -s tests -v
+# ou: uv run pytest
+```
+
+Cobrem: perfil/validação/conversão de unidades/JSON/prévia, rampa/patamar/tempos,
+pausa/retomada/avanço, PID (saturação, anti-windup, derivada na medição), SSR
+(janela, duty médio, transporte de erro), falhas de segurança e latch/reset manual,
+execução completa no simulador, persistência CSV/perfis/snapshot, CRC Modbus e backend
+serial com serial falsa, geometria sólido × tubo × bloco/custom, escalonamento de
+patamares/rampas/resfriamento com *clamping*, override por segmento, alerta de têmpera,
+ganhos e segurança adaptativos por massa, JSON legado v1 e metadados laterais do CSV,
+importação CAD (STL fechado/aberto/invertido, DXF/SVG em anel com furo, unidades
+mm/cm/in/px, fator de forma e override de seção, fallback de STEP sem dependência,
+STEP multi-corpo simulado, roundtrip JSON pós-movimento do arquivo) e fluxo assíncrono
+do painel CAD na UI, além do viewport (visão geral de material/processo/preview,
+telemetria e editor sob demanda, aba Configuração, cartão contextual, painel de
+cementação condicional, troca automática para telemetria, largura mínima responsiva).
+`tests/test_carburizing.py`
+cobre cementação em caixa: deriva zero em patamar de 48 h, estratégias
+`strict_soak`/`accumulated_soak`, supervisão multiponto (`HOLD_SOAK`/`FAULT`/runaway/
+`delta_t_max`/atraso), checkpoint atômico e retomada (hash, vedação, reinício/descarte),
+rotação/retenção de CSV sem perda de linhas, pré-voo, gráfico (faixas/marcadores),
+roundtrip do editor e diálogo de retomada na UI. `tests/test_process_report.py` cobre
+a ficha de processo (etapas/durações, escalonamento e diffs, cementação/pré-voo,
+HTML escapado e Markdown), o relatório de rampas (ciclo completo, patamar fora da
+banda/`HOLD`/desvio, falhas agrupadas, status `ok`/`atencao`/`falha`/`incompleto`,
+múltiplos ciclos e `cycle_index`, metadados laterais), a leitura de CSV com rotações e
+sidecar, a escrita atômica e a geração opcional na UI (seção recolhida, log ativo,
+cancelamento e erros sem gravar nem abrir diálogo modal).
+
+
+---
+
+Voltar ao [README](../README.md).

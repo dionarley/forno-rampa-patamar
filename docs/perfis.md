@@ -1,0 +1,167 @@
+Voltar ao [README](../README.md).
+
+# Perfis incluídos
+
+Todos os perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
+`schema_version = 1` continuam sendo lidos com valores padrão) e terminam em `DONE` na
+simulação headless. São **pontos de partida**: ajuste taxas, patamares e temperaturas
+conforme a norma, a seção da peça, o meio de resfriamento e o forno real. O perfil
+`sae4140_tempera_oleo_eixo_escalonado.json` é um exemplo completo de `workpiece` +
+`scaling_policy` + `gain_profiles` ativos para um eixo maciço Ø50 × 300 mm (~4,62 kg).
+
+## Aços — SAE 4140
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `sae4140_normalizacao.json` | Normalização | 300 °C/h até 870 °C | 45 min | natural até 100 °C |
+| `sae4140_recozimento.json` | Recozimento | 300 °C/h até 840 °C | 120 min | controlado 50 °C/h até 300 °C |
+| `sae4140_tempera_oleo.json` | Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 850 °C | 20 min + 45 min | natural (retirar a peça e mergulhar em óleo) |
+| `sae4140_tempera_oleo_eixo_escalonado.json` | Têmpera (óleo) — eixo Ø50×300 com escalonamento | base 150/200 °C/h limitada a ~123 °C/h por seção/massa | base 20/45 min → ~35/45 min + atraso ~4,9 min | natural (retirar a peça e mergulhar em óleo aquecido/agitado) |
+| `sae4140_revenido_550.json` | Revenido 550 °C | 300 °C/h até 550 °C | 60 min | natural até 80 °C |
+| `sae4140_alivio_tensoes.json` | Alívio de tensões | 200 °C/h até 620 °C | 60 min | natural até 100 °C |
+
+## Aços — têmpera e revenido (carbono, liga e ferramenta)
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `sae1020_cementacao_caixa.json` | SAE 1020 — Cementação em caixa (longo patamar) | 150 °C/h até 900 °C | 360 min (6 h) a 900 °C (`strict_soak`) | natural (retirar a caixa; seguir para têmpera) |
+| `sae1020_cementacao_caixa_ciclo_longo.json` | SAE 1020 — Cementação em caixa (ciclo longo 24 h + têmpera e revenido) | 150 °C/h até 900 °C; reaquecimento 150 °C/h até 880 °C (após resfriamento controlado a 600 °C) | difusão 24 h (`accumulated_soak`, 86 400 s exatos) + austenitização 45 min + revenido 60 min a 180 °C | controlado 120 °C/h até 600 °C; controlado 400 °C/h até 100 °C ao final (~38 h no total) |
+| `sae1020_tempera_agua.json` | SAE 1020 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 880 °C | 20 + 30 min | retirar e resfriar em água agitada |
+| `sae1020_revenido_180.json` | SAE 1020 — Revenido 180 °C | 250 °C/h até 180 °C | 60 min | natural até 80 °C |
+| `sae1045_tempera_agua.json` | SAE 1045 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 830 °C | 20 + 30 min | retirar e resfriar em água (óleo em seções > ~25 mm) |
+| `sae1045_revenido_500.json` | SAE 1045 — Revenido 500 °C | 250 °C/h até 500 °C | 60 min | natural até 80 °C |
+| `sae4340_tempera_oleo.json` | SAE 4340 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 850 °C | 20 + 45 min | retirar e resfriar em óleo |
+| `sae4340_revenido_450.json` | SAE 4340 — Revenido 450 °C | 250 °C/h até 450 °C | 60 min | natural até 80 °C |
+| `sae52100_tempera_oleo.json` | SAE 52100 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 840 °C | 20 + 30 min | retirar e resfriar em óleo |
+| `sae52100_revenido_170.json` | SAE 52100 — Revenido 170 °C | 150 °C/h até 170 °C | 120 min | natural até 60 °C |
+| `sae5160_tempera_oleo.json` | SAE 5160 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 840 °C | 20 + 30 min | retirar e resfriar em óleo |
+| `sae5160_revenido_450.json` | SAE 5160 — Revenido 450 °C | 250 °C/h até 450 °C | 60 min | natural até 80 °C |
+| `d2_tempera_oleo_ar.json` | AISI D2 — Têmpera (óleo/ar) | 150 °C/h até 650, 850 e 1020 °C | 20 + 20 + 40 min | retirar e resfriar em óleo morno/ar forçado |
+| `d2_revenido_200.json` | AISI D2 — Revenido 200 °C | 200 °C/h até 200 °C | 120 min (repetir 2×) | natural até 60 °C |
+| `h13_tempera_ar.json` | AISI H13 — Têmpera (ar/óleo) | 150 °C/h até 650, 850 e 1010 °C | 20 + 20 + 40 min | retirar e resfriar em ar forçado/óleo morno |
+| `h13_revenido_550.json` | AISI H13 — Revenido 550 °C | 200 °C/h até 550 °C | 120 min (repetir 2×) | natural até 80 °C |
+| `o1_tempera_oleo.json` | AISI O1 — Têmpera (óleo) | 150 °C/h até 650 °C; 180 °C/h até 800 °C | 20 + 20 min | retirar e resfriar em óleo |
+| `o1_revenido_180.json` | AISI O1 — Revenido 180 °C | 150 °C/h até 180 °C | 120 min | natural até 60 °C |
+
+## Alumínio — solubilização e envelhecimento
+
+Nas ligas de alumínio, a solubilização termina com **retirada imediata da peça e
+resfriamento em água** (o forno não executa o *quench*); o envelhecimento artificial
+é uma segunda carga no forno.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `aa6061_solubilizacao.json` | AA 6061 — Solubilização (T6) | 200 °C/h até 530 °C | 120 min | retirar e resfriar em água |
+| `aa6061_envelhecimento_t6.json` | AA 6061 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C |
+| `aa7075_solubilizacao.json` | AA 7075 — Solubilização (T6) | 200 °C/h até 485 °C | 120 min | retirar e resfriar em água (não exceder ~500 °C) |
+| `aa7075_envelhecimento_t6.json` | AA 7075 — Envelhecimento T6 | 150 °C/h até 120 °C | 1440 min (24 h) | natural até 60 °C |
+| `aa2024_solubilizacao.json` | AA 2024 — Solubilização | 200 °C/h até 493 °C | 120 min | retirar e resfriar em água (não exceder ~500 °C) |
+| `aa2024_envelhecimento_t6.json` | AA 2024 — Envelhecimento T6 | 150 °C/h até 190 °C | 720 min (12 h) | natural até 60 °C |
+
+> ⚠️ **Segurança na têmpera e na solubilização**: óleo quente, água e peças a
+> 500–1020 °C representam risco de queimadura e incêndio. Use EPI adequado
+> (luvas, avental, protetor facial), recipientes e extintores apropriados, e
+> mantenha o óleo de têmpera longe de umidade e dentro da faixa de uso. Após o
+> resfriamento, seque as peças de alumínio antes de voltar ao forno para o
+> envelhecimento (umidade dentro do forno é perigosa).
+
+## Ligas aeronáuticas — aços PH/300M, superligas de níquel e titânio
+
+Perfis de ponto de partida baseados em AMS 5643 (17-4PH), AMS 5659 (15-5PH),
+AMS 6417/6419 (300M), AMS 5731/5732 (A286), AMS 5662/5663 (Inconel 718) e
+AMS 4911 (Ti-6Al-4V). Confirme sempre a especificação da peça e a seção crítica antes
+de executar; as densidades nominais (7800, 7850, 7940, 8190 e 4430 kg/m³) já estão
+mapeadas no painel Peça.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `ph174_solubilizacao.json` | 17-4PH — Solubilização (Condição A) | 150 °C/h até 1040 °C | 60 min | retirar e resfriar rapidamente abaixo de 32 °C (forno aguarda 30 °C) |
+| `ph174_envelhecimento_h900.json` | 17-4PH — Envelhecimento H900 | 150 °C/h até 482 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `ph174_envelhecimento_h1025.json` | 17-4PH — Envelhecimento H1025 | 150 °C/h até 552 °C | 240 min (4 h) | retirar e resfriar ao ar (60 °C) |
+| `ph155_solubilizacao.json` | 15-5PH — Solubilização (Condição A) | 150 °C/h até 1040 °C | 30 min | retirar e resfriar rapidamente abaixo de 32 °C (forno aguarda 30 °C) |
+| `ph155_envelhecimento_h900.json` | 15-5PH — Envelhecimento H900 | 150 °C/h até 482 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `alloy_a286_solubilizacao.json` | A286 — Solubilização (982 °C) | 150 °C/h até 982 °C | 60 min | retirar e resfriar rapidamente em óleo/água |
+| `alloy_a286_envelhecimento_718.json` | A286 — Envelhecimento 718 °C (16 h) | 150 °C/h até 718 °C | 960 min (16 h) | retirar e resfriar ao ar (60 °C) |
+| `inconel718_solubilizacao.json` | Inconel 718 — Solubilização (980 °C) | 150 °C/h até 980 °C | 60 min | retirar e resfriar rapidamente (ar forçado/óleo/água) |
+| `inconel718_envelhecimento_duplo.json` | Inconel 718 — Envelhecimento duplo (720/620 °C) | 150 °C/h até 720 °C; descida a 50 °C/h até 620 °C | 480 min (8 h) + 480 min (8 h) | retirar e resfriar ao ar (60 °C) |
+| `steel300m_tempera_oleo.json` | 300M — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 871 °C | 20 min + 60 min | retirar e mergulhar em óleo agitado |
+| `steel300m_revenido_302.json` | 300M — Revenido 302 °C | 250 °C/h até 302 °C | 120 min (duplo: repetir) | retirar e resfriar ao ar (80 °C) |
+| `ti6al4v_alivio_tensoes.json` | Ti-6Al-4V — Alívio de tensões (595 °C) | 150 °C/h até 595 °C | 120 min | lento no forno/ar (100 °C) — **somente vácuo/argônio** |
+| `ti6al4v_recozimento.json` | Ti-6Al-4V — Recozimento (705 °C) | 150 °C/h até 705 °C | 120 min | lento no forno (100 °C) — **somente vácuo/argônio** |
+
+> ⚠️ **Segurança — ligas aeronáuticas**:
+> - **Titânio (Ti-6Al-4V)**: acima de ~425–600 °C absorve oxigênio e nitrogênio do ar
+>   (camada alfa frágil) e pode inflamar. Use **exclusivamente forno a vácuo ou com
+>   atmosfera inerte limpa** (argônio); nunca execute estes perfis em forno a ar comum.
+> - **Solubilização rápida**: os perfis de 17-4PH/15-5PH exigem retirada imediata ao fim
+>   do patamar e resfriamento rápido até abaixo de 32 °C para formar martensita; deixar
+>   resfriar lentamente no forno compromete o envelhecimento. Nos demais aços/superligas,
+>   retire a peça ao fim do patamar e faça o *quench* conforme a seção.
+> - **Inconel 718**: a descida 720 → 620 °C a ~50 °C/h é feita por rampa descendente de
+>   setpoint; valide em bancada se o forno consegue segurar essa taxa. Use vácuo ou
+>   atmosfera protetora para peças acabadas.
+> - **Óleo de têmpera**: 300M exige óleo agitado; risco de incêndio e queimadura —
+>   mantenha o óleo dentro da faixa de uso, longe de umidade e com extintor adequado.
+
+## Ligas navais — cobre-níquel, bronzes, inox, aços HY, Monel e alumínio 5083
+
+Perfis de ponto de partida para aplicações navais/marítimas baseados em ASTM B466/B171
+(C70600/C71500), ASTM B21/B171 (C46400), ASTM B148/NAVSEA (C95800), ASTM B928/B209
+(AA 5083), ASTM A240 (duplex 2205, superduplex 2507, 316L), NAVSEA
+T9074-BD-GIB-010/0300 e MIL-S-16216/MIL-S-23008 (HY-80/HY-100), ASTM B164/B564
+(Monel 400) e AMS 4676/ASTM B865 (Monel K-500). Confirme sempre a especificação da peça,
+a seção crítica e o meio de resfriamento antes de executar; as densidades nominais
+(2660, 8940, 8410, 7640, 7800, 8000, 7870, 8800 e 8440 kg/m³) já estão mapeadas no
+painel Peça.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `aa5083_recozimento.json` | AA 5083 — Recozimento pleno (O) | 150 °C/h até 345 °C | 60 min | natural até 60 °C (taxa não crítica) |
+| `c70600_alivio_tensoes.json` | C70600 (CuNi 90/10) — Alívio de tensões (350 °C) | 150 °C/h até 350 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `c70600_recozimento.json` | C70600 (CuNi 90/10) — Recozimento (775 °C) | 150 °C/h até 775 °C | 60 min | retirar e resfriar rapidamente (água/ar forçado); forno aguarda 40 °C |
+| `c71500_alivio_tensoes.json` | C71500 (CuNi 70/30) — Alívio de tensões (350 °C) | 150 °C/h até 350 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `c71500_recozimento.json` | C71500 (CuNi 70/30) — Recozimento (775 °C) | 150 °C/h até 775 °C | 60 min | retirar e resfriar rapidamente (água/ar forçado); forno aguarda 40 °C |
+| `c46400_alivio_tensoes.json` | C46400 (Latão naval) — Alívio de tensões (450 °C) | 150 °C/h até 450 °C | 60 min | retirar e resfriar ao ar (60 °C) |
+| `c95800_recozimento_estabilizacao.json` | C95800 (Bronze alumínio-níquel) — Recozimento de estabilização (675 °C, 6 h) | 150 °C/h até 675 °C | 360 min (6 h) | retirar e resfriar o mais rápido possível sem distorção (ar forçado/água) |
+| `duplex2205_solubilizacao.json` | Duplex 2205 — Solubilização (1050 °C) | 150 °C/h até 1050 °C | 60 min | retirar e resfriar em água (forno aguarda 30 °C) |
+| `superduplex2507_solubilizacao.json` | Superduplex 2507 — Solubilização (1080 °C) | 150 °C/h até 1080 °C | 60 min | retirar e resfriar em água agitada (forno aguarda 30 °C) |
+| `ss316l_solubilizacao.json` | 316L — Solubilização (1060 °C) | 150 °C/h até 1060 °C | 60 min | retirar e resfriar em água (forno aguarda 30 °C) |
+| `hy80_tempera_agua.json` | HY-80 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 900 °C | 20 min + 60 min | retirar e mergulhar em água agitada (≤ 27 °C) |
+| `hy80_revenido_650.json` | HY-80 — Revenido 650 °C | 250 °C/h até 650 °C | 60 min | retirar e resfriar ao ar (80 °C) |
+| `hy100_tempera_agua.json` | HY-100 — Têmpera (água) | 150 °C/h até 650 °C; 200 °C/h até 900 °C | 20 min + 60 min | retirar e mergulhar em água agitada (≤ 27 °C) |
+| `hy100_revenido_615.json` | HY-100 — Revenido 615 °C | 250 °C/h até 615 °C | 60 min | retirar e resfriar ao ar (80 °C) |
+| `monel400_alivio_tensoes.json` | Monel 400 — Alívio de tensões (600 °C) | 150 °C/h até 600 °C | 60 min | retirar e resfriar ao ar (80 °C) |
+| `monel400_recozimento.json` | Monel 400 — Recozimento (900 °C) | 150 °C/h até 900 °C | 60 min | retirar e resfriar rapidamente (água; ar em seções grossas) |
+| `monelk500_solubilizacao.json` | Monel K-500 — Solubilização (1000 °C) | 150 °C/h até 1000 °C | 30 min | retirar e resfriar em água (forno aguarda 30 °C) |
+| `monelk500_envelhecimento_595.json` | Monel K-500 — Envelhecimento 595 °C (16 h) | 150 °C/h até 595 °C | 960 min (16 h) | descida controlada a 12 °C/h até 480 °C e então retirar e resfriar ao ar |
+
+> ⚠️ **Segurança — ligas navais**:
+> - **Resfriamento em água**: solubilização de duplex/superduplex/316L, têmpera de
+>   HY-80/HY-100, recozimento de cobre-níquel/Monel e têmpera de 17-4PH/15-5PH exigem
+>   retirada imediata da peça ao fim do patamar e imersão em água (ou óleo, quando
+>   indicado). Peça a 900–1100 °C e água geram vapor/explosão por vapor e risco grave de
+>   queimadura: use EPI (luvas térmicas, protetor facial, avental), ferramentas secas,
+>   recipiente metálico firme e área ventilada; nunca introduza peça úmida no forno.
+> - **Cobre-níquel, latão naval e bronze**: aqueça em atmosfera neutra/levemente
+>   redutora e **isenta de enxofre**, com a peça desengraxada. O C46400 deve ser aliviado
+>   no extremo inferior da faixa 427–593 °C para não perder encruamento; o C95800 exige
+>   675 °C por no mínimo 6 h e resfriamento o mais rápido possível sem distorcer/trincar.
+> - **Duplex 2205 / superduplex 2507**: o resfriamento em água é obrigatório (ar/óleo não
+>   são aceitos) para atravessar em segundos a faixa de precipitação de fase sigma
+>   (~600–1000 °C); faixas típicas de solubilização 1020–1100 °C e 1040–1120 °C.
+> - **316L**: retire e resfrie rapidamente para evitar sensitização (~425–850 °C) e faça
+>   passivação/limpeza após o tratamento; o aço não endurece por têmpera.
+> - **HY-80 / HY-100**: a têmpera em água agitada (≤ 27 °C) forma martensita frágil; o
+>   revenido é **obrigatório** em seguida (HY-80 ≥ 643 °C em fundidos; HY-100 607–621 °C
+>   conforme o produto). Nunca use a peça temperada sem revenir.
+> - **Monel K-500**: só envelheça material previamente solubilizado a 1000 °C e resfriado
+>   em água (≤ 30 min em temperatura para não crescer grão); o envelhecimento é 595 °C
+>   por 16 h com descida controlada a 12 °C/h até 480 °C.
+> - **AA 5083**: o recozimento pleno (345 °C) produz o tempero O e **não recupera** os
+>   temperos marítimos H116/H321 — exposição prolongada acima de ~65 °C degrada a
+>   resistência à corrosão intergranular.
+
+
+---
+
+Veja também: [Recursos](recursos.md) · [Uso](uso.md) · [Segurança](seguranca.md).

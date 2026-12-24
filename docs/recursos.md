@@ -1,0 +1,253 @@
+# Recursos detalhados
+
+Voltar ao [README](../README.md).
+
+## Recursos
+
+- **Máquina de estados** `IDLE → RAMP → SOAK → (…segmentos…) → COOL → DONE`, mais
+  `HOLD` (pausa) e `FAULT` (travado).
+- **Gerador de setpoint** por segmento: rampa em °C/h ou °C/min até `target_c`, patamar
+  em minutos com banda de tolerância, e resfriamento:
+  - **controlado** (`controlled_cooling = true`): o forno só aquece; PID segura a queda
+    a `cooling_rate_c_h` até `cooling_end_c`;
+  - **natural**: aquecedor desligado, aguarda `PV ≤ cooling_end_c`.
+- **PID** com anti-windup condicional, derivada na medição (sem *derivative kick*),
+  filtro passa-baixas na derivada e saturação 0–100 %.
+- **Time-proportioning para SSR zero-crossing** com janela configurável de 1–5 s e
+  transporte de erro (duty médio de longo prazo fiel mesmo com período de amostragem
+  grosseiro).
+- **Geometria/massa da peça e escalonamento do perfil** (`WorkpieceSpec` +
+  `ScalingPolicy`): cilindro sólido, tubo oco, bloco ou volume `custom`, com liga,
+  densidade e massa calculada ou sobrescrita. Calcula seção crítica (mm → pol) e massa
+  térmica relativa; ajusta patamar pelo encharque (`base + por_pol × seção`, com piso e
+  teto), limita rampas/resfriamento por espessura e massa, adiciona atraso opcional de
+  patamar, alerta quando a seção exige óleo aquecido/agitação e permite override
+  explícito por segmento (`fixed` vs `geometry`). Antes de iniciar, a UI mostra a prévia
+  recalculada e o diff (`valor_base → valor_ajustado`) com destaque dos segmentos
+  ajustados.
+- **Importação CAD da peça** (`io/cad_loader.py`): botão **Importar CAD
+  (STEP/STL/DXF/SVG)** no painel de peça, com processamento em `QThread` (não trava
+  a UI), resumo numérico (bbox, volume, área superficial, S/V, massa e seção crítica),
+  indicador visual **calculado via CAD** × **override manual** e prévia 2D em
+  `QPainter`. Formatos: **STL** fechado (`trimesh`; exige malha *watertight* e normais
+  consistentes — malha aberta ou invertida é rejeitada com erro claro, sem inventar
+  volume); **DXF** (`ezdxf`) e **SVG** (parser XML nativo, sem dependência extra;
+  `circle`, `ellipse`, `rect`, `polygon`, `polyline`, `path` com curvas/arcos e
+  `transform`) com extrusão em mm obrigatória e furos internos (contorno externo −
+  ilhas por par-ímpar); **STEP/STP** pelo extra opcional `step` (volume/área exatos,
+  corpo alvo ou soma de todos) — sem o extra, o app continua funcionando e exibe a
+  instrução de instalação. Unidade de entrada explícita (`mm`, `cm`, `in`; `px` a
+  96 dpi só para SVG); seção crítica estimada por `fator_forma_secao × volume / área`
+  (padrão 2,0) com override manual. Metadados (`source_type`, `source_path`,
+  `hash_sha256`, `unidade_entrada`, `extrusao_mm`, métricas e overrides) são gravados
+  no JSON do perfil, reproduzíveis mesmo se o arquivo CAD for movido. O botão
+  **Remover CAD** (ou **Cancelar** durante a leitura) descarta a peça importada e
+  restaura a geometria manual anterior.
+- **Sinais sonoros de aviso/alerta (beeps)**: padrões pulsantes por prioridade,
+  baseados em ABNT NBR IEC 60204-1/IEC 60204-1, ABNT NBR ISO 7731/ISO 7731 (faixa
+  preferencial 500–2500 Hz, padrão temporal distinguível do ruído de fundo) e IEC 60073,
+  complementando o banner visual (NR-12). **Falha/perigo** (`FAULT`, sobretemperatura,
+  sensor/comunicação): 3 pulsos de 250 ms a 1000 Hz repetidos até reconhecimento/reset;
+  **aviso/atenção** (supervisão de processo `NOTIFY_AUDIO_CMD`/`HOLD_SOAK`): 2 pulsos de
+  300 ms a 700 Hz em 2 rajadas; **conclusão** (`DONE`): 2 pulsos breves de 100 ms a
+  1200 Hz. Há indicador visual persistente do padrão ativo e botão **Silenciar alerta**
+  (o banner de falha permanece até corrigir/resetar). Tons senoidais WAV são gerados
+  internamente e reproduzidos por `pw-play`/`paplay`/`aplay`, com fallback para o beep
+  do Qt (`FORNO_AUDIO_BACKEND=external|qt|silent`); em modo headless/offscreen o áudio
+  fica silencioso por padrão. O software não certifica nível sonoro nem substitui
+  sirene/buzzer/baliza física — veja `docs/seguranca.md`.
+- **Sinalizadores físicos e LEDs lógicos (verde, laranja e vermelho)**: a lógica pura
+  em `core/signaling.py` traduz cada prioridade em um `SignalCommand` com buzzer,
+  **baliza física** (`off`/verde/âmbar/vermelho), **três LEDs distintos** (verde =
+  operação normal/conclusão, laranja = pausa/aviso, vermelho = falha) e máscara de
+  bits para o registro Modbus/firmware. O worker aplica o estado automaticamente a
+  partir da telemetria: durante o ciclo ativo (`RAMP`/`SOAK`/`COOL`) o **LED verde
+  fica aceso** (baliza verde, sem buzzer); `HOLD` sem alarme acende o **LED laranja**
+  silencioso; `FAULT:*` → vermelho com buzzer; `GUARD:*` → laranja com buzzer;
+  `DONE` → rajada verde de conclusão e depois verde permanente até novo ciclo/reset.
+  O alarme real tem prioridade sobre o teste de bancada; **Silenciar alerta**
+  desliga o buzzer e **mantém LED e baliza** acesos em perigo/aviso. A barra de status mostra um widget
+  compacto de LEDs (anel tracejado indica estado simulado ainda não confirmado no
+  hardware). A seção **Conexão** ganha o botão **Teste de beep e sinalizadores
+  físicos...**, que abre a bancada não modal (padrões de falha/aviso/conclusão,
+  sequência automática, silenciar, desligar, LEDs ampliados, beep do PC e sinal
+  físico com prioridade preservada); o mesmo ensaio pode ser feito sem GUI por
+  `python -m forno_app.io.signal_bench --profile <perfil> [--scale 0.2]`. Os perfis
+  MCU JSON enviam `mode`/`buzzer`/`beacon`/`led_*` no comando `signal`, o perfil
+  **`esp32_modbus`** (firmware `esp32-modbus-1.1`) comanda LEDs, baliza, buzzer e duty
+  pelo registro Modbus `0x0001`, e o firmware `firmware/src/main.cpp` aciona os GPIOs
+  correspondentes com fail-safe local (sem comunicação ou falha de sensor → SSR
+  desligado + LED vermelho + baliza). Em headless/offscreen tudo funciona com
+  fallback seguro (o áudio fica silencioso e o estado é marcado como simulado). LEDs,
+  baliza e buzzer são sinalização **complementar**: não são certificados e não
+  substituem sirene/baliza certificados nem o corte físico independente — veja
+  `docs/seguranca.md` e `docs/firmware.md`.
+- **Documentos opcionais do ciclo (ficha de processo e relatório de rampas)**:
+  seção **Documentos do ciclo (opcional)** recolhida por padrão na Visão geral, com
+  seletor de formato (**HTML** autocontido e pronto para imprimir/PDF pelo navegador ou
+  **Markdown**) e dois botões sob demanda — **Gerar ficha de processo...** e **Gerar
+  relatório de rampas...**. Nada é gerado nem gravado automaticamente, e cancelar o
+  diálogo não cria arquivo.
+  - **Ficha de processo** (`core/process_sheet.py`): cabeçalho (perfil, descrição/
+    instruções, liga e aplicação), peça e escalonamento (massa, seção, volume, origem
+    CAD, `valor_base → valor_ajustado` com regra/limite), etapas com rampa em °C/h e
+    °C/min, patamar (duração exata, atraso, tolerância e estratégia), resfriamento,
+    duração estimada por etapa e acumulada, supervisão/ações, segurança e limites,
+    avisos, assinaturas e aviso de responsabilidade. Para perfis com `carburizing`
+    inclui o bloco de cementação em caixa: estimativa indicativa de camada
+    (`d ∝ √t`), alvo informado, exigência de vedação, termopar auxiliar e checklist de
+    pré-voo, com o aviso de que só metalografia/amostra confirma a camada.
+  - **Relatório de rampas pós-tratamento** (`core/process_report.py`): lê o CSV de
+    telemetria do ciclo ativo (ou um CSV escolhido), incluindo rotações
+    `<stem>.rotNNNN.csv` anteriores e o sidecar `<stem>.meta.json` (perfil efetivo,
+    peça e `profile_hash`). Separa ciclos quando `elapsed_s` reinicia (usa o último
+    ciclo por padrão; `cycle_index` seleciona outro) e calcula por segmento: taxa real
+    de rampa e de resfriamento controlado por regressão linear de PV (comparada à
+    planejada), duração real × planejada de rampa/patamar/resfriamento, tempo e
+    percentual do patamar dentro da banda (`effective_soak_tolerance_c`), desvio
+    máximo |SP−PV|, duty médio/máximo, tempo em `HOLD`/pausas e falhas agrupadas em
+    eventos. Status **indicativo** geral/por segmento: `ok`, `atencao`, `falha` ou
+    `incompleto` (ciclo sem `DONE`), com motivos listados. Inclui tempo por estado,
+    resumo e detalhamento por segmento, eventos de falha e metodologia/limitações.
+  - **Gravação e erros** (`storage/report_store.py`): destino padrão
+    `<pai do diretório de logs>/reports/` com nomes `ficha_processo_<slug>_<data>.ext`
+    e `relatorio_rampas_<slug>_<data>.ext`; escrita atômica (temporário no mesmo
+    diretório + `fsync` + `os.replace`). CSV ausente/vazio/Sem as 8 colunas ou sem
+    amostras válidas (ex.: `elapsed_s` `nan`) mostra erro claro no rótulo de status e
+    na barra de status, **sem diálogo modal e sem gravar arquivo**.
+- **Lateral enxuta + painel direito em abas**: o painel esquerdo (~300–380 px) mantém
+  sempre visíveis apenas a **Conexão** compacta (status, **Conectar/Desconectar** e
+  **Configurar**), o seletor de perfil e o bloco **Execução** (Iniciar, Pausar/Retomar,
+  Avançar segmento, Concluir ciclo, Abortar e Resetar falha), além de um cartão
+  **Próximo passo / contexto** que muda conforme o estado (desconectado, pré-voo de
+  cementação pendente/completo, override manual, ciclo ativo, `DONE` ou `FAULT`) com
+  uma ação única. O hardware detalhado, teste de comunicação, teste de beep e
+  sinalizadores físicos, PID/SSR, override manual e log/recuperação ficam na aba
+  **Configuração**, sempre acessível. A área principal é um **viewport** com abas:
+  **Visão geral** (padrão), **Telemetria** (contextual, só aparece com backend
+  conectado, ciclo ativo/falha ou histórico), **Editor de perfis** (habilitado apenas
+  em `IDLE`/`DONE`) e **Configuração**. A Visão geral traz o pré-voo de cementação
+  (visível apenas quando o perfil selecionado é de cementação), os cartões de material
+  e processo selecionados, a seção **Perfil e preparação** (método de seleção, recarregar
+  e editar no editor), o **preview geral da curva do ciclo**, a seção **Peça: geometria,
+  massa e escalonamento** (campos básicos à vista; atalhos de ligas, opções CAD e
+  parâmetros avançados recolhidos por padrão) e os documentos opcionais do ciclo. Ao
+  iniciar ou retomar um ciclo a UI vai automaticamente para **Telemetria**, sem forçar
+  troca de aba em `DONE`/`FAULT`; a Telemetria também exibe o caminho do **log CSV
+  ativo** e o status de espaço em disco (com alerta destacado se livre < 200 MB ou
+  < 2× o CSV estimado). As seções colapsáveis lembram o estado expandido/recolhido em
+  `QSettings`. O tema visual (`ui/theme.py`) unifica cartões, campos, setas de
+  combo/spin, tabelas e gráficos em toda a aplicação.
+- **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
+  com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
+  **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100),
+  aços ferramenta (AISI D2/H13/O1), aeronáutica — alumínio (AA 2024/6061/7075), aços
+  PH e 300M (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V)
+  — e naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205, superduplex 2507,
+  316L, HY-80, HY-100, Monel 400 e Monel K-500); ligas personalizadas/de novos perfis
+  ficam em **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
+  desabilitados/não selecionáveis, e os mesmos grupos aparecem como títulos no painel
+  de atalhos. Ao escolher uma liga conhecida, a densidade nominal é sugerida
+  automaticamente e continua editável.
+- **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
+  geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
+  runaway proporcionais à massa/inércia da peça ativa.
+- **Seleção de perfil por rádio**: na seção **Perfil e preparação** (Visão geral), escolha o método
+  **Todos** (catálogo completo), **Por material** (filtra pela liga da seção de peça) ou
+  **Material + peça** (filtra pela liga, prioriza perfis com `workpiece`/escalonamento
+  compatíveis com a geometria/tamanho informados e ativa o escalonamento pela peça ao
+  carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
+  referência/escalonamento.
+- **Editor de perfis sob demanda** em tabela editável (`nome`, `temp_alvo_c`,
+  `taxa_rampa_c_h`, `patamar_min`, atraso de patamar, ajuste `fixed`/`geometry`,
+  `resfriamento_controlado`, taxa e temperatura final de resfriamento), com validação,
+  prévia da curva teórica, importação/exportação JSON e repositório em `profiles/`.
+  Abre pelo botão **Editor de perfis** no viewport (ou **Editar no editor** na seção
+  Perfil e preparação da Visão geral), habilitado apenas em `IDLE`/`DONE`; em ciclo
+  ativo o viewport volta ao contexto operacional.
+- **Telemetria ao vivo sob demanda**: o botão **Telemetria** só aparece quando há
+  contexto operacional (backend conectado, ciclo ativo/falha ou dados no histórico) e
+  revela `PV`, `SP`, `Erro`, `Duty %`, `Estado`, `Tempo restante`, segmento e falha,
+  além do gráfico PV × SP × Duty com zoom (roda), deslocamento (arraste), duplo clique
+  para voltar ao vivo e marcadores de transição de segmento. O banner de falha fica
+  visível em qualquer página do viewport.
+- **Segurança** com travamento (latch): termopar aberto/curto, `NaN`/fora de faixa,
+  sensor congelado sob potência, runaway térmico (overshoot sustentado acima do SP em
+  aquecimento/patamar e subida com aquecedor desligado em resfriamento/concluído),
+  sobretemperatura (teto absoluto e `max_temp_c` do perfil + margem) e perda de
+  comunicação serial. Em `FAULT` o duty é forçado a 0 %, o motivo é registrado no CSV e
+  a retomada fica travada até **confirmação manual** — o perfil não é retomado
+  automaticamente.
+- **Cementação em caixa e ciclos longos** (`core/carburizing.py` + `Command` no motor):
+  - perfis compostos (aquecimento → difusão longa → resfriamento controlado/em caixa →
+    reaquecimento e têmpera → revenido) com bloco opcional `carburizing`, `schema_version: 2`;
+  - patamar de duração **exata em segundos** (`soak_duration_s`) contado por relógio
+    monotônico (`time.monotonic()`), sem deriva em 12–48+ h; estratégias `strict_soak`
+    (zera o progresso ao sair da banda de tolerância) e `accumulated_soak` (preserva o
+    acumulado, com pausa automática em desvios graves);
+  - **supervisão multiponto** (`PV_controle` + `PV_carga`/`PV_aux`): limites por segmento
+    de `deviation_warn`/`deviation_crit`, `delta_t_max`, `SENSOR_LAG` (atraso do termopar
+    de carga em relação ao controle) e runaway por `dPV/dt`; ações configuráveis
+    `LOG_ONLY`, `NOTIFY_AUDIO_CMD`, `HOLD_SOAK` (pausa automática que preserva o
+    progresso e retoma sozinha ao voltar à banda) e `FAULT` (sempre com latch/reset
+    manual), com precedência `FAULT > HOLD_SOAK > NOTIFY_AUDIO_CMD > LOG_ONLY`;
+  - **checkpoint atômico** (`session_state.json` com `profile_hash` SHA-256,
+    `segment_idx`, `elapsed_soak_s`, `pid_integral`, `last_pv`, `fault_state` e
+    `box_seal_ack`) e retomada manual pós-queda ou pós-falha de processo: **Retomar do
+    último estado válido**, **Reiniciar segmento** ou **Descartar/Abortar**; o forno
+    nunca religa sozinho e a vedação é confirmada novamente;
+  - **pré-voo obrigatório** na UI em seção contextual da Visão geral (visível apenas
+    para perfis de cementação; checklist dinâmico do perfil: caixa vedada, folga de
+    expansão, termopar íntegro, corte físico independente ativo + confirmação de
+    vedação), duração total formatada, **estimativa indicativa de camada** (`d ∝ √t`
+    com fator de Arrhenius aproximado, com aviso explícito de que só metalografia/amostra
+    de teste confirma), faixas sombreadas de tolerância e marcadores de
+    `HOLD`/alarme/`FAULT` no gráfico, escala de tempo em horas e indicador de espaço em
+    disco (alerta se livre < 200 MB ou < 2× o CSV estimado do ciclo);
+  - **rotação e retenção de CSV** por tamanho (5 MB, 20 arquivos) em segundo plano, sem
+    perder linhas nem bloquear o laço de controle; exemplo de ciclo longo em
+    `profiles/sae1020_cementacao_caixa_ciclo_longo.json` (~38 h).
+- **Persistência**:
+  - CSV append-only com as colunas obrigatórias
+    `timestamp_iso,elapsed_s,state,seg_idx,sp_c,pv_c,duty_pct,fault_code` e rotação por
+    tamanho com retenção (`<stem>.rotNNNN.csv` + `.meta.json` copiado);
+  - perfis JSON (`schema_version = 2`, com leitura retrocompatível de perfis
+    `schema_version = 1`), incluindo blocos opcionais `workpiece`, `scaling_policy` e
+    `gain_profiles`;
+  - arquivo lateral `<stem>.meta.json` por CSV registrando os metadados iniciais de cada
+    ciclo (geometria/massa, seção crítica, diffs de escalonamento e ganhos/limites
+    efetivos) e o encerramento do ciclo (`finished_at`, `outcome`, `final_state`,
+    `final_elapsed_s`, `final_pv_c`, `final_sp_c`, `fault_code`), sem alterar as 8
+    colunas obrigatórias do CSV;
+  - snapshot atômico de sessão para oferecer restauração de perfil/ganhos após queda
+    (o forno nunca religa sozinho).
+- **Camada de drivers de hardware** (`forno_app/io/drivers/` + perfis declarativos em
+  `forno_app/io/profiles/*.json`): interface comum `FurnaceDriver` para **simulação e
+  replay HIL** (`simulated_furnace`, `hil_replay`), **microcontroladores** (ESP32,
+  ESP32-S3, RP2040, RP2350, AVR ATmega328P e STM32 via Serial/USB-CDC ou TCP, protocolo
+  JSON por linha, e o firmware de referência `esp32_modbus` via Modbus RTU com LEDs,
+  baliza, buzzer e duty) e **controladoras PID dedicadas** (Modbus-RTU genérico/clones
+  REX-C100-MYPIN, Novus N1040, Autonics TK4S, Omron E5CC e Modbus-TCP para Watlow
+  EZ-ZONE PM / Eurotherm EPC3000). Os mapas de registradores (endereço, função,
+  tipo/escala, endianness, sentinelas de falha, timeout, retries, `write_rate_limit_s`)
+  são dados nos JSON — sem `if/else` por modelo. Papéis `FULL_LOOP` (PID no
+  controlador; a UI supervisiona, registra e envia SP), `SUPERVISED_DUTY` (a UI gera
+  SP/rampa/duty e o MCU aplica watchdog local que zera o SSR sem heartbeat) e
+  `READ_ONLY_MONITOR`; escrita de duty bloqueada em `FULL_LOOP`, qualquer escrita
+  bloqueada em `READ_ONLY_MONITOR`, confirmação explícita (`confirm=True`) para
+  AUTO/MANUAL e limites de alarme, backoff exponencial em retries, fila única por
+  porta, contadores de CRC/framing/timeout e validação de termopar (`K/S/R/N/J`) e
+  faixa antes de iniciar. A seção **Conexão** da UI oferece família → modelo/perfil,
+  papel, porta/baud/paridade/slave-ID ou host/porta TCP, **Testar comunicação** (lê PV,
+  ID/versão e canais) e exibe limitações do perfil. Ao conectar, é gravado
+  `hardware_session.json` (`driver_id`, `transport`, `register_map_version`, `role`,
+  `config_hash`, capacidades) e os metadados do ciclo incluem o driver. O backend
+  legado `SimulatedBackend`/`SerialModbusBackend` permanece compatível.
+- **Núcleo embarcado C++** complementar em `firmware/lib/nucleo/` (interpretador de
+  perfil PRF, executador, PID e supervisão de segurança), pensado para porta Modbus RTU
+  watchdog no MCU.
+
+
+---
+
+Veja também: [Uso e estrutura](uso.md) · [Perfis incluídos](perfis.md) · [Segurança](seguranca.md) · [Arquitetura](arquitetura.md).
