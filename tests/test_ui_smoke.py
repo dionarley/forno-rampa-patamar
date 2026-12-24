@@ -845,6 +845,7 @@ class UiSmokeTests(unittest.TestCase):
         for attr in (
             "section_connection",
             "section_profile",
+            "section_profile_selection",
             "section_workpiece",
             "section_run",
             "section_pid",
@@ -856,18 +857,43 @@ class UiSmokeTests(unittest.TestCase):
             "section_material_shortcuts",
         ):
             self.assertTrue(hasattr(w, attr), attr)
+
+        # Lateral esquerda: apenas perfil e execução; configuração/peça/preparo à direita.
+        self.assertTrue(w.left_scroll.isAncestorOf(w.section_profile))
+        self.assertTrue(w.left_scroll.isAncestorOf(w.section_run))
+        for moved in (
+            w.section_connection,
+            w.section_workpiece,
+            w.section_carburizing,
+            w.section_pid,
+            w.section_manual,
+            w.section_log,
+        ):
+            self.assertFalse(w.left_scroll.isAncestorOf(moved))
+        self.assertTrue(w.overview_page.isAncestorOf(w.section_workpiece))
+        self.assertTrue(w.overview_page.isAncestorOf(w.section_profile_selection))
+        self.assertTrue(w.config_page.isAncestorOf(w.section_connection))
+        self.assertTrue(w.config_page.isAncestorOf(w.section_pid))
+        self.assertTrue(w.config_page.isAncestorOf(w.section_manual))
+        self.assertTrue(w.config_page.isAncestorOf(w.section_log))
+
         # Seções avançadas começam recolhidas; conexão/perfil/peça começam abertas.
         self.assertTrue(w.section_connection.is_expanded())
         self.assertFalse(w.section_pid.is_expanded())
         self.assertFalse(w.section_manual.is_expanded())
         self.assertFalse(w.section_log.is_expanded())
+        self.assertTrue(w.section_profile_selection.is_expanded())
         self.assertTrue(w.section_workpiece.is_expanded())
         self.assertTrue(w.section_cad.is_expanded())
         self.assertFalse(w.section_geom_advanced.is_expanded())
         self.assertFalse(w.section_cad_options.is_expanded())
         self.assertFalse(w.section_material_shortcuts.is_expanded())
-        self.assertTrue(w.section_connection.content.isVisible())
 
+        # A conexão detalhada fica na aba Configuração e continua recolhível.
+        w._show_view("config")
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "config")
+        self.assertTrue(w.section_connection.content.isVisible())
         w.section_connection.toggle_button.click()
         self.app.processEvents()
         self.assertFalse(w.section_connection.is_expanded())
@@ -887,6 +913,122 @@ class UiSmokeTests(unittest.TestCase):
         w.section_log.toggle()
         self.app.processEvents()
         self.assertFalse(w.section_log.is_expanded())
+
+    def test_panel_reorganization_and_contextual_actions(self) -> None:
+        w = self.window
+        self.assertIn("config", w.view_buttons)
+        self.assertTrue(w.config_btn.isVisible())
+        self.assertTrue(w.telemetry_page.isAncestorOf(w.telemetry_log_label))
+        self.assertLessEqual(w.minimumSizeHint().width(), 900)
+
+        # Desconectado: cartão contextual orienta a configurar a conexão.
+        text = w.context_label.text()
+        self.assertIn("Desconectado", text)
+        self.assertEqual(w.context_action_btn.text(), "Configurar conexão")
+        w.context_action_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "config")
+        self.assertIs(w.view_stack.currentWidget(), w.config_page)
+
+        w.overview_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "overview")
+
+        # Conectado em IDLE: cartão indica preparação e ação leva à Visão geral.
+        w.connect_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._connected, 5.0), w.conn_status_label.text())
+        self.app.processEvents()
+        self.assertIn("preparar", w.context_label.text().lower())
+        self.assertEqual(w.context_action_btn.text(), "Revisar preparação")
+        w._show_view("config")
+        w.context_action_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "overview")
+
+        # Override manual em IDLE assume o cartão contextual com ação para a Configuração.
+        w.manual_check.setChecked(True)
+        self.app.processEvents()
+        self.assertIn("Override manual", w.context_label.text())
+        self.assertEqual(w.context_action_btn.text(), "Ajustar")
+        w.manual_check.setChecked(False)
+        self.app.processEvents()
+        self.assertEqual(w.context_action_btn.text(), "Revisar preparação")
+
+    def test_contextual_carburizing_panel_and_auto_telemetry(self) -> None:
+        from forno_app.core.profile import Profile, Segment
+
+        w = self.window
+        self.assertLessEqual(w.minimumSizeHint().width(), 900)
+        w.connect_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._connected, 5.0), w.conn_status_label.text())
+
+        def select_profile(predicate) -> None:  # type: ignore[no-untyped-def]
+            for i in range(w.profile_combo.count()):
+                data = w.profile_combo.itemData(i)
+                try:
+                    prof = w.profile_store.load(data) if not hasattr(data, "segments") else data
+                except Exception:
+                    continue
+                if predicate(prof):
+                    w.profile_combo.setCurrentIndex(i)
+                    self.app.processEvents()
+                    return
+            self.fail("perfil não encontrado")
+
+        # Perfil de cementação: painel de pré-voo aparece e cartão acompanha o checklist.
+        select_profile(lambda p: bool(p.is_carburizing or p.carburizing is not None))
+        self.assertFalse(w.section_carburizing.isHidden())
+        self.assertTrue(w.section_carburizing.is_expanded())
+        self.assertIn("pré-voo", w.context_label.text().lower())
+        self.assertEqual(w.context_action_btn.text(), "Abrir pré-voo")
+        if w._preflight_checks:
+            w._preflight_checks[0].setChecked(True)
+            self.app.processEvents()
+            self.assertIn("1/", w.context_label.text())
+            w._preflight_checks[0].setChecked(False)
+            self.app.processEvents()
+
+        # Perfil comum: painel de cementação some da Visão geral.
+        select_profile(lambda p: not (p.is_carburizing or p.carburizing is not None))
+        self.assertTrue(w.section_carburizing.isHidden())
+
+        # Iniciar ciclo comum leva automaticamente à Telemetria, com log visível.
+        profile = Profile(
+            name="Ciclo auto telemetria",
+            max_temp_c=150.0,
+            segments=[
+                Segment(
+                    name="Longo",
+                    target_c=80.0,
+                    ramp_rate_c_h=60.0,
+                    soak_min=30.0,
+                    controlled_cooling=False,
+                    cooling_end_c=30.0,
+                )
+            ],
+        )
+        w.profile_combo.addItem("Ciclo auto telemetria", profile)
+        w.profile_combo.setCurrentIndex(w.profile_combo.count() - 1)
+        w.worker.set_time_scale(1.0)
+        w.start_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._current_state in ("RAMP", "SOAK"), 5.0), w._current_state)
+        self.assertTrue(_wait(self.app, lambda: w._current_view() == "telemetry", 2.0), w._current_view())
+        self.assertIs(w.view_stack.currentWidget(), w.telemetry_page)
+        self.assertTrue(_wait(self.app, lambda: ".csv" in w.telemetry_log_label.text(), 3.0), w.telemetry_log_label.text())
+        self.assertIn("Espaço em disco", w.telemetry_log_label.text())
+        self.assertIn("Ciclo ativo", w.context_label.text())
+        self.assertEqual(w.context_action_btn.text(), "Ver telemetria")
+
+        # Configuração segue acessível durante o ciclo e o retorno à telemetria funciona.
+        w._show_view("config")
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "config")
+        w.context_action_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_view(), "telemetry")
+
+        w.abort_btn.click()
+        self.assertTrue(_wait(self.app, lambda: w._current_state == "IDLE", 5.0), w._current_state)
 
     def test_overview_viewport_and_on_demand_telemetry_and_editor(self) -> None:
         w = self.window

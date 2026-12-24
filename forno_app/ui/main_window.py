@@ -208,6 +208,7 @@ class MainWindow(QMainWindow):
         self._preflight_profile_name: str | None = None
         self._pending_resume: tuple[dict[str, Any], str] | None = None
         self._last_cycle_duration_s = 0.0
+        self._completed_profile_name = ""
         self._last_disk_refresh = 0.0
         self._awaiting_fault_checkpoint = False
         self._signal_hardware_supported = False
@@ -226,6 +227,36 @@ class MainWindow(QMainWindow):
         self._set_state_badge("IDLE")
 
         self.statusBar().showMessage("Pronto. Conecte o simulador ou o hardware serial para começar.", 8000)
+
+    def _update_responsive_toolbar(self) -> None:
+        """Em janelas estreitas oculta a legenda e empilha os cartões de resumo."""
+        if not hasattr(self, "view_caption"):
+            return
+        self.view_caption.setVisible(self.width() >= 1020)
+        if not hasattr(self, "summary_grid"):
+            return
+        if not hasattr(self, "overview_material_box") or not hasattr(self, "overview_process_box"):
+            return
+        stacked = self.width() < 900
+        if getattr(self, "_summary_stacked", None) == stacked:
+            return
+        self._summary_stacked = stacked
+        grid = self.summary_grid
+        grid.removeWidget(self.overview_material_box)
+        grid.removeWidget(self.overview_process_box)
+        grid.addWidget(self.overview_material_box, 0, 0)
+        if stacked:
+            grid.addWidget(self.overview_process_box, 1, 0)
+            grid.setColumnStretch(0, 1)
+            grid.setColumnStretch(1, 0)
+        else:
+            grid.addWidget(self.overview_process_box, 0, 1)
+            grid.setColumnStretch(0, 1)
+            grid.setColumnStretch(1, 1)
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - API Qt
+        super().resizeEvent(event)
+        self._update_responsive_toolbar()
 
     # ---- construção da UI ---------------------------------------------------
     def _build_ui(self) -> None:
@@ -246,8 +277,8 @@ class MainWindow(QMainWindow):
         self.left_scroll.setObjectName("leftScroll")
         self.left_scroll.setWidgetResizable(True)
         self.left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.left_scroll.setMinimumWidth(390)
-        self.left_scroll.setMaximumWidth(500)
+        self.left_scroll.setMinimumWidth(300)
+        self.left_scroll.setMaximumWidth(380)
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
         left_layout.setContentsMargins(4, 4, 4, 4)
@@ -349,7 +380,6 @@ class MainWindow(QMainWindow):
         self.connect_btn.clicked.connect(self._on_connect_clicked)
         self.test_comm_btn = QPushButton("Testar comunicação")
         self.test_comm_btn.clicked.connect(self._on_test_comm_clicked)
-        conn_buttons.addWidget(self.connect_btn)
         conn_buttons.addWidget(self.test_comm_btn)
         conn_layout.addLayout(conn_buttons, 9, 0, 1, 4)
 
@@ -365,7 +395,6 @@ class MainWindow(QMainWindow):
         self.conn_status_label = QLabel("Desconectado")
         self.conn_status_label.setWordWrap(True)
         self.conn_status_label.setStyleSheet("color: #868e96;")
-        conn_layout.addWidget(self.conn_status_label, 11, 0, 1, 4)
 
         self.hardware_info_label = QLabel("")
         self.hardware_info_label.setWordWrap(True)
@@ -374,7 +403,26 @@ class MainWindow(QMainWindow):
         conn_layout.addWidget(self.hardware_info_label, 12, 0, 1, 4)
 
         self._populate_hardware_profiles()
-        left_layout.addWidget(conn_box)
+
+        # Cartão compacto de conexão no painel esquerdo (sempre visível).
+        connection_quick = QGroupBox("Conexão")
+        quick_layout = QVBoxLayout(connection_quick)
+        quick_layout.setContentsMargins(10, 8, 10, 8)
+        quick_layout.setSpacing(6)
+        quick_layout.addWidget(self.conn_status_label)
+        quick_buttons = QHBoxLayout()
+        quick_buttons.setContentsMargins(0, 0, 0, 0)
+        quick_buttons.setSpacing(6)
+        quick_buttons.addWidget(self.connect_btn, 1)
+        self.open_config_btn = QPushButton("Configurar")
+        self.open_config_btn.setToolTip(
+            "Abre a aba Configuração: hardware detalhado, teste de comunicação, "
+            "PID/SSR, override manual e logs CSV."
+        )
+        self.open_config_btn.clicked.connect(lambda: self._show_view("config"))
+        quick_buttons.addWidget(self.open_config_btn, 0)
+        quick_layout.addLayout(quick_buttons)
+        left_layout.addWidget(connection_quick)
 
         # ---- Grupo: perfil ----------------------------------------------------
         profile_layout = QGridLayout()
@@ -382,7 +430,7 @@ class MainWindow(QMainWindow):
             "Perfil de tratamento",
             layout=profile_layout,
             settings=self._settings,
-            settings_key="profile",
+            settings_key="profile_sidebar",
         )
         profile_box = self.section_profile
         # Método de seleção do perfil: todos, por material ou por material + tamanho da peça.
@@ -425,8 +473,9 @@ class MainWindow(QMainWindow):
         method_layout.setSpacing(6)
         for radio in self._profile_method_radios:
             method_layout.addWidget(radio)
-        self.profile_method_label = QLabel("Selecionar perfil por:")
+        self.profile_method_label = QLabel("Método de seleção:")
         self.profile_method_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.profile_method_row = method_row
 
         self.profile_combo = QComboBox()
         self._configure_compact_combo(self.profile_combo, 10)
@@ -435,11 +484,7 @@ class MainWindow(QMainWindow):
         self.profile_reload_btn.clicked.connect(lambda: self._load_profiles())
         self.profile_edit_btn = QPushButton("Editar no editor")
         self.profile_edit_btn.clicked.connect(self._on_edit_selected_profile)
-        profile_layout.addWidget(self.profile_method_label, 0, 0, 1, 2)
-        profile_layout.addWidget(method_row, 1, 0, 1, 2)
-        profile_layout.addWidget(self.profile_combo, 2, 0, 1, 2)
-        profile_layout.addWidget(self.profile_reload_btn, 3, 0)
-        profile_layout.addWidget(self.profile_edit_btn, 3, 1)
+        profile_layout.addWidget(self.profile_combo, 0, 0, 1, 2)
         left_layout.addWidget(profile_box)
 
         # ---- Grupo: peça / geometria e massa ----------------------------------
@@ -448,7 +493,7 @@ class MainWindow(QMainWindow):
             "Peça: geometria, massa e escalonamento",
             layout=geom_layout,
             settings=self._settings,
-            settings_key="workpiece",
+            settings_key="workpiece_overview",
         )
         geom_box = self.section_workpiece
         self.geom_material_combo = QComboBox()
@@ -482,7 +527,7 @@ class MainWindow(QMainWindow):
             layout=shortcuts_layout,
             expanded=False,
             settings=self._settings,
-            settings_key="material_shortcuts",
+            settings_key="material_shortcuts_overview",
         )
         shortcuts_layout.addWidget(self.geom_material_shortcuts_host)
         self.geom_type_combo = QComboBox()
@@ -546,7 +591,7 @@ class MainWindow(QMainWindow):
             "CAD da peça (STL/STEP/DXF/SVG)",
             layout=cad_layout,
             settings=self._settings,
-            settings_key="cad",
+            settings_key="cad_overview",
         )
         cad_box = self.section_cad
         self.geom_cad_import_btn = QPushButton("Importar CAD (STEP/STL/DXF/SVG)")
@@ -617,7 +662,7 @@ class MainWindow(QMainWindow):
             layout=cad_options_layout,
             expanded=False,
             settings=self._settings,
-            settings_key="cad_options",
+            settings_key="cad_options_overview",
         )
         cad_options_layout.addWidget(QLabel("Unidade de entrada:"), 0, 0)
         cad_options_layout.addWidget(self.geom_cad_unit_combo, 0, 1)
@@ -643,7 +688,7 @@ class MainWindow(QMainWindow):
             layout=advanced_layout,
             expanded=False,
             settings=self._settings,
-            settings_key="geom_advanced",
+            settings_key="geom_advanced_overview",
         )
         advanced_layout.addWidget(QLabel("Diâmetro interno (tubo):"), 0, 0)
         advanced_layout.addWidget(self.geom_diam_int_spin, 0, 1)
@@ -677,7 +722,7 @@ class MainWindow(QMainWindow):
         geom_layout.addWidget(self.section_geom_advanced, 7, 0, 1, 2)
         geom_layout.addWidget(cad_box, 8, 0, 1, 2)
         geom_layout.addWidget(self.geom_scale_check, 9, 0, 1, 2)
-        left_layout.addWidget(geom_box)
+        # A seção de peça é exibida na Visão geral (preparação do ciclo).
         self._geom_widgets = [
             self.geom_material_combo,
             self.geom_type_combo,
@@ -740,7 +785,7 @@ class MainWindow(QMainWindow):
             "Execução",
             layout=run_layout,
             settings=self._settings,
-            settings_key="run",
+            settings_key="run_sidebar",
         )
         run_box = self.section_run
         self.state_label = QLabel("Aguardando")
@@ -782,6 +827,31 @@ class MainWindow(QMainWindow):
         run_layout.addWidget(self.reset_btn, 4, 0, 1, 2)
         left_layout.addWidget(run_box)
 
+        # Cartão contextual do painel esquerdo: muda conforme o que está sendo
+        # selecionado/executado (desconectado, pré-voo, ciclo ativo, falha, etc.).
+        self.context_card = QFrame(self)
+        self.context_card.setObjectName("contextCard")
+        self.context_card.setStyleSheet(
+            "QFrame#contextCard { background-color: #f8fafc; border: 1px solid #dbe5f1;"
+            " border-radius: 10px; }"
+        )
+        context_layout = QVBoxLayout(self.context_card)
+        context_layout.setContentsMargins(10, 8, 10, 8)
+        context_layout.setSpacing(6)
+        context_caption = QLabel("Próximo passo / contexto")
+        context_caption.setStyleSheet("color: #64748b; font-size: 10px; font-weight: 700;")
+        context_layout.addWidget(context_caption)
+        self.context_label = QLabel("")
+        self.context_label.setWordWrap(True)
+        self.context_label.setStyleSheet("color: #334155; font-size: 11px;")
+        context_layout.addWidget(self.context_label)
+        self.context_action_btn = QPushButton("")
+        self.context_action_btn.setVisible(False)
+        self.context_action_btn.clicked.connect(self._on_context_action_clicked)
+        context_layout.addWidget(self.context_action_btn)
+        left_layout.addWidget(self.context_card)
+        self._context_action = ""
+
         # ---- Grupo: cementação em caixa (pré-voo) ----------------------------
         carb_layout = QVBoxLayout()
         self.section_carburizing = CollapsibleSection(
@@ -789,7 +859,7 @@ class MainWindow(QMainWindow):
             layout=carb_layout,
             expanded=False,
             settings=self._settings,
-            settings_key="carburizing",
+            settings_key="carburizing_overview",
         )
         carb_box = self.section_carburizing
         self.carb_status_label = QLabel("Selecione um perfil de cementação em caixa.")
@@ -814,6 +884,7 @@ class MainWindow(QMainWindow):
             "A vedação (pasta/argila refratária), a folga de expansão e o corte físico independente "
             "devem ser conferidos fisicamente a cada ciclo."
         )
+        self.carb_seal_ack_check.toggled.connect(self._on_preflight_changed)
         carb_layout.addWidget(self.carb_seal_ack_check)
         self.carb_estimate_label = QLabel("")
         self.carb_estimate_label.setWordWrap(True)
@@ -832,7 +903,8 @@ class MainWindow(QMainWindow):
         self.disk_space_label.setWordWrap(True)
         self.disk_space_label.setStyleSheet("color: #495057; font-size: 11px;")
         carb_layout.addWidget(self.disk_space_label)
-        left_layout.addWidget(carb_box)
+        # O painel de cementação é exibido na Visão geral apenas quando o perfil
+        # selecionado é de cementação em caixa (controlado por _refresh_contextual_ui).
 
         # ---- Grupo: PID / SSR -------------------------------------------------
         pid_layout = QGridLayout()
@@ -841,7 +913,7 @@ class MainWindow(QMainWindow):
             layout=pid_layout,
             expanded=False,
             settings=self._settings,
-            settings_key="pid",
+            settings_key="pid_config",
         )
         pid_box = self.section_pid
         self.kp_spin = self._make_gain_spin(0.0, 100.0, 0.05, 3, PIDGains().kp)
@@ -868,7 +940,6 @@ class MainWindow(QMainWindow):
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #868e96; font-size: 11px;")
         pid_layout.addWidget(hint, 5, 0, 1, 2)
-        left_layout.addWidget(pid_box)
         for widget in (self.kp_spin, self.ki_spin, self.kd_spin, self.ssr_spin):
             widget.valueChanged.connect(self._on_geometry_changed)
 
@@ -879,7 +950,7 @@ class MainWindow(QMainWindow):
             layout=manual_layout,
             expanded=False,
             settings=self._settings,
-            settings_key="manual",
+            settings_key="manual_config",
         )
         manual_box = self.section_manual
         self.manual_check = QCheckBox("Habilitar override manual")
@@ -901,7 +972,6 @@ class MainWindow(QMainWindow):
         warn.setWordWrap(True)
         warn.setStyleSheet("color: #868e96; font-size: 11px;")
         manual_layout.addWidget(warn, 2, 0, 1, 3)
-        left_layout.addWidget(manual_box)
 
         # ---- Grupo: log -------------------------------------------------------
         log_layout = QGridLayout()
@@ -910,7 +980,7 @@ class MainWindow(QMainWindow):
             layout=log_layout,
             expanded=False,
             settings=self._settings,
-            settings_key="log",
+            settings_key="log_config",
         )
         log_box = self.section_log
         self.log_dir_edit = QLineEdit(str(self.logs_dir))
@@ -927,7 +997,6 @@ class MainWindow(QMainWindow):
         log_layout.addWidget(self.log_browse_btn, 0, 2)
         log_layout.addWidget(QLabel("Arquivo ativo:"), 1, 0)
         log_layout.addWidget(self.log_path_label, 1, 1, 1, 2)
-        left_layout.addWidget(log_box)
 
         left_layout.addStretch(1)
         self.splitter.addWidget(self.left_scroll)
@@ -957,17 +1026,18 @@ class MainWindow(QMainWindow):
         view_bar = QHBoxLayout(self.view_toolbar)
         view_bar.setContentsMargins(14, 8, 10, 8)
         view_bar.setSpacing(6)
-        view_caption = QLabel("Painel do ciclo")
-        view_caption.setStyleSheet("color: #1e293b; font-size: 13px; font-weight: 700;")
-        view_bar.addWidget(view_caption)
+        self.view_caption = QLabel("Painel do ciclo")
+        self.view_caption.setStyleSheet("color: #1e293b; font-size: 13px; font-weight: 700;")
+        view_bar.addWidget(self.view_caption)
         view_bar.addStretch(1)
         self.view_button_group = QButtonGroup(self)
         self.view_button_group.setExclusive(True)
         self.view_buttons: dict[str, QPushButton] = {}
         for key, label, tip in (
-            ("overview", "Visão geral", "Material selecionado, processo, peça e preview geral do ciclo."),
+            ("overview", "Visão geral", "Material selecionado, processo, preparação, peça e preview do ciclo."),
             ("telemetry", "Telemetria", "Painel de telemetria e gráfico ao vivo do ciclo."),
             ("editor", "Editor de perfis", "Abre o editor de perfis e a prévia da curva teórica."),
+            ("config", "Configuração", "Hardware, teste de comunicação, PID/SSR, override manual e logs CSV."),
         ):
             btn = QPushButton(label)
             btn.setObjectName("viewButton")
@@ -980,6 +1050,7 @@ class MainWindow(QMainWindow):
         self.overview_btn = self.view_buttons["overview"]
         self.telemetry_btn = self.view_buttons["telemetry"]
         self.editor_btn = self.view_buttons["editor"]
+        self.config_btn = self.view_buttons["config"]
         self.overview_btn.setChecked(True)
         self.telemetry_btn.setVisible(False)
         self._current_view_name = "overview"
@@ -1000,8 +1071,10 @@ class MainWindow(QMainWindow):
         summary_grid.setVerticalSpacing(10)
         summary_grid.setColumnStretch(0, 1)
         summary_grid.setColumnStretch(1, 1)
+        self.summary_grid = summary_grid
 
         material_box = QGroupBox("Material selecionado")
+        self.overview_material_box = material_box
         material_layout = QVBoxLayout(material_box)
         self.overview_material_label = QLabel("—")
         self.overview_material_label.setWordWrap(True)
@@ -1014,6 +1087,7 @@ class MainWindow(QMainWindow):
         summary_grid.addWidget(material_box, 0, 0)
 
         process_box = QGroupBox("Processo selecionado")
+        self.overview_process_box = process_box
         process_layout = QVBoxLayout(process_box)
         self.profile_summary = QLabel("—")
         self.profile_summary.setWordWrap(True)
@@ -1039,7 +1113,30 @@ class MainWindow(QMainWindow):
         process_layout.addWidget(self.overview_description_caption)
         process_layout.addWidget(self.overview_description_label)
         summary_grid.addWidget(process_box, 0, 1)
+
+        # Pré-voo de cementação: contextual, aparece apenas para perfis de cementação.
+        overview_layout.addWidget(carb_box)
         overview_layout.addLayout(summary_grid)
+
+        # Seleção de perfil e ações de edição (movidas do painel esquerdo).
+        profile_tools_layout = QGridLayout()
+        self.section_profile_selection = CollapsibleSection(
+            "Perfil e preparação",
+            layout=profile_tools_layout,
+            expanded=True,
+            settings=self._settings,
+            settings_key="profile_selection",
+        )
+        profile_tools_layout.addWidget(self.profile_method_label, 0, 0, 1, 2)
+        profile_tools_layout.addWidget(self.profile_method_row, 1, 0, 1, 2)
+        profile_tools_buttons = QHBoxLayout()
+        profile_tools_buttons.setContentsMargins(0, 0, 0, 0)
+        profile_tools_buttons.setSpacing(6)
+        profile_tools_buttons.addWidget(self.profile_reload_btn)
+        profile_tools_buttons.addWidget(self.profile_edit_btn)
+        profile_tools_buttons.addStretch(1)
+        profile_tools_layout.addLayout(profile_tools_buttons, 2, 0, 1, 2)
+        overview_layout.addWidget(self.section_profile_selection)
 
         preview_box = QGroupBox("Preview geral do ciclo")
         preview_layout = QVBoxLayout(preview_box)
@@ -1050,10 +1147,10 @@ class MainWindow(QMainWindow):
         self.overview_preview_caption.setTextFormat(Qt.TextFormat.RichText)
         self.overview_preview_caption.setStyleSheet("color: #64748b; font-size: 11px; padding-bottom: 2px;")
         self.overview_plot = PreviewPlot(None, self)
+        self.overview_plot.setMinimumWidth(240)
         self.overview_plot.setMinimumHeight(280)
         preview_layout.addWidget(self.overview_preview_caption)
         preview_layout.addWidget(self.overview_plot, 1)
-        overview_layout.addWidget(preview_box, 1)
 
         piece_box = QGroupBox("Peça e escalonamento")
         piece_layout = QVBoxLayout(piece_box)
@@ -1074,6 +1171,9 @@ class MainWindow(QMainWindow):
         self.geom_preview_label.setStyleSheet("color: #334155; font-size: 12px;")
         piece_layout.addWidget(self.geom_info_label)
         piece_layout.addWidget(self.geom_preview_label)
+        overview_layout.addWidget(preview_box, 1)
+        # Peça: geometria, massa e escalonamento (editável na Visão geral).
+        overview_layout.addWidget(geom_box)
         overview_layout.addWidget(piece_box)
 
         # Documentos opcionais do ciclo (recolhidos por padrão): nada é gerado
@@ -1193,6 +1293,13 @@ class MainWindow(QMainWindow):
         legend.setObjectName("plotLegend")
         legend.setWordWrap(True)
         telemetry_layout.addWidget(legend)
+        self.telemetry_log_label = QLabel("Log CSV ativo: —")
+        self.telemetry_log_label.setWordWrap(True)
+        self.telemetry_log_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.telemetry_log_label.setStyleSheet("color: #64748b; font-size: 11px;")
+        telemetry_layout.addWidget(self.telemetry_log_label)
 
         # ----- página 2: editor de perfis (contextual, acionado por botão) ----
         self.editor = ProfileEditorWidget(self.profile_store)
@@ -1202,16 +1309,40 @@ class MainWindow(QMainWindow):
         self.editor_page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.editor_page.setWidget(self.editor)
 
+        # ----- página 3: configuração (hardware, PID/SSR, manual, logs) -------
+        self.config_page = QScrollArea(self)
+        self.config_page.setObjectName("configPage")
+        self.config_page.setWidgetResizable(True)
+        self.config_page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        config_content = QWidget()
+        config_layout = QVBoxLayout(config_content)
+        config_layout.setContentsMargins(2, 2, 4, 2)
+        config_layout.setSpacing(8)
+        config_caption = QLabel(
+            "Configuração de bancada: conexão detalhada, teste de comunicação e sinalizadores, "
+            "PID/SSR, override manual e logs CSV. Conectar/Desconectar fica sempre no painel esquerdo."
+        )
+        config_caption.setWordWrap(True)
+        config_caption.setStyleSheet("color: #64748b; font-size: 11px;")
+        config_layout.addWidget(config_caption)
+        config_layout.addWidget(conn_box)
+        config_layout.addWidget(pid_box)
+        config_layout.addWidget(manual_box)
+        config_layout.addWidget(log_box)
+        config_layout.addStretch(1)
+        self.config_page.setWidget(config_content)
+
         self.view_stack = QStackedWidget()
         self.view_stack.addWidget(self.overview_page)
         self.view_stack.addWidget(self.telemetry_page)
         self.view_stack.addWidget(self.editor_page)
+        self.view_stack.addWidget(self.config_page)
         self.view_stack.setCurrentIndex(0)
         right_layout.addWidget(self.view_stack, 1)
 
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
-        self.splitter.setSizes([400, 860])
+        self.splitter.setSizes([340, 900])
         saved_splitter = self._settings.value("layout/splitter")
         if saved_splitter is not None:
             try:
@@ -1262,6 +1393,7 @@ class MainWindow(QMainWindow):
             "overview": self.overview_page,
             "telemetry": self.telemetry_page,
             "editor": self.editor_page,
+            "config": self.config_page,
         }
         if name not in pages:
             name = "overview"
@@ -1275,6 +1407,134 @@ class MainWindow(QMainWindow):
         self.view_stack.setCurrentWidget(pages[name])
         for key, button in self.view_buttons.items():
             button.setChecked(key == name)
+        if hasattr(self, "context_card"):
+            self._refresh_contextual_ui()
+
+    def _on_preflight_changed(self, _checked: bool = False) -> None:
+        self._refresh_contextual_ui()
+
+    def _on_context_action_clicked(self) -> None:
+        action = getattr(self, "_context_action", "")
+        if action == "config":
+            self._show_view("config")
+        elif action == "telemetry":
+            self._show_view("telemetry")
+        elif action in ("preflight", "overview", "documents"):
+            self._show_view("overview")
+            if action == "preflight":
+                self.section_carburizing.set_expanded(True)
+                self.overview_page.ensureWidgetVisible(self.section_carburizing)
+            elif action == "documents":
+                self.section_documents.set_expanded(True)
+                self.overview_page.ensureWidgetVisible(self.section_documents)
+
+    def _refresh_contextual_ui(self) -> None:
+        """Atualiza o cartão de contexto à esquerda e a visibilidade contextual."""
+        if not hasattr(self, "context_card"):
+            return
+        state = getattr(self, "_current_state", FurnaceState.IDLE.value)
+        connected = bool(getattr(self, "_connected", False))
+        active_states = (
+            FurnaceState.RAMP.value,
+            FurnaceState.SOAK.value,
+            FurnaceState.COOL.value,
+            FurnaceState.HOLD.value,
+        )
+        active = state in active_states
+        profile = self.current_profile() if hasattr(self, "profile_combo") else None
+        is_carb = bool(
+            profile is not None and (profile.is_carburizing or profile.carburizing is not None)
+        )
+        if hasattr(self, "section_carburizing"):
+            self.section_carburizing.setVisible(is_carb)
+
+        text = ""
+        tone = "muted"
+        action = ""
+        action_label = ""
+        if state == FurnaceState.FAULT.value:
+            text = (
+                "Falha ativa — saída forçada em 0 %. Verifique o forno, elimine a causa e "
+                "use 'Resetar falha' (confirmação manual)."
+            )
+            tone = "danger"
+        elif active:
+            name = profile.name if profile is not None else "perfil"
+            seg_txt = ""
+            sample = getattr(self, "_last_sample", None)
+            if sample is not None and sample.state in active_states:
+                seg_txt = f" • segmento {sample.seg_idx + 1}"
+            text = (
+                f"Ciclo ativo ({STATE_LABELS_PT.get(state, state)}): {name}{seg_txt}. "
+                "Acompanhe a telemetria e os sinalizadores."
+            )
+            tone = "active"
+            action = "telemetry"
+            action_label = "Ver telemetria"
+        elif self.manual_check.isChecked():
+            text = (
+                f"Override manual ativo — duty {self.manual_spin.value():.1f} % "
+                "(somente em IDLE; use com supervisão)."
+            )
+            tone = "warning"
+            action = "config"
+            action_label = "Ajustar"
+        elif state == FurnaceState.DONE.value:
+            done_name = getattr(self, "_completed_profile_name", "") or (
+                profile.name if profile is not None else "ciclo"
+            )
+            text = (
+                f"Ciclo concluído (DONE): {done_name}. Telemetria registrada; inicie um novo "
+                "ciclo ou gere o relatório de rampas."
+            )
+            tone = "ok"
+            action = "documents"
+            action_label = "Abrir documentos"
+        elif not connected:
+            text = "Desconectado — configure o hardware/backend e clique em Conectar."
+            tone = "warning"
+            action = "config"
+            action_label = "Configurar conexão"
+        elif is_carb:
+            total = len(getattr(self, "_preflight_checks", []))
+            checked = sum(1 for cb in getattr(self, "_preflight_checks", []) if cb.isChecked())
+            seal = bool(getattr(self, "carb_seal_ack_check", None) and self.carb_seal_ack_check.isChecked())
+            if total == 0:
+                text = "Perfil de cementação selecionado — revise o pré-voo antes de iniciar."
+                tone = "warning"
+            elif checked == total and seal:
+                text = (
+                    f"Pré-voo de cementação completo ({checked}/{total} itens + vedação). "
+                    "Pronto para iniciar."
+                )
+                tone = "ok"
+            else:
+                seal_txt = "vedação ok" if seal else "vedação pendente"
+                text = f"Pré-voo de cementação: {checked}/{total} itens • {seal_txt}."
+                tone = "warning" if checked or seal else "muted"
+            action = "preflight"
+            action_label = "Abrir pré-voo"
+        elif profile is None:
+            text = "Selecione um perfil de tratamento para preparar o ciclo."
+        else:
+            text = f"Pronto para preparar/iniciar: {profile.name}."
+            action = "overview"
+            action_label = "Revisar preparação"
+
+        colors = {
+            "muted": "#334155",
+            "active": "#1864ab",
+            "warning": "#b08900",
+            "ok": "#2b8a3e",
+            "danger": "#c92a2a",
+        }
+        self.context_label.setText(text)
+        self.context_label.setStyleSheet(
+            f"color: {colors.get(tone, colors['muted'])}; font-size: 11px;"
+        )
+        self._context_action = action
+        self.context_action_btn.setText(action_label)
+        self.context_action_btn.setVisible(bool(action_label))
 
     def _refresh_view_controls(self) -> None:
         if not hasattr(self, "view_stack"):
@@ -3170,13 +3430,19 @@ class MainWindow(QMainWindow):
             cb = QCheckBox(text)
             cb.setChecked(False)
             cb.setStyleSheet("font-size: 11px;")
+            cb.toggled.connect(self._on_preflight_changed)
             self.carb_checklist_layout.addWidget(cb)
             self._preflight_checks.append(cb)
 
     def _reset_preflight_checks(self) -> None:
         for cb in self._preflight_checks:
+            cb.blockSignals(True)
             cb.setChecked(False)
+            cb.blockSignals(False)
+        self.carb_seal_ack_check.blockSignals(True)
         self.carb_seal_ack_check.setChecked(False)
+        self.carb_seal_ack_check.blockSignals(False)
+        self._refresh_contextual_ui()
 
     def _preflight_ready(self) -> bool:
         return (
@@ -3229,13 +3495,17 @@ class MainWindow(QMainWindow):
                 )
             self.carb_status_label.setStyleSheet("color: #495057; font-size: 11px;")
             self._update_disk_space_label(self._last_cycle_duration_s)
+            self._refresh_contextual_ui()
             return
 
         items = self._preflight_items_for(profile)
         self._rebuild_preflight_checklist(items)
-        if self._preflight_profile_name != profile.name:
+        profile_changed = self._preflight_profile_name != profile.name
+        if profile_changed:
             self._preflight_profile_name = profile.name
             self._reset_preflight_checks()
+            # Ao escolher um perfil de cementação, abre o pré-voo na Visão geral.
+            self.section_carburizing.set_expanded(True)
 
         configured, duration_s = self._configured_carburizing_profile(profile)
         self._last_cycle_duration_s = duration_s
@@ -3261,6 +3531,7 @@ class MainWindow(QMainWindow):
             f"checkpoint atômico e retomada manual após queda de energia."
         )
         self._update_disk_space_label(duration_s)
+        self._refresh_contextual_ui()
 
     def _update_disk_space_label(self, duration_s: float) -> None:
         if not hasattr(self, "disk_space_label"):
@@ -3295,6 +3566,14 @@ class MainWindow(QMainWindow):
             if low
             else "color: #495057; font-size: 11px;"
         )
+        if hasattr(self, "telemetry_log_label") and hasattr(self, "log_path_label"):
+            path_txt = self.log_path_label.text().strip() or "—"
+            self.telemetry_log_label.setText(f"Log CSV ativo: {path_txt}\n{text}")
+            self.telemetry_log_label.setStyleSheet(
+                "color: #c92a2a; font-size: 11px; font-weight: bold;"
+                if low
+                else "color: #64748b; font-size: 11px;"
+            )
 
     @Slot()
     def _on_start_clicked(self) -> None:
@@ -3356,6 +3635,7 @@ class MainWindow(QMainWindow):
             "Confirme que o corte físico independente (contator/termostato limite) está operante.",
         ):
             return
+        self._completed_profile_name = ""
         self.fault_banner.setVisible(False)
         self.plot.clear(configured.name, configured.max_temp_c)
         self.plot.set_profile(configured)
@@ -3475,6 +3755,7 @@ class MainWindow(QMainWindow):
             self.manual_spin.blockSignals(False)
         if self.manual_check.isChecked():
             self.worker.set_manual_override(True, float(value))
+            self._refresh_contextual_ui()
 
     @Slot(float)
     def _on_manual_spin_changed(self, value: float) -> None:
@@ -3485,6 +3766,7 @@ class MainWindow(QMainWindow):
             self.manual_slider.blockSignals(False)
         if self.manual_check.isChecked():
             self.worker.set_manual_override(True, float(value))
+            self._refresh_contextual_ui()
 
     # ---- log ------------------------------------------------------------------------
     @Slot()
@@ -3513,6 +3795,7 @@ class MainWindow(QMainWindow):
             return
         self.logs_dir = Path(directory)
         self.worker.set_log_dir(self.logs_dir)
+        self._update_disk_space_label(self._last_cycle_duration_s)
 
     @Slot(str)
     def _on_log_path_changed(self, path: str) -> None:
@@ -3765,8 +4048,22 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def _on_state_changed(self, state: str) -> None:
+        previous_state = self._current_state
         self._current_state = state
         self._set_state_badge(state)
+        active_states = (
+            FurnaceState.RAMP.value,
+            FurnaceState.SOAK.value,
+            FurnaceState.COOL.value,
+            FurnaceState.HOLD.value,
+        )
+        if (
+            previous_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
+            and state in active_states
+            and self._telemetry_context_available()
+        ):
+            # Ao iniciar/retomar um ciclo, leva o operador direto à telemetria.
+            self._show_view("telemetry")
         if state == FurnaceState.FAULT.value:
             self.fault_banner.setVisible(True)
             self.fault_banner.setText(
@@ -3836,8 +4133,15 @@ class MainWindow(QMainWindow):
             vals["fault"].setStyleSheet("")
         self.plot.add_sample(sample)
         if self._current_state != sample.state:
+            previous_state = self._current_state
             self._current_state = sample.state
             self._set_state_badge(sample.state)
+            if (
+                previous_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
+                and sample.state in ("RAMP", "SOAK", "COOL", "HOLD")
+                and self._telemetry_context_available()
+            ):
+                self._show_view("telemetry")
             self._refresh_controls()
         # Habilita/desabilita override conforme o estado (sem laço de sinais)
         manual_allowed = (sample.state == FurnaceState.IDLE.value) and self._connected
@@ -3873,8 +4177,10 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def _on_profile_completed(self, profile_name: str) -> None:
+        self._completed_profile_name = profile_name
         self.statusBar().showMessage(f"Perfil concluído: {profile_name}", 15000)
         self.audio_alerts.play("notice")
+        self._refresh_contextual_ui()
 
     @Slot(str)
     def _on_error(self, message: str) -> None:
@@ -3923,6 +4229,7 @@ class MainWindow(QMainWindow):
             self.manual_slider.setEnabled(False)
             self.manual_spin.setEnabled(False)
         self._refresh_view_controls()
+        self._refresh_contextual_ui()
 
     # ---- recuperação de sessão interrompida -------------------------------------------
     def _check_resume_after_fault_reset(self) -> None:
