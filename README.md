@@ -1,109 +1,75 @@
 # Forno Rampa/Patamar — Controlador PID para forno elétrico
 
-Aplicação desktop Linux (x86_64) em **Python + PySide6 (Qt Widgets)** para controle de
-rampa/patamar de um forno elétrico de tratamentos térmicos: normalização, recozimento,
-têmpera, revenido, cementação em caixa (ciclos de 12–48+ h), aços carbono e liga
-(SAE 4140, SAE 1020, ferramentas), alumínio, ligas aeronáuticas e navais — até
-~1000–1180 °C.
-
-Roda em hardware modesto, sem nuvem e sem GPU, com gráfico próprio em `QPainter`,
-telemetria CSV append-only com `flush`/`fsync`, recuperação de sessão e um
-**simulador offline** para validar o controle antes de ligar o forno real.
+Aplicação desktop Linux (Python + PySide6) para controlar rampas e patamares de fornos
+elétricos de tratamento térmico: normalização, recozimento, têmpera, revenido,
+cementação em caixa, nitretação, alívio de tensões pós-solda e ligas de alumínio e
+cobre-berílio. Funciona offline, com simulador embutido e catálogo aberto indicativo.
 
 ![Visão geral da aplicação com o simulador conectado](docs/img/01-visao-geral.png)
 
-> ⚠️ **AVISO DE SEGURANÇA — leia [`docs/seguranca.md`](docs/seguranca.md) antes de ligar
-> qualquer coisa.**
->
-> Este software **não é certificado** e **não substitui** proteção física independente
-> (nem sirene/baliza certificadas ou avaliação NR-12). O forno **deve** ter **corte
-> físico independente** do aquecedor — contator com bobina comandada por termostato de
-> limite independente, fusível e DR — que corte a potência mesmo se o computador, o SSR
-> ou o firmware falharem. Use tomada NBR 14136 com aterramento, siga as normas
-> aplicáveis (NBR 60335-1 / IEC 60335-2-45, NBR 14136, INMETRO) e comece sempre pelo
-> comissionamento em bancada com carga simulada. A segurança do forno independe do
-> software.
+> ⚠️ **Segurança primeiro — leia [`docs/seguranca.md`](docs/seguranca.md) antes de ligar
+> o forno.** Este software não é certificado e não substitui proteção física
+> independente. O forno deve ter **corte físico do aquecedor** (contator comandado por
+> termostato de limite independente, fusível e DR), tomada NBR 14136 aterrada e
+> comissionamento em bancada. O SSR pode falhar em curto; somente o corte físico
+> garante a desenergização.
 
----
-
-## Capturas de tela
-
-Capturas reais da aplicação em modo offscreen, com o simulador embutido, perfis do
-repositório e diretório de logs temporário.
-
-| Visão geral (cartões de material/processo + preview) | Telemetria ao vivo (simulação acelerada) |
-|---|---|
-| <img src="docs/img/01-visao-geral.png" alt="Aba Visão geral com conexão, perfil, execução e cartões de material, processo e preview do ciclo" width="480"> | <img src="docs/img/05-telemetria.png" alt="Aba Telemetria com PV, SP, duty, gráfico e log ativo" width="480"> |
-| **Cementação em caixa (pré-voo contextual)** | **Configuração de bancada** |
-| <img src="docs/img/02-cementacao.png" alt="Pré-voo de cementação no topo da Visão geral" width="480"> | <img src="docs/img/03-configuracao.png" alt="Aba Configuração com Conexão, PID, override manual e logs" width="480"> |
-| **Editor de perfis** | **Bancada de beep e sinalizadores** |
-| <img src="docs/img/04-editor-perfis.png" alt="Editor de perfis com tabela de segmentos e prévia da curva" width="480"> | <img src="docs/img/06-bancada-sinalizadores.png" alt="Diálogo de teste de beep, LEDs, baliza e buzzer" width="480"> |
-
-A captura de telemetria usa o perfil `sae1020_revenido_180` no simulador com escala de
-tempo acelerada; na operação real valem as escalas do seletor (1×–60×) e o forno físico
-exige o corte independente descrito acima.
-
-## Recursos (resumo)
+## Principais recursos
 
 - **Controle PID + SSR zero-crossing** com anti-windup, derivada na medição e
-  time-proportioning (janela 1–5 s, transporte de erro).
-- **Perfis versionados** (`profiles/*.json`, `schema_version: 2`, leitura legada v1),
-  validados na edição com prévia de curva.
-- **Catálogo aberto e taxonomia** (`data/alloys_open/`, `core/catalog.py`,
-  `core/taxonomy.py`): 35 ligas, 74 perfis, 12 processos e 10 finalidades com
-  proveniência explícita, seletor guiado
-  `Finalidade → Processo → Liga → Perfil` e árvore navegável com busca e
-  compatibilidade da peça sinalizada sem bloquear (dados **indicativos**: validar em
-  norma/certificado).
-- **Máquina de estados** `IDLE → RAMP → SOAK → … → COOL → DONE`, `HOLD`, `FAULT`
-  travado e conclusão manual de ciclo.
-- **Segurança e sinalização**: watchdog, limites de PV/desvio/rampa, latch em falha,
-  LEDs lógico/físico, baliza e buzzer (com teste de bancada).
-- **Geometria/massa e escalonamento** do perfil por cilindro/tubo/bloco/custom, seção
-  crítica e massa térmica relativa, com prévia e diff antes de iniciar.
-- **Importação CAD** (STL/DXF/SVG/STEP) com prévia 2D, em `QThread`.
-- **Cementação em caixa** com supervisão multiponto, patamar por estratégia, camada
-  estimada, checklist e retomada após queda.
-- **Telemetria e relatórios** CSV de 8 colunas com rotação/retenção, `.meta.json`,
-  ficha de processo HTML/Markdown e relatório de rampas pós-tratamento.
-- **Drivers** para MCU JSON, Modbus RTU/TCP, simulação/HIL e 15 perfis de hardware.
-- **UI responsiva** com abas `Visão geral`, `Telemetria`, `Editor de perfis` e
-  `Configuração`, cartão contextual e fallback seguro em modo headless/offscreen.
+  time-proportioning; máquina de estados `IDLE → RAMP → SOAK → COOL → DONE`, `HOLD` e
+  `FAULT` travado até reset manual.
+- **Catálogo aberto e taxonomia navegável**: 35 ligas, 74 perfis, 12 processos e 10
+  finalidades, com seletor guiado (`Finalidade → Processo → Liga → Perfil`), árvore com
+  busca e proveniência explícita. Dados **indicativos**: validar em norma/certificado.
+- **Segurança e sinalização**: supervisão de sensor, runaway, sobretemperatura e
+  comunicação; LEDs, baliza e buzzer com teste de bancada e watchdogs locais.
+- **Peça, CAD e escalonamento**: geometria/massa, seção crítica, importação
+  STL/DXF/SVG/STEP, ajuste de patamares/rampas e prévia com diffs antes de iniciar.
+- **Cementação em caixa** com pré-voo, supervisão multiponto, estimativa de camada,
+  checkpoint e retomada manual; ficha de processo HTML/Markdown e relatório CSV.
+- **Drivers** para MCU JSON, Modbus RTU/TCP, simulador e HIL; telemetria CSV com
+  rotação/retenção e UI responsiva em abas.
 
-Detalhamento completo em [`docs/recursos.md`](docs/recursos.md).
+Detalhes em [`docs/recursos.md`](docs/recursos.md).
 
-## Instalação e execução
+## Capturas e guia de uso
 
-Requisitos: Python ≥ 3.10, Linux x86_64. O projeto usa
-[uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock`).
+O [tour visual e guia de uso](docs/uso.md#tour-visual-e-capturas-de-tela) traz
+capturas reais da aplicação (Visão geral, catálogo guiado e árvore, cementação,
+telemetria, editor de perfis, configuração e bancada de sinalização) e explica o
+fluxo passo a passo, incluindo CAD, simulação offline e testes.
+
+## Início rápido
+
+Requisitos: Python ≥ 3.10, Linux x86_64 e [uv](https://docs.astral.sh/uv/)
+(`pyproject.toml` + `uv.lock`).
 
 ```bash
 uv sync
 uv run forno-app
 ```
 
-Simulação offline (sem Qt) e testes:
+Simulação offline sem Qt e testes:
 
 ```bash
 uv run forno-sim profiles/sae4140_normalizacao.json --log-dir /tmp/forno_logs
 uv run pytest
 ```
 
-Sem uv: `pip install -e .` (ou `pip install PySide6 pyserial`). Em pouco espaço,
-`uv venv && uv pip install pyside6-essentials pyserial` e
-`.venv/bin/python -m forno_app.ui.app`. Mais opções, atalho de menu, CAD, bancada de
-sinalização e fluxo de uso em [`docs/uso.md`](docs/uso.md).
+Sem uv: `pip install -e .` (ou instale `PySide6` e `pyserial`). Em pouco espaço, veja a
+alternativa com `pyside6-essentials` em [`docs/uso.md`](docs/uso.md#instalação).
 
 ## Documentação
 
-- [`docs/uso.md`](docs/uso.md) — instalação, ícone/atalho, fluxo de uso, CAD, simulação e testes.
-- [`docs/arquitetura.md`](docs/arquitetura.md) — camadas, máquina de estados, PID, worker/UI, drivers e recuperação.
-- [`docs/esquemas.md`](docs/esquemas.md) — JSON de perfil, CSV de telemetria, Modbus RTU e snapshot.
-- [`docs/seguranca.md`](docs/seguranca.md) — matriz de falhas, corte físico independente, boas práticas e comissionamento.
-- [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado, pinagem de LEDs/baliza/buzzer, Modbus e formato PRF.
+- [`docs/uso.md`](docs/uso.md) — instalação, tour visual com screenshots, fluxo de uso, CAD, simulação e testes.
 - [`docs/recursos.md`](docs/recursos.md) — recursos detalhados e limitações.
+- [`docs/seguranca.md`](docs/seguranca.md) — falhas, corte físico independente e comissionamento.
+- [`docs/arquitetura.md`](docs/arquitetura.md) — camadas, controle, worker/UI, drivers e recuperação.
+- [`docs/esquemas.md`](docs/esquemas.md) — JSON de perfil, CSV de telemetria, Modbus RTU e snapshot.
+- [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado, pinagem e protocolo.
 - [`docs/perfis.md`](docs/perfis.md) — catálogo comentado dos 74 perfis incluídos.
-- [`docs/referencias.md`](docs/referencias.md) — fontes abertas consultadas, o que embasaram e limitações.
+- [`docs/referencias.md`](docs/referencias.md) — fontes abertas, o que embasaram e limitações.
 
 ## Licença
 

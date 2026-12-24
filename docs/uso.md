@@ -2,18 +2,98 @@
 
 Voltar ao [README](../README.md).
 
-## Capturas de tela
+## Tour visual e capturas de tela
 
 As imagens abaixo estão em [`img/`](img/) e foram capturadas da aplicação real em
-modo offscreen, com o simulador embutido e diretório de logs temporário:
+modo offscreen, com o simulador embutido, perfis do repositório e diretório de logs
+temporário. Elas servem como mapa da interface; o passo a passo de cada fluxo está
+nas seções seguintes.
 
-| Visão geral | Telemetria ao vivo |
-|---|---|
-| <img src="img/01-visao-geral.png" alt="Visão geral com cartões de material, processo e preview do ciclo" width="480"> | <img src="img/05-telemetria.png" alt="Telemetria ao vivo com PV, SP, duty e gráfico" width="480"> |
-| **Cementação em caixa (pré-voo contextual)** | **Configuração de bancada** |
-| <img src="img/02-cementacao.png" alt="Pré-voo de cementação no topo da Visão geral" width="480"> | <img src="img/03-configuracao.png" alt="Aba Configuração com conexão, PID, override manual e logs" width="480"> |
-| **Editor de perfis** | **Bancada de beep e sinalizadores** |
-| <img src="img/04-editor-perfis.png" alt="Editor de perfis com tabela de segmentos e prévia" width="480"> | <img src="img/06-bancada-sinalizadores.png" alt="Diálogo de teste de beep, LEDs, baliza e buzzer" width="480"> |
+### 1. Visão geral ao conectar o simulador
+
+![Visão geral com cartões de material e processo, controles de execução e preview do ciclo](img/01-visao-geral.png)
+
+Use a coluna esquerda para **Conectar**, escolher o **Perfil de tratamento**,
+controlar a execução e acompanhar o cartão **Próximo passo / contexto**. Na área
+principal, os cartões mostram a liga e o processo selecionados (incluindo avisos de
+segurança e origem do dado), o preview teórico da curva e, mais abaixo, a peça e o
+escalonamento.
+
+### 2. Seletor guiado pelo catálogo aberto
+
+![Seletor guiado com quatro etapas e origem do perfil na Visão geral](img/07-catalogo-seletor-guiado.png)
+
+Em **Perfil e preparação**, o seletor guiado percorre **1. Finalidade → 2. Processo →
+3. Liga → 4. Perfil recomendado**. Escolher uma liga atualiza o cartão de material e
+as compatibilidades com a peça atual; **Aplicar ao perfil e escalonamento** carrega o
+perfil, seleciona a liga e ativa o escalonamento. A linha de origem mostra fonte,
+norma de referência, licença e versão do catálogo; o aviso em amarelo indica
+incompatibilidades (aqui, seção crítica que pede óleo aquecido/agitado) sem bloquear a
+operação. Dados do catálogo são **indicativos** e exigem validação do usuário.
+
+### 3. Catálogo em árvore e busca
+
+![Catálogo em árvore filtrado por 'Têmpera 4140', com ramo expandido e detalhe do perfil](img/08-catalogo-arvore.png)
+
+Abra **Catálogo em árvore** para navegar em `Processo → Finalidade → Liga/Perfil`.
+A busca filtra os três níveis (aqui, `Têmpera 4140` mostra 3 de 74 perfis) sem alterar
+o perfil selecionado. Duplo clique carrega o perfil; o botão direito abre atalhos para
+aplicar com escalonamento, abrir no editor ou usar a liga. A coluna **Peça** e a
+linha de detalhe sinalizam compatibilidade, origem e metadados de processo.
+
+### 4. Avisos de ligas especiais
+
+![Seletor guiado no caminho C17200 (Cu-Be) com aviso de berílio e proveniência](img/09-catalogo-cube.png)
+
+Ligas com riscos específicos exibem avisos no cartão de material e no seletor — por
+exemplo, a poeira e os fumos de **berílio** do C17200 (Cu-Be) exigem exaustão/filtro
+absoluto, EPI e validação do procedimento. O mesmo vale para aços de cementação,
+nitretação gasosa (amônia) e PWHT; consulte [`seguranca.md`](seguranca.md).
+
+### 5. Cementação em caixa (pré-voo contextual)
+
+![Pré-voo de cementação em caixa no topo da Visão geral, com checklist obrigatório](img/02-cementacao.png)
+
+O painel de pré-voo aparece apenas quando o perfil selecionado é de cementação. Marque
+todo o checklist físico (vedação, folga de expansão, termopar e corte físico
+independente) e confirme a vedação; sem isso o início fica bloqueado. O painel também
+mostra duração total, estimativa indicativa de camada, espaço em disco e status ao
+vivo do patamar.
+
+### 6. Telemetria ao vivo
+
+![Aba Telemetria com PV, SP, duty, gráfico e log CSV ativo](img/05-telemetria.png)
+
+Durante o ciclo, a aba **Telemetria** mostra PV, SP, erro, duty, estado e tempo
+restante, além do gráfico de temperatura e duty (zoom, arrasto e duplo clique para
+recentralizar). O rodapé indica o CSV ativo, espaço livre e política de rotação.
+
+### 7. Editor de perfis
+
+![Editor de perfis com tabela de segmentos, validação e prévia da curva](img/04-editor-perfis.png)
+
+Use **Editor de perfis** para editar nome, material, temperatura máxima, unidade das
+taxas e segmentos (alvo, rampa, patamar, resfriamento, ajuste e atraso). Os botões
+permitem adicionar/remover/reordenar segmentos, validar, abrir a prévia da curva,
+salvar no repositório e importar/exportar JSON.
+
+### 8. Configuração de bancada
+
+![Aba Configuração com conexão/hardware, PID e SSR, override manual e log CSV](img/03-configuracao.png)
+
+Na aba **Configuração** ficam a conexão detalhada, o teste de comunicação, os
+sinalizadores físicos, **PID e janela SSR**, o override manual de duty (somente em
+`IDLE`) e o diretório de logs/recuperação. Conectar/Desconectar continua sempre no
+painel esquerdo.
+
+### 9. Teste de beep e sinalizadores físicos
+
+![Diálogo de bancada para testar beep, LEDs, baliza e buzzer](img/06-bancada-sinalizadores.png)
+
+O diálogo de bancada testa os padrões de falha, aviso, conclusão e sequência
+automática, além de silenciar o buzzer e desligar os sinalizadores. Use-o antes de
+montar ou operar o forno real; a sinalização do PC é complementar e não substitui o
+corte físico independente nem sirene/baliza certificadas.
 
 ## Estrutura do repositório
 
