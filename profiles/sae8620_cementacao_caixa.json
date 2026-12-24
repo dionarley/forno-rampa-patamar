@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "SAE 8620 — Cementação em caixa",
+  "description": "Cementação em caixa de SAE 8620 (aço de cementação Ni-Cr-Mo, ~0,20 % C): 150 °C/h até 925 °C e patamar de difusão de 480 min (8 h). A profundidade de camada depende de temperatura, tempo e meio cementante (d ∝ √t; ~0,8–1,2 mm é apenas estimativa indicativa) — confirmar por metalografia. Retirar a caixa ao fim do patamar e resfriar em óleo (ou reaquecer a 815–870 °C para têmpera em óleo, perfil SAE 8620 — Têmpera) e revenir a 150–200 °C. Garantir vedação da caixa, folga de expansão, termopar de controle e corte físico independente.",
+  "material": "SAE 8620",
+  "max_temp_c": 1000.0,
+  "cooling_medium": "oleo",
+  "atmosphere": "caixa",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de cementação",
+      "target_c": 925.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 480.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

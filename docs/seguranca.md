@@ -242,6 +242,36 @@ teste de bancada.
 
 ---
 
+## 2e. Outros processos e ligas do catálogo
+
+Além da cementação em caixa, o catálogo aberto inclui perfis indicativos de
+nitretação gasosa, alívio de tensões pós-solda (PWHT), revenido de aços temperados e
+ligas de alumínio/cobre-berílio. Riscos específicos:
+
+- **Fragilidade ao revenido (aços temperados)**: patamares entre ~250 °C e 350 °C
+  podem reduzir tenacidade/impacto. O seletor sinaliza `revenido_fragilizacao` no
+  processo de têmpera e revenimento; escolha ≤200 °C (dureza) ou ≥360–400 °C
+  (tenacidade) conforme o aço e a especificação, e valide o ciclo real.
+- **Nitretação gasosa (amônia)**: a amônia é tóxica, irritante e forma mistura
+  combustível/explosiva com o ar; o forno precisa de exaustão/queimador adequado,
+  ventilação da área, detecção de vazamento, EPI e procedimento de emergência. Nunca
+  descarregue o gás em ambiente fechado.
+- **PWHT (alívio de tensões pós-solda)**: aqueça e resfrie uniformemente dentro das
+  taxas e monitore ΔT entre termopares; consumíveis/óleos/umidade na peça geram fumos.
+  Confirme espessura, material e norma aplicável (ASME VIII/AWS/BS) antes de operar;
+  o perfil de 595 °C/1 h é indicativo para espessura de referência.
+- **Cobre-berílio (C17200, Cu-Be)**: poeira e fumos de berílio são **tóxicos**
+  (risco respiratório/crônico). Use exaustão/filtro absoluto e EPI, desengordure a
+  peça antes do ciclo, confirme os limites de exposição e o procedimento com o
+  fabricante/certificado. A solubilização a 785 °C exige retirada e resfriamento em
+  água com EPI.
+- **Aços de cementação (SAE 1020, SAE 8620, 16MnCr5)**: não são aços de têmpera
+  direta de núcleo; siga cementação + têmpera (óleo; água só para seções muito finas
+  ou peças cementadas) + revenido 150–200 °C. O perfil `sae1020_tempera_agua` é uma
+  exceção de seção fina/peça cementada e exige validação.
+- **Ligas de alumínio (AA 6063, AA 6061, AA 2024, AA 7075)**: não exceda a faixa de
+  solubilização; controle a uniformidade e evite peça úmida no forno.
+
 ## 3. Boas práticas de montagem elétrica
 
 1. **Caixa elétrica fechada** com abertura apenas por ferramenta, aterramento da
@@ -364,6 +394,11 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
       com peça a 900–1100 °C pode gerar vapor/explosão. Perfis de ligas navais (C95800,
       C46400, duplex 2507, Monel K-500 etc.) exigem, além do forno, o meio de
       resfriamento e a atmosfera indicados na descrição de cada perfil.
+- [ ] Para **nitretação gasosa**, **PWHT** e **Cu-Be**, valide primeiro em bancada:
+      exaustão/queimador e detecção de amônia (nitretação), ΔT entre termopares e
+      taxa controlada (PWHT), exaustão/filtro e EPI contra poeira/fumos de berílio
+      (Cu-Be). Para aços de cementação (SAE 1020/8620/16MnCr5), use o ciclo completo
+      cementação + têmpera + revenido 150–200 °C e evite a faixa 250–350 °C.
 - [ ] Registrar ganhos finais, limites de segurança e ajuste do termostato de limite
       no livro de manutenção do forno.
 

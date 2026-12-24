@@ -3354,11 +3354,11 @@ class MainWindow(QMainWindow):
                 f"Notas: {catalog_material.notes}"
             )
             warnings = list(catalog_material.safety_warnings)
-            if profile is not None and profile.max_temp_c > catalog_material.temp_max_c:
+            if profile is not None and profile.max_target_c > catalog_material.temp_max_c:
                 warnings.insert(
                     0,
-                    f"T_máx do perfil {profile.max_temp_c:g} °C acima da faixa típica "
-                    f"indicativa da liga ({catalog_material.temp_min_c:g}–"
+                    f"Temperatura-alvo máxima do perfil {profile.max_target_c:g} °C acima da faixa "
+                    f"típica indicativa da liga ({catalog_material.temp_min_c:g}–"
                     f"{catalog_material.temp_max_c:g} °C).",
                 )
             if catalog_material.is_indicative or catalog_material.requires_user_validation:

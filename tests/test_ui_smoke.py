@@ -552,11 +552,14 @@ class UiSmokeTests(unittest.TestCase):
         ]
         expected_sequence = [
             "— Aços carbono e liga —",
-            "SAE_1020", "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160", "SAE_52100",
+            "16MnCr5", "SAE_1020", "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160",
+            "SAE_52100", "SAE_8620", "SAE_8640",
             "— Aços ferramenta —",
             "AISI_D2", "AISI_H13", "AISI_O1",
             "— Aeronáutica (alumínio) —",
             "AA_2024", "AA_6061", "AA_7075",
+            "— Alumínio — extrusão e uso geral —",
+            "AA_6063",
             "— Aeronáutica (aços PH e 300M) —",
             "15-5PH", "17-4PH", "300M",
             "— Aeronáutica (superligas) —",
@@ -567,6 +570,8 @@ class UiSmokeTests(unittest.TestCase):
             "316L", "AA_5083", "C46400", "C70600", "C71500", "C95800",
             "Duplex_2205", "HY-100", "HY-80", "Monel_400", "Monel_K-500",
             "Superduplex_2507",
+            "— Cobre-berílio (Cu-Be) — molas/contatos —",
+            "C17200",
         ]
         self.assertEqual([text for text, _enabled, _selectable in entries], expected_sequence)
         headers = [text for text, enabled, selectable in entries if not (enabled and selectable)]
@@ -670,7 +675,7 @@ class UiSmokeTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(w._profile_selection_method(), "material")
         texts = [w.profile_combo.itemText(i) for i in range(w.profile_combo.count())]
-        self.assertEqual(len(texts), 4)
+        self.assertEqual(len(texts), 5)
         self.assertTrue(all("SAE 1020" in t for t in texts), texts)
         self.assertTrue(any("ciclo longo" in t.lower() for t in texts), texts)
         self.assertIn("Seleção por material", w.profile_summary.text())
@@ -681,7 +686,7 @@ class UiSmokeTests(unittest.TestCase):
         w.geom_material_combo.setCurrentText("SAE_4140")
         self.app.processEvents()
         texts_4140 = [w.profile_combo.itemText(i) for i in range(w.profile_combo.count())]
-        self.assertEqual(len(texts_4140), 6)
+        self.assertEqual(len(texts_4140), 7)
         self.assertTrue(all("SAE 4140" in t for t in texts_4140), texts_4140)
         self.assertEqual(w.current_profile().material, "SAE 4140")
 
@@ -711,7 +716,7 @@ class UiSmokeTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(w._profile_selection_method(), "material_size")
         labels = [w.profile_combo.itemText(i) for i in range(w.profile_combo.count())]
-        self.assertEqual(len(labels), 6)
+        self.assertEqual(len(labels), 7)
         self.assertTrue(all("SAE 4140" in t for t in labels), labels)
         self.assertIn("·", labels[0])
         self.assertTrue(w.geom_scale_check.isChecked())

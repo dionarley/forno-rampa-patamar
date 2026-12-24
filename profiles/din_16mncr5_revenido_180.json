@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "16MnCr5 — Revenido 180 °C",
+  "description": "Revenido de 16MnCr5 cementado e temperado em óleo: 250 °C/h até 180 °C, patamar de 120 min e resfriamento natural até 80 °C. Faixa típica 150–200 °C para alívio de tensões e manutenção da dureza superficial; evitar 250–350 °C (fragilidade ao revenido).",
+  "material": "16MnCr5",
+  "max_temp_c": 300.0,
+  "cooling_medium": "ar",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 180.0,
+      "ramp_rate_c_h": 250.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

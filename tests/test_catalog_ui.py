@@ -110,7 +110,7 @@ class CatalogUiTests(unittest.TestCase):
         g = w.guided_profile_selector
 
         # Quatro etapas presente e populadas, sem processo vazio do dataset.
-        self.assertEqual(g.purpose_combo.count(), 8)
+        self.assertEqual(g.purpose_combo.count(), 10)
         self.assertIn("desgaste_eixos", [g.purpose_combo.itemData(i) for i in range(g.purpose_combo.count())])
         self.assertNotEqual(g.process_combo.currentData(), "austempera")
         self.assertEqual(g.step_labels["profile"].text(), "4. Perfil recomendado:")
@@ -167,13 +167,13 @@ class CatalogUiTests(unittest.TestCase):
         tree = w.catalog_tree
         g = w.guided_profile_selector
 
-        # Árvore de três níveis: 6 processos com finalidade/perfis + 61 folhas.
-        self.assertEqual(tree.tree.topLevelItemCount(), 6)
-        self.assertEqual(len(tree._leaf_items), 61)
-        self.assertEqual(tree.visible_leaf_count(), 61)
+        # Árvore de três níveis: 8 processos com finalidade/perfis + 74 folhas.
+        self.assertEqual(tree.tree.topLevelItemCount(), 8)
+        self.assertEqual(len(tree._leaf_items), 74)
+        self.assertEqual(tree.visible_leaf_count(), 74)
         self.assertEqual(tree.tree.columnCount(), 2)
-        self.assertIn("61 perfil(is)", tree.status_label.text())
-        self.assertIn("2026.12-open.1", tree.status_label.text())
+        self.assertIn("74 perfil(is)", tree.status_label.text())
+        self.assertIn("2026.12-open.2", tree.status_label.text())
         first_process = tree.tree.topLevelItem(0)
         self.assertGreaterEqual(first_process.childCount(), 1)
         self.assertGreaterEqual(first_process.child(0).childCount(), 1)
@@ -183,7 +183,7 @@ class CatalogUiTests(unittest.TestCase):
         tree.search_edit.setText("inconel")
         self.app.processEvents()
         self.assertEqual(tree.visible_leaf_count(), 2)
-        self.assertIn("2 de 61", tree.status_label.text())
+        self.assertIn("2 de 74", tree.status_label.text())
         visible_roots = [
             tree.tree.topLevelItem(i).text(0)
             for i in range(tree.tree.topLevelItemCount())
@@ -199,7 +199,7 @@ class CatalogUiTests(unittest.TestCase):
         self.assertIn("Nenhum perfil", tree.status_label.text())
         tree.search_edit.setText("")
         self.app.processEvents()
-        self.assertEqual(tree.visible_leaf_count(), 61)
+        self.assertEqual(tree.visible_leaf_count(), 74)
 
         # Duplo clique carrega o perfil (sem forçar escalonamento) e sincroniza o wizard.
         target_file = "aa6061_envelhecimento_t6.json"
@@ -246,7 +246,7 @@ class CatalogUiTests(unittest.TestCase):
     def test_overview_provenance_badge_and_safety_warnings(self) -> None:
         w = self.window
         badge = w.overview_provenance_badge.text()
-        self.assertIn("2026.12-open.1", badge)
+        self.assertIn("2026.12-open.2", badge)
         self.assertIn("MIT", badge)
         self.assertIn("AA 2024", badge)
         self.assertIn("indicativo", badge)
@@ -284,10 +284,67 @@ class CatalogUiTests(unittest.TestCase):
         leaf = tree._leaf_info["sae4140_tempera_oleo_eixo_escalonado.json"]
         self.assertEqual(leaf.compatibility.severity, SEVERITY_INCOMPATIBLE)
         self.assertIn("t_max_hardware", leaf.compatibility.flags)
-        self.assertEqual(tree.visible_leaf_count(), 61)
+        self.assertEqual(tree.visible_leaf_count(), 74)
         self.assertFalse(tree._leaf_items["sae4140_tempera_oleo_eixo_escalonado.json"].isHidden())
         info = w.guided_profile_selector.info_label.text()
         self.assertIn("Peça atual", info)
+
+    def test_process_metadata_shown_in_guided_selector_and_tree(self) -> None:
+        w = self.window
+        g = w.guided_profile_selector
+        for combo, wanted in (
+            (g.purpose_combo, "endurecimento_superficial"),
+            (g.process_combo, "nitretacao"),
+            (g.material_combo, "SAE_4140"),
+        ):
+            idx = combo.findData(wanted)
+            self.assertGreaterEqual(idx, 0, wanted)
+            combo.setCurrentIndex(idx)
+            self.app.processEvents()
+        self.assertTrue(g.select_profile_file("sae4140_nitretacao_gas.json"))
+        self.app.processEvents()
+        tip = g.provenance_label.toolTip()
+        self.assertIn("Processo:", tip)
+        self.assertIn("meio de resfriamento: forno", tip)
+        self.assertIn("atmosfera: gas", tip)
+
+        tree = w.catalog_tree
+        self.assertTrue(tree.select_profile_file("sae4140_nitretacao_gas.json"))
+        self.app.processEvents()
+        detail = tree.detail_label.text()
+        self.assertIn("Processo:", detail)
+        self.assertIn("meio de resfriamento: forno", detail)
+        self.assertIn("atmosfera: gas", detail)
+        leaf_tip = tree._leaf_items["sae4140_nitretacao_gas.json"].toolTip(0)
+        self.assertIn("Processo:", leaf_tip)
+        self.assertIn("atmosfera: gas", leaf_tip)
+
+        # Regra de patamar em min/mm também aparece no detalhe da árvore.
+        self.assertTrue(tree.select_profile_file("sae8620_tempera_oleo.json"))
+        self.app.processEvents()
+        detail = tree.detail_label.text()
+        self.assertIn("meio de resfriamento: oleo", detail)
+        self.assertIn("regra de patamar: 3 min/mm", detail)
+
+        # Finalidade nova com perfis Cu-Be aparece no seletor guiado e sinaliza segurança.
+        idx_p = g.purpose_combo.findData("molas_contatos")
+        self.assertGreaterEqual(idx_p, 0)
+        g.purpose_combo.setCurrentIndex(idx_p)
+        self.app.processEvents()
+        processes = [g.process_combo.itemData(i) for i in range(g.process_combo.count())]
+        self.assertIn("envelhecimento_solubilizacao", processes)
+        idx_pr = g.process_combo.findData("envelhecimento_solubilizacao")
+        self.assertGreaterEqual(idx_pr, 0)
+        g.process_combo.setCurrentIndex(idx_pr)
+        self.app.processEvents()
+        materials = [g.material_combo.itemData(i) for i in range(g.material_combo.count())]
+        self.assertIn("C17200", materials)
+        idx_m = g.material_combo.findData("C17200")
+        g.material_combo.setCurrentIndex(idx_m)
+        self.app.processEvents()
+        self.assertTrue(g.select_profile_file("c17200_solubilizacao.json"))
+        self.app.processEvents()
+        self.assertIn("berílio", g.provenance_label.toolTip().lower())
 
     def test_profile_editor_preserves_optional_catalog_metadata(self) -> None:
         from forno_app.ui.profile_editor import ProfileEditorWidget
@@ -297,8 +354,11 @@ class CatalogUiTests(unittest.TestCase):
         )
         metadata = {
             "taxonomy_path": "Têmpera e revenimento > Resistência ao desgaste / eixos > SAE 4140 (SAE_4140)",
-            "catalog_version": "2026.12-open.1",
+            "catalog_version": "2026.12-open.2",
             "data_source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
+            "cooling_medium": "oleo",
+            "atmosphere": "ar",
+            "soak_rule_min_per_mm": 2.362,
         }
         legacy = Profile.from_dict(raw)
         editor = ProfileEditorWidget()
@@ -308,7 +368,12 @@ class CatalogUiTests(unittest.TestCase):
         self.assertIsNone(built.taxonomy_path)
         self.assertIsNone(built.catalog_version)
         self.assertIsNone(built.data_source_ref)
+        self.assertIsNone(built.cooling_medium)
+        self.assertIsNone(built.atmosphere)
+        self.assertIsNone(built.soak_rule_min_per_mm)
         self.assertNotIn("taxonomy_path", built.to_dict())
+        for key in ("cooling_medium", "atmosphere", "soak_rule_min_per_mm"):
+            self.assertNotIn(key, built.to_dict())
 
         with_meta = Profile.from_dict({**raw, **metadata})
         editor.load_profile(with_meta)
@@ -316,7 +381,13 @@ class CatalogUiTests(unittest.TestCase):
         self.assertEqual(built_meta.taxonomy_path, metadata["taxonomy_path"])
         self.assertEqual(built_meta.catalog_version, metadata["catalog_version"])
         self.assertEqual(built_meta.data_source_ref, metadata["data_source_ref"])
+        self.assertEqual(built_meta.cooling_medium, metadata["cooling_medium"])
+        self.assertEqual(built_meta.atmosphere, metadata["atmosphere"])
+        self.assertAlmostEqual(built_meta.soak_rule_min_per_mm, metadata["soak_rule_min_per_mm"])
         self.assertEqual(built_meta.to_dict()["data_source_ref"], metadata["data_source_ref"])
+        self.assertEqual(built_meta.to_dict()["cooling_medium"], "oleo")
+        self.assertEqual(built_meta.to_dict()["atmosphere"], "ar")
+        self.assertAlmostEqual(built_meta.to_dict()["soak_rule_min_per_mm"], 2.362)
 
     def test_ui_cycle_sidecar_records_catalog_profile_reference(self) -> None:
         w = self.window
@@ -358,7 +429,7 @@ class CatalogUiTests(unittest.TestCase):
         )
         self.assertEqual(meta["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(meta["source_ref"], expected_ref)
-        self.assertEqual(meta["catalog_version"], "2026.12-open.1")
+        self.assertEqual(meta["catalog_version"], "2026.12-open.2")
         cycle = meta["cycles"][0]
         self.assertEqual(cycle["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(cycle["source_ref"], expected_ref)

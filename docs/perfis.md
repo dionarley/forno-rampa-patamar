@@ -2,9 +2,10 @@ Voltar ao [README](../README.md).
 
 # Perfis incluídos
 
-Todos os perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
+Os 74 perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
 `schema_version = 1` continuam sendo lidos com valores padrão) e terminam em `DONE` na
-simulação headless. São **pontos de partida**: ajuste taxas, patamares e temperaturas
+simulação headless. Metadados opcionais de processo (`cooling_medium`, `atmosphere`,
+`soak_rule_min_per_mm`) aparecem no tooltip/detalhe da árvore e no seletor guiado. São **pontos de partida**: ajuste taxas, patamares e temperaturas
 conforme a norma, a seção da peça, o meio de resfriamento e o forno real. O perfil
 `sae4140_tempera_oleo_eixo_escalonado.json` é um exemplo completo de `workpiece` +
 `scaling_policy` + `gain_profiles` ativos para um eixo maciço Ø50 × 300 mm (~4,62 kg).
@@ -164,4 +165,51 @@ painel Peça.
 
 ---
 
-Veja também: [Recursos](recursos.md) · [Uso](uso.md) · [Segurança](seguranca.md).
+## Aços de cementação, nitretação e alívio de tensões pós-solda
+
+Perfis novos embasados em literatura didática/técnica aberta (ver
+[`referencias.md`](referencias.md)). O SAE 1020 (`sae1020_*`) é aço de cementação
+(~0,20 % C): a têmpera direta em água só se aplica a seções muito finas ou peças já
+cementadas — para o ciclo típico, cemente em caixa, tempere e revina a 150–200 °C.
+SAE 8620 e 16MnCr5 também são aços de cementação (não de têmpera direta de núcleo);
+os arquivos do 16MnCr5 usam o prefixo `din_16mncr5_*`.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `sae8620_cementacao_caixa.json` | SAE 8620 — Cementação em caixa | 150 °C/h até 925 °C | 480 min (8 h) | natural até 80 °C; retirar da caixa e seguir para têmpera em óleo |
+| `sae8620_tempera_oleo.json` | SAE 8620 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 850 °C | 20 min + 40 min | retirar e resfriar em óleo |
+| `sae8620_revenido_180.json` | SAE 8620 — Revenido 180 °C | 250 °C/h até 180 °C | 120 min (2 h) | natural até 80 °C |
+| `sae8640_tempera_oleo.json` | SAE 8640 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 840 °C | 20 min + 40 min | retirar e resfriar em óleo aquecido/agitado |
+| `sae8640_revenido_550.json` | SAE 8640 — Revenido 550 °C | 200 °C/h até 550 °C | 120 min (2 h) | natural até 80 °C |
+| `sae4140_nitretacao_gas.json` | SAE 4140 — Nitretação gasosa (510 °C) | 150 °C/h até 510 °C | 1800 min (30 h) | natural até 80 °C (atmosfera gasosa; exaustão/queimador) |
+| `sae1020_alivio_tensoes_solda.json` | SAE 1020 — Alívio de tensões pós-solda (PWHT P1) | 220 °C/h até 595 °C | 60 min (~1 h/25,4 mm; regra 2,362 min/mm) | controlado 275 °C/h até 150 °C |
+| `din_16mncr5_cementacao_caixa.json` | 16MnCr5 — Cementação em caixa | 150 °C/h até 900 °C | 480 min (8 h) | natural até 80 °C; retirar da caixa e seguir para têmpera em óleo (780–820 °C) |
+| `din_16mncr5_tempera_oleo.json` | 16MnCr5 — Têmpera (óleo) | 150 °C/h até 650 °C; 200 °C/h até 800 °C | 20 min + 30 min | retirar e resfriar em óleo |
+| `din_16mncr5_revenido_180.json` | 16MnCr5 — Revenido 180 °C | 250 °C/h até 180 °C | 120 min (2 h) | natural até 80 °C |
+
+> ⚠️ **Segurança — aços de cementação, nitretação e PWHT**:
+> - **Aço de cementação**: SAE 1020, SAE 8620 e 16MnCr5 não são aços de têmpera
+>   direta de núcleo. O ciclo típico é cementação em caixa + têmpera em óleo (água
+>   apenas para seções muito finas/peças cementadas) + revenido 150–200 °C.
+> - **Fragilidade ao revenido**: evite patamares em 250–350 °C em aços temperados;
+>   o seletor alerta `revenido_fragilizacao` no processo de têmpera e revenimento.
+>   Prefira ≤200 °C (dureza) ou ≥360–400 °C (tenacidade) conforme o objetivo.
+> - **Nitretação gasosa**: a amônia é tóxica/irritante e forma atmosfera
+>   combustível/explosiva; exija exaustão/queimador, ventilação, detecção e EPI.
+> - **PWHT**: aqueça e resfrie dentro das taxas e monitore ΔT entre termopares;
+>   valide espessura, material e norma aplicável (ASME VIII/AWS/BS) antes de operar.
+
+## Alumínio geral e cobre-berílio
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `aa6063_envelhecimento_t6.json` | AA 6063 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C (após solubilização e resfriamento em água) |
+| `c17200_solubilizacao.json` | C17200 (Cu-Be) — Solubilização | 200 °C/h até 785 °C | 60 min | retirar e resfriar em água (forno aguarda 60 °C) |
+| `c17200_envelhecimento.json` | C17200 (Cu-Be) — Envelhecimento | 150 °C/h até 315 °C | 180 min (3 h) | natural até 80 °C |
+
+> ⚠️ **Segurança — cobre-berílio (C17200)**: poeira e fumos de berílio são
+> **tóxicos** (risco respiratório/crônico). Use exaustão/filtro absoluto e EPI,
+> limpe/desengraxe a peça antes do ciclo e confirme os limites de exposição
+> aplicáveis. O berílio exige validação do procedimento com o fabricante/certificado.
+
+Veja também: [Recursos](recursos.md) · [Uso](uso.md) · [Referências](referencias.md) · [Segurança](seguranca.md).

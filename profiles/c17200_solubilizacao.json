@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "C17200 (Cu-Be) — Solubilização",
+  "description": "Solubilização de cobre-berílio C17200 (Cu-Be): 200 °C/h até 785 °C, patamar de 60 min. Faixa típica 775–1035 °C por 1–3 h; retirar a peça ao fim do patamar e resfriar em água. ATENÇÃO: poeira e fumos de berílio são tóxicos (risco respiratório/crônico) — usar exaustão/filtro absoluto e EPI; confirmar a liga e o procedimento com o fabricante/certificado.",
+  "material": "C17200",
+  "max_temp_c": 950.0,
+  "cooling_medium": "agua",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de solubilização",
+      "target_c": 785.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

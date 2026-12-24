@@ -178,6 +178,71 @@ class ScalingPolicyTests(unittest.TestCase):
         ceiling_policy = ScalingPolicy(soak_base_min=20.0, soak_min_per_in=10000.0, soak_ceiling_min=480.0)
         self.assertEqual(compute_soak_min(ceiling_policy, spec), (480.0, "teto"))
 
+    def test_soak_min_per_mm_overrides_per_in_clamps_and_roundtrips(self):
+        spec = make_spec()  # 25 mm de seção efetiva
+        policy = ScalingPolicy(soak_base_min=20.0, soak_min_per_in=15.0, soak_min_per_mm=3.0)
+        soak, clamped = compute_soak_min(policy, spec)
+        self.assertAlmostEqual(soak, 20.0 + 3.0 * 25.0, places=9)
+        self.assertEqual(clamped, "")
+        legacy = ScalingPolicy(soak_base_min=20.0, soak_min_per_in=15.0)
+        legacy_soak, legacy_clamped = compute_soak_min(legacy, spec)
+        self.assertAlmostEqual(legacy_soak, 20.0 + 15.0 * spec.secao_critica_in, places=9)
+        self.assertEqual(legacy_clamped, "")
+
+        ceiling = ScalingPolicy(soak_base_min=20.0, soak_min_per_mm=100.0, soak_ceiling_min=480.0)
+        self.assertEqual(compute_soak_min(ceiling, spec), (480.0, "teto"))
+        floor = ScalingPolicy(soak_base_min=0.0, soak_min_per_mm=0.05, soak_floor_min=10.0)
+        self.assertEqual(compute_soak_min(floor, spec), (10.0, "piso"))
+        self.assertTrue(ScalingPolicy(soak_min_per_mm=-0.1).validate())
+        self.assertTrue(ScalingPolicy(soak_min_per_mm=1.0).validate() == [])
+
+        data = policy.to_dict()
+        self.assertEqual(data["soak_min_per_mm"], 3.0)
+        self.assertEqual(ScalingPolicy.from_dict(data).to_dict(), data)
+        legacy_data = dict(data)
+        legacy_data.pop("soak_min_per_mm")
+        self.assertEqual(ScalingPolicy.from_dict(legacy_data).soak_min_per_mm, 0.0)
+
+    def test_scale_profile_uses_mm_rule_and_preserves_process_metadata(self):
+        spec = make_spec()  # 25 mm
+        policy = ScalingPolicy(
+            enabled=True,
+            soak_base_min=15.0,
+            soak_min_per_in=15.0,
+            soak_min_per_mm=3.0,
+        )
+        seg = Segment(
+            name="Austenitização",
+            target_c=850.0,
+            ramp_rate_c_h=400.0,
+            soak_min=20.0,
+            scale_mode="geometry",
+        )
+        profile = make_profile(policy=policy, workpiece=spec, segments=[seg])
+        profile.cooling_medium = "oleo"
+        profile.atmosphere = "ar"
+        profile.soak_rule_min_per_mm = 3.0
+        profile.taxonomy_path = "Têmpera e revenimento > Eixos > SAE 4140"
+        profile.catalog_version = "2026.12-open.2"
+        profile.data_source_ref = "data/alloys_open/catalog.json#teste"
+        profile.validated()
+
+        result = scale_profile(profile)
+        adjusted = result.profile.segments[0]
+        self.assertAlmostEqual(adjusted.soak_min, 15.0 + 3.0 * 25.0, places=6)
+        soak_diff = next(
+            d for d in result.diffs if d.segment_index == 0 and d.field == "soak_min"
+        )
+        self.assertIn("15 + 3×25.000 mm", soak_diff.rule)
+        self.assertIn("90.0 min", soak_diff.rule)
+        # Metadados de processo/catálogo preservados no perfil escalonado.
+        self.assertEqual(result.profile.cooling_medium, "oleo")
+        self.assertEqual(result.profile.atmosphere, "ar")
+        self.assertEqual(result.profile.soak_rule_min_per_mm, 3.0)
+        self.assertEqual(result.profile.taxonomy_path, profile.taxonomy_path)
+        self.assertEqual(result.profile.catalog_version, profile.catalog_version)
+        self.assertEqual(result.profile.data_source_ref, profile.data_source_ref)
+
     def test_rate_caps_scale_with_thickness_and_mass_and_clamp(self):
         policy = ScalingPolicy()
         ref = make_spec(espessura_secao_mm=25.0, massa_kg=1.0)

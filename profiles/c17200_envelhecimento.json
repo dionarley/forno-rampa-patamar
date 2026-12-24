@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "C17200 (Cu-Be) — Envelhecimento",
+  "description": "Envelhecimento de cobre-berílio C17200 solubilizado e resfriado em água: 150 °C/h até 315 °C, patamar de 180 min (3 h) e resfriamento natural até 80 °C. Faixa típica 300–510 °C por 2–5 h, conforme dureza/condutividade alvo. Poeira/fumos de berílio são tóxicos: exaustão/filtro e EPI; confirmar procedimento com o fabricante.",
+  "material": "C17200",
+  "max_temp_c": 500.0,
+  "cooling_medium": "ar",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de envelhecimento",
+      "target_c": 315.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 180.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

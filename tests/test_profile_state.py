@@ -483,6 +483,8 @@ class MaterialApplicationTests(unittest.TestCase):
         self.assertEqual(material_application_label("Ti-6Al-4V"), "Aeronáutica (titânio)")
         self.assertEqual(material_application_label("C70600"), "Naval (ligas marítimas)")
         self.assertEqual(material_application_label("Monel K-500"), "Naval (ligas marítimas)")
+        self.assertEqual(material_application_label("AA 6063"), "Alumínio — extrusão e uso geral")
+        self.assertEqual(material_application_label("C17200"), "Cobre-berílio (Cu-Be) — molas/contatos")
         self.assertEqual(material_application_label("Liga_Exotica"), "Outras ligas / personalizadas")
 
         groups = group_materials_by_application([
@@ -516,6 +518,11 @@ class MaterialApplicationTests(unittest.TestCase):
             "SAE 4340": "industrial",
             "SAE 5160": "industrial",
             "SAE 52100": "industrial",
+            "SAE 8620": "industrial",
+            "SAE 8640": "industrial",
+            "16MnCr5": "industrial",
+            "AA 6063": "aluminio_geral",
+            "C17200": "cobre_berilio",
             "AISI D2": "tool",
             "AISI H13": "tool",
             "AISI O1": "tool",

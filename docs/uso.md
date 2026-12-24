@@ -62,7 +62,7 @@ forno-rampa-patamar/
 │       ├── signal_leds.py     # widget dos 3 LEDs lógicos (verde/laranja/vermelho)
 │       ├── signal_bench.py    # diálogo de teste de beep + sinalizadores físicos
 │       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
-├── profiles/                  # 61 perfis prontos (aços, alumínio, ligas aeronáuticas/navais, cementação)
+├── profiles/                  # 74 perfis prontos (aços, alumínio, ligas aero/navais, Cu-Be, cementação/PWHT)
 ├── data/
 │   └── alloys_open/           # catálogo aberto indicativo (catalog.json, schema.json, README)
 ├── tests/                     # unittest da stdlib + smoke test Qt offscreen (pytest-compatível)
@@ -73,7 +73,8 @@ forno-rampa-patamar/
 │   ├── seguranca.md           # falhas, corte físico independente, comissionamento
 │   ├── firmware.md            # camada embarcada C++ e formato PRF
 │   ├── recursos.md            # recursos detalhados e limitações
-│   ├── perfis.md              # catálogo comentado dos 61 perfis incluídos
+│   ├── perfis.md              # catálogo comentado dos 74 perfis incluídos
+│   ├── referencias.md         # fontes abertas consultadas e limitações
 │   └── uso.md                 # instalação, ícone, fluxo de uso, CAD, testes
 ├── firmware/
 │   ├── lib/nucleo/            # núcleo C++ embarcado (complementar)
@@ -309,7 +310,10 @@ HTML escapado e Markdown), o relatório de rampas (ciclo completo, patamar fora 
 banda/`HOLD`/desvio, falhas agrupadas, status `ok`/`atencao`/`falha`/`incompleto`,
 múltiplos ciclos e `cycle_index`, metadados laterais), a leitura de CSV com rotações e
 sidecar, a escrita atômica e a geração opcional na UI (seção recolhida, log ativo,
-cancelamento e erros sem gravar nem abrir diálogo modal).
+cancelamento e erros sem gravar nem abrir diálogo modal). `tests/test_catalog_taxonomy.py`
+e `tests/test_catalog_ui.py` cobrem o catálogo aberto, a taxonomia em três níveis, o
+seletor guiado, os metadados opcionais de processo, a compatibilidade por
+`max_target_c`/`revenido_fragilizacao` e a seleção guiada/tree na UI.
 
 
 ---

@@ -35,6 +35,10 @@ DEFAULT_SOAK_TOLERANCE_C = 3.0
 PROFILE_SCHEMA_VERSION = 2
 SUPPORTED_PROFILE_SCHEMA_VERSIONS = (1, 2)
 SCALE_MODES = ("fixed", "geometry")
+# Metadados opcionais de processo (indicativos; não alteram a execução do forno).
+COOLING_MEDIA = ("ar", "ar_forcado", "oleo", "agua", "salmoura", "sal", "gas", "forno")
+ATMOSPHERES = ("ar", "protetora", "endotermica", "caixa", "vacuo", "gas", "sal")
+MAX_SOAK_RULE_MIN_PER_MM = 20.0
 
 
 class RateUnit(str, Enum):
@@ -320,6 +324,20 @@ class Profile:
     taxonomy_path: str | None = None
     catalog_version: str | None = None
     data_source_ref: str | None = None
+    # Metadados opcionais de processo (indicativos, exibidos na UI e relatórios).
+    cooling_medium: str | None = None
+    atmosphere: str | None = None
+    soak_rule_min_per_mm: float | None = None
+
+    @property
+    def max_target_c(self) -> float:
+        """Maior temperatura-alvo entre os segmentos (0 se não houver segmentos).
+
+        É a temperatura que o processo realmente pede da liga; ``max_temp_c`` é o
+        teto de segurança do forno/perfil (com folga) e não deve ser confundido
+        com a temperatura de trabalho ao comparar com a faixa típica da liga.
+        """
+        return max((float(seg.target_c) for seg in self.segments), default=0.0)
 
     @property
     def is_carburizing(self) -> bool:
@@ -398,6 +416,21 @@ class Profile:
             value = getattr(self, field_name)
             if value is not None and not isinstance(value, str):
                 errors.append(f"{field_name} deve ser string ou null")
+        if self.cooling_medium is not None and self.cooling_medium not in COOLING_MEDIA:
+            errors.append(
+                f"cooling_medium {self.cooling_medium!r} inválido (use {', '.join(COOLING_MEDIA)})"
+            )
+        if self.atmosphere is not None and self.atmosphere not in ATMOSPHERES:
+            errors.append(
+                f"atmosphere {self.atmosphere!r} inválido (use {', '.join(ATMOSPHERES)})"
+            )
+        if self.soak_rule_min_per_mm is not None:
+            if not _is_finite(self.soak_rule_min_per_mm) or not (
+                0.0 < float(self.soak_rule_min_per_mm) <= MAX_SOAK_RULE_MIN_PER_MM
+            ):
+                errors.append(
+                    f"soak_rule_min_per_mm deve estar em (0, {MAX_SOAK_RULE_MIN_PER_MM:g}] min/mm"
+                )
         return errors
 
     def validated(self) -> "Profile":
@@ -421,10 +454,18 @@ class Profile:
         }
         # Metadados opcionais: só entram no JSON quando informados (perfis
         # legados permanecem byte-a-byte compatíveis no roundtrip).
-        for field_name in ("taxonomy_path", "catalog_version", "data_source_ref"):
+        for field_name in (
+            "taxonomy_path",
+            "catalog_version",
+            "data_source_ref",
+            "cooling_medium",
+            "atmosphere",
+        ):
             value = getattr(self, field_name)
             if isinstance(value, str) and value.strip():
                 data[field_name] = value.strip()
+        if self.soak_rule_min_per_mm is not None:
+            data["soak_rule_min_per_mm"] = float(self.soak_rule_min_per_mm)
         return data
 
     def to_json(self) -> str:
@@ -486,6 +527,20 @@ class Profile:
                 optional_meta[field_name] = raw_meta.strip() or None
             else:
                 raise ValueError(f"'{field_name}' deve ser string ou null")
+        for field_name in ("cooling_medium", "atmosphere"):
+            raw_meta = data.get(field_name)
+            if raw_meta is None:
+                optional_meta[field_name] = None
+            elif isinstance(raw_meta, str):
+                normalized = raw_meta.strip().lower()
+                optional_meta[field_name] = normalized or None
+            else:
+                raise ValueError(f"'{field_name}' deve ser string ou null")
+        soak_rule_raw = data.get("soak_rule_min_per_mm")
+        if soak_rule_raw is None:
+            soak_rule_min_per_mm = None
+        else:
+            soak_rule_min_per_mm = _as_float(soak_rule_raw, "soak_rule_min_per_mm")
         profile = cls(
             name=str(data.get("name", "")),
             description=str(data.get("description", "")),
@@ -497,6 +552,7 @@ class Profile:
             scaling_policy=scaling_policy,
             gain_profiles=gain_profiles,
             carburizing=carburizing,
+            soak_rule_min_per_mm=soak_rule_min_per_mm,
             **optional_meta,
         )
         profile.validated()

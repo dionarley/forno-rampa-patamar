@@ -50,7 +50,8 @@ exige o corte independente descrito acima.
 - **Perfis versionados** (`profiles/*.json`, `schema_version: 2`, leitura legada v1),
   validados na edição com prévia de curva.
 - **Catálogo aberto e taxonomia** (`data/alloys_open/`, `core/catalog.py`,
-  `core/taxonomy.py`): 30 ligas e 61 perfis com proveniência explícita, seletor guiado
+  `core/taxonomy.py`): 35 ligas, 74 perfis, 12 processos e 10 finalidades com
+  proveniência explícita, seletor guiado
   `Finalidade → Processo → Liga → Perfil` e árvore navegável com busca e
   compatibilidade da peça sinalizada sem bloquear (dados **indicativos**: validar em
   norma/certificado).
@@ -101,7 +102,8 @@ sinalização e fluxo de uso em [`docs/uso.md`](docs/uso.md).
 - [`docs/seguranca.md`](docs/seguranca.md) — matriz de falhas, corte físico independente, boas práticas e comissionamento.
 - [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado, pinagem de LEDs/baliza/buzzer, Modbus e formato PRF.
 - [`docs/recursos.md`](docs/recursos.md) — recursos detalhados e limitações.
-- [`docs/perfis.md`](docs/perfis.md) — catálogo comentado dos 61 perfis incluídos.
+- [`docs/perfis.md`](docs/perfis.md) — catálogo comentado dos 74 perfis incluídos.
+- [`docs/referencias.md`](docs/referencias.md) — fontes abertas consultadas, o que embasaram e limitações.
 
 ## Licença
 

@@ -20,7 +20,8 @@ Voltar ao [README](../README.md).
   `ScalingPolicy`): cilindro sólido, tubo oco, bloco ou volume `custom`, com liga,
   densidade e massa calculada ou sobrescrita. Calcula seção crítica (mm → pol) e massa
   térmica relativa; ajusta patamar pelo encharque (`base + por_pol × seção`, com piso e
-  teto), limita rampas/resfriamento por espessura e massa, adiciona atraso opcional de
+  teto, ou regra alternativa `soak_min_per_mm × espessura_mm` quando configurada),
+  limita rampas/resfriamento por espessura e massa, adiciona atraso opcional de
   patamar, alerta quando a seção exige óleo aquecido/agitação e permite override
   explícito por segmento (`fixed` vs `geometry`). Antes de iniciar, a UI mostra a prévia
   recalculada e o diff (`valor_base → valor_ajustado`) com destaque dos segmentos
@@ -140,12 +141,13 @@ Voltar ao [README](../README.md).
   combo/spin, tabelas e gráficos em toda a aplicação.
 - **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
   com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
-  **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100),
-  aços ferramenta (AISI D2/H13/O1), aeronáutica — alumínio (AA 2024/6061/7075), aços
-  PH e 300M (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V)
-  — e naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205, superduplex 2507,
-  316L, HY-80, HY-100, Monel 400 e Monel K-500); ligas personalizadas/de novos perfis
-  ficam em **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
+  **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100,
+  SAE 8620/8640 e 16MnCr5), aços ferramenta (AISI D2/H13/O1), aeronáutica — alumínio
+  (AA 2024/6061/7075), alumínio geral/extrusão (AA 6063), aços PH e 300M
+  (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V), cobre-
+  berílio (C17200) e naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205,
+  superduplex 2507, 316L, HY-80, HY-100, Monel 400 e Monel K-500); ligas
+  personalizadas ficam em **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
   desabilitados/não selecionáveis, e os mesmos grupos aparecem como títulos no painel
   de atalhos. Ao escolher uma liga conhecida, a densidade nominal é sugerida
   automaticamente e continua editável.
@@ -159,12 +161,16 @@ Voltar ao [README](../README.md).
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
   referência/escalonamento.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
-  (`schema_version = 1`, `catalog_version = 2026.12-open.1`) reúne 30 ligas e 61
-  entradas de perfil com proveniência explícita por liga (`source_name`,
-  `standard_ref`, `license`, `nominal_density_kg_m3`, `typical_temp_range_c`,
-  `notes`, `is_indicative`, `requires_user_validation`, `safety_warnings`). Todo o
-  dataset inicial é marcado como **indicativo** e requer validação do usuário em
-  norma/certificado; não há acesso à rede em runtime. `core/catalog.py` valida
+  (`schema_version = 1`, `catalog_version = 2026.12-open.2`) reúne 35 ligas, 74
+  entradas de perfil, 12 processos e 10 finalidades com proveniência explícita por
+  liga e/ou fonte (`source_name`, `standard_ref`, `license`,
+  `nominal_density_kg_m3`, `typical_temp_range_c`, `notes`, `is_indicative`,
+  `requires_user_validation`, `safety_warnings`), incluindo a fonte
+  `fontes-metalurgia-aberta`. Todo o dataset é marcado como **indicativo** e requer
+  validação do usuário em norma/certificado; não há acesso à rede em runtime.
+  Perfis podem declarar metadados opcionais de processo (`cooling_medium`,
+  `atmosphere`, `soak_rule_min_per_mm`), somente serializados quando presentes e
+  resumidos no tooltip/detalhe da árvore e no seletor guiado. `core/catalog.py` valida
   estrutura, referências e cobertura dos perfis, resolve aliases atuais (`AA_2024`,
   `SAE_1020`, `SAE_4140`, `AISI_D2`, `AISI_H13`, `AISI_O1` etc.) e expõe
   `data_source_ref = data/alloys_open/catalog.json#<entry_id>`; `core/taxonomy.py`
@@ -177,9 +183,10 @@ Voltar ao [README](../README.md).
   perfil + escalonamento, abrir no editor, usar liga) e **Aplicar ao perfil e
   escalonamento**; o estado da peça/hardware (`massa_kg`, `secao_critica_mm`,
   `T_max` do driver conectado, liga atual) sinaliza alertas/incompatibilidades
-  (`t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga`, `secao_exige_oleo`,
-  `massa_fora_faixas_ganhos`, `massa_distante_referencia`) sem bloquear nem esconder
-  a inspeção. O cartão de material mostra o badge de origem/licença junto à densidade
+  (`t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga` via `max_target_c`,
+  `revenido_fragilizacao` em 250–350 °C no processo de têmpera e revenimento,
+  `secao_exige_oleo`, `massa_fora_faixas_ganhos`, `massa_distante_referencia`) sem
+  bloquear nem esconder a inspeção. O cartão de material mostra o badge de origem/licença junto à densidade
   nominal e os avisos de segurança/validação. O schema do dataset fica em
   `data/alloys_open/schema.json` e a validação de integridade roda em
   `tests/test_catalog_taxonomy.py` (`validate_catalog_dataset()`).
@@ -237,9 +244,11 @@ Voltar ao [README](../README.md).
     `timestamp_iso,elapsed_s,state,seg_idx,sp_c,pv_c,duty_pct,fault_code` e rotação por
     tamanho com retenção (`<stem>.rotNNNN.csv` + `.meta.json` copiado);
   - perfis JSON (`schema_version = 2`, com leitura retrocompatível de perfis
-    `schema_version = 1`), incluindo blocos opcionais `workpiece`, `scaling_policy`,
-    `gain_profiles` e os metadados opcionais do catálogo (`taxonomy_path`,
-    `catalog_version`, `data_source_ref`, só gravados quando presentes);
+    `schema_version = 1`), incluindo blocos opcionais `workpiece`, `scaling_policy`
+    (`soak_min_per_mm` opcional, padrão `0` usa a regra histórica em min/in),
+    `gain_profiles` e os metadados opcionais do catálogo/processo (`taxonomy_path`,
+    `catalog_version`, `data_source_ref`, `cooling_medium`, `atmosphere`,
+    `soak_rule_min_per_mm`, só gravados quando presentes);
   - arquivo lateral `<stem>.meta.json` por CSV registrando os metadados iniciais de cada
     ciclo (geometria/massa, seção crítica, diffs de escalonamento e ganhos/limites
     efetivos), a rastreabilidade do perfil (`profile_id`, `source_ref`,
@@ -278,4 +287,4 @@ Voltar ao [README](../README.md).
 
 ---
 
-Veja também: [Uso e estrutura](uso.md) · [Perfis incluídos](perfis.md) · [Segurança](seguranca.md) · [Arquitetura](arquitetura.md).
+Veja também: [Uso e estrutura](uso.md) · [Perfis incluídos](perfis.md) · [Referências](referencias.md) · [Segurança](seguranca.md) · [Arquitetura](arquitetura.md).

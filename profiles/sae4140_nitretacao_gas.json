@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "SAE 4140 — Nitretação gasosa (510 °C)",
+  "description": "Nitretação gasosa indicativa de SAE 4140: 150 °C/h até 510 °C e patamar de 1800 min (30 h). A faixa usual é 500–575 °C, com camada de 0,015–0,9 mm e dureza ~70 HRC; o tempo típico é longo (20–60 h) e a camada cresce aproximadamente com √t — confirmar por metalografia. A peça deve estar limpa/desengordurada e o aço deve conter Al/Cr/Mo/Ti/Nb (inox austenítico não é indicado). A amônia/gás nitretante é tóxica e inflamável: exaustão/queimador, detecção e EPI; validar com fornecedor/amostra.",
+  "material": "SAE 4140",
+  "max_temp_c": 650.0,
+  "cooling_medium": "forno",
+  "atmosphere": "gas",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de nitretação",
+      "target_c": 510.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 1800.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

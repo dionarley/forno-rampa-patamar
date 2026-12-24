@@ -59,7 +59,7 @@ completo em `profiles/sae1020_cementacao_caixa_ciclo_longo.json`).
 | `name` | string | — | Obrigatório, não vazio. |
 | `description` | string | — | Opcional (padrão `""`). |
 | `material` | string | — | Opcional (padrão `""`). |
-| `max_temp_c` | number | °C | `50 ≤ max_temp_c ≤ 1200` (teto absoluto `HARD_MAX_TEMP_C`). |
+| `max_temp_c` | number | °C | `50 ≤ max_temp_c ≤ 1200` (teto absoluto `HARD_MAX_TEMP_C`). É o teto de segurança do perfil; a compatibilidade com a liga compara `max_target_c` (derivado = maior `segments[].target_c`, não serializado). |
 | `segments` | array | — | Pelo menos 1 segmento. |
 | `segments[].name` | string | — | Obrigatório, não vazio. |
 | `segments[].target_c` | number | °C | `0 < target_c ≤ max_temp_c`. |
@@ -81,6 +81,9 @@ completo em `profiles/sae1020_cementacao_caixa_ciclo_longo.json`).
 | `scaling_policy` | object ou null | — | Opcional. Política de escalonamento (padrão desativada). |
 | `gain_profiles` | array | — | Opcional. Faixas de ganho PID/SSR por massa/liga/geometria; se vazio, o motor usa as faixas padrão internas. |
 | `taxonomy_path`, `catalog_version`, `data_source_ref` | string/null | — | Opcionais (somente metadados do catálogo aberto). Só são serializados quando não vazios; perfis legados sem essas chaves continuam válidos e idênticos no roundtrip. `data_source_ref` tem o formato `data/alloys_open/catalog.json#<entry_id>`. |
+| `cooling_medium` | string/null | — | Opcional (metadado de processo, indicativo). Valores aceitos: `ar`, `ar_forcado`, `oleo`, `agua`, `salmoura`, `sal`, `gas`, `forno`; lido em minúsculas, só serializado quando presente. |
+| `atmosphere` | string/null | — | Opcional (metadado de processo, indicativo). Valores aceitos: `ar`, `protetora`, `endotermica`, `caixa`, `vacuo`, `gas`, `sal`; lido em minúsculas, só serializado quando presente. |
+| `soak_rule_min_per_mm` | number/null | min/mm | Opcional (metadado de processo, `0 < x ≤ 20`). Ex.: 3 min/mm para austenitização de aço-liga, ~2,362 min/mm para PWHT 1 h/25,4 mm; só serializado quando presente. Diferente de `scaling_policy.soak_min_per_mm`, não altera cálculo por si só. |
 | `segments[].controlled_cooling` | bool | — | Permitido no **último segmento** ou em segmento intermediário quando o perfil tem `carburizing` (ex.: resfriamento em caixa antes do reaquecimento para têmpera). |
 | `segments[].cooling_rate_c_h` | number | °C/h | Usado quando `controlled_cooling=true`: `0 < taxa ≤ 6000`. |
 | `segments[].cooling_end_c` | number | °C | Se controlado: `20 ≤ cooling_end_c < target_c`. Se natural: `20 ≤ cooling_end_c ≤ 1200`. |
@@ -174,7 +177,8 @@ grandeza; confirmar por metalografia/amostra de teste.
 ### Bloco `scaling_policy`
 
 Versão atual `version = 1`. Campos principais e padrões: `enabled=false`;
-patamar `soak_base_min=20`, `soak_min_per_in=15`, `soak_floor_min=10`,
+patamar `soak_base_min=20`, `soak_min_per_in=15`, `soak_min_per_mm=0` (0 mantém a
+regra em min/in; > 0 tem prioridade e usa a espessura em mm), `soak_floor_min=10`,
 `soak_ceiling_min=480`, `soak_respect_base_min=true` (nunca reduz o patamar literal);
 rampa `ramp_cap_base_c_h=600`, `ramp_ref_thickness_mm=25`, `ramp_ref_mass_kg=1`,
 expoentes `0,7` (espessura) e `0,25` (massa), piso/teto `20/6000 °C/h`; resfriamento
@@ -182,8 +186,10 @@ controlado com a mesma forma e base `300 °C/h`; atraso `soak_delay_per_in_min=0
 `soak_delay_max_min=60`; alerta de têmpera `quench_air_max_in=0,25` e
 `quench_oil_threshold_in=0,60`; `use_load_gain_profiles=true`.
 
-- **Patamar:** `max(soak_min_base, clamp(soak_base_min + soak_min_per_in × seção_in))`
-  (ou o valor calculado puro se `soak_respect_base_min=false`).
+- **Patamar:** `max(soak_min_base, clamp(base))`, onde `base = soak_base_min +
+  soak_min_per_in × seção_in` (padrão) ou, se `soak_min_per_mm > 0`, `soak_base_min +
+  soak_min_per_mm × espessura_mm`; ou o valor calculado puro se
+  `soak_respect_base_min=false`.
 - **Rampa/resfriamento:** `teto = base × (ref_espessura/espessura)^exp_t ×
   (ref_massa/massa)^exp_m` limitado a `[piso, teto]`; a taxa final é `min(taxa_base,
   teto)` (a política nunca acelera o perfil).
@@ -255,14 +261,14 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
   "csv_file": "forno_20261221_002115.csv",
   "profile_id": "sae4140_tempera_oleo",
   "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
-  "catalog_version": "2026.12-open.1",
+  "catalog_version": "2026.12-open.2",
   "cycles": [
     {
       "timestamp_iso": "2026-12-21T00:21:15.538-03:00",
       "controller_version": "0.1.0",
       "profile_id": "sae4140_tempera_oleo",
       "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
-      "catalog_version": "2026.12-open.1",
+      "catalog_version": "2026.12-open.2",
       "profile": {
         "name": "…",
         "material": "SAE 4140",
@@ -271,7 +277,7 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
         "profile_id": "sae4140_tempera_oleo",
         "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
         "taxonomy_path": "Têmpera e revenimento > Resistência ao desgaste / eixos > SAE 4140 (SAE_4140)",
-        "catalog_version": "2026.12-open.1"
+        "catalog_version": "2026.12-open.2"
       },
       "workpiece": {"geometria": "cilindro_solido", "massa_kg": 4.624032, "secao_critica_in": 0.984252, "...": "..."},
       "scaling": {"policy_enabled": true, "adjusted_segments": [0, 1], "changed_diffs": ["..."], "warnings": ["..."], "total_duration_s": 29572.1},

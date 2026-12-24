@@ -671,6 +671,9 @@ class ProfileEditorWidget(QWidget):
             taxonomy_path=getattr(self, "_taxonomy_path", None),
             catalog_version=getattr(self, "_catalog_version", None),
             data_source_ref=getattr(self, "_data_source_ref", None),
+            cooling_medium=getattr(self, "_cooling_medium", None),
+            atmosphere=getattr(self, "_atmosphere", None),
+            soak_rule_min_per_mm=getattr(self, "_soak_rule_min_per_mm", None),
         )
         if validate:
             errors = profile.validate()
@@ -686,6 +689,9 @@ class ProfileEditorWidget(QWidget):
         self._taxonomy_path = getattr(profile, "taxonomy_path", None)
         self._catalog_version = getattr(profile, "catalog_version", None)
         self._data_source_ref = getattr(profile, "data_source_ref", None)
+        self._cooling_medium = getattr(profile, "cooling_medium", None)
+        self._atmosphere = getattr(profile, "atmosphere", None)
+        self._soak_rule_min_per_mm = getattr(profile, "soak_rule_min_per_mm", None)
         self._loading = True
         try:
             self.name_edit.setText(profile.name)

@@ -54,6 +54,23 @@ def _fold(value: Any) -> str:
     return " ".join(text.lower().split())
 
 
+def _profile_process_metadata_text(profile: Profile | None) -> str:
+    """Resumo textual dos metadados opcionais de processo do perfil."""
+    if profile is None:
+        return ""
+    parts: list[str] = []
+    medium = getattr(profile, "cooling_medium", None)
+    if medium:
+        parts.append(f"meio de resfriamento: {medium}")
+    atmosphere = getattr(profile, "atmosphere", None)
+    if atmosphere:
+        parts.append(f"atmosfera: {atmosphere}")
+    rule = getattr(profile, "soak_rule_min_per_mm", None)
+    if rule is not None:
+        parts.append(f"regra de patamar: {float(rule):g} min/mm")
+    return "; ".join(parts)
+
+
 def _configure_combo(combo: QComboBox, min_chars: int = 10) -> None:
     combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
     combo.setMinimumContentsLength(min_chars)
@@ -438,6 +455,11 @@ class GuidedProfileSelector(QWidget):
                 + "\n"
                 + "\n".join(f"• {w}" for w in material.safety_warnings)
                 + ("\n\nPerfil: " + entry.notes if entry.notes else "")
+                + (
+                    "\n\nProcesso: " + _profile_process_metadata_text(profile)
+                    if _profile_process_metadata_text(profile)
+                    else ""
+                )
             )
         else:
             self.provenance_label.setText("Fora do catálogo aberto — perfil personalizado sem proveniência catalogada.")
@@ -445,10 +467,10 @@ class GuidedProfileSelector(QWidget):
         warnings: list[str] = []
         if material is not None and material.safety_warnings:
             warnings.append(material.safety_warnings[0])
-        if profile is not None and material is not None and profile.max_temp_c > material.temp_max_c:
+        if profile is not None and material is not None and profile.max_target_c > material.temp_max_c:
             warnings.append(
-                f"T_máx do perfil {profile.max_temp_c:g} °C acima da faixa típica indicativa "
-                f"({material.temp_min_c:g}–{material.temp_max_c:g} °C)."
+                f"Temperatura-alvo máxima do perfil {profile.max_target_c:g} °C acima da faixa típica "
+                f"indicativa ({material.temp_min_c:g}–{material.temp_max_c:g} °C)."
             )
         if info.messages:
             info_text = f"Peça atual: {info.summary_pt()}"
@@ -659,6 +681,9 @@ class CatalogTreeWidget(QWidget):
             leaf.provenance_badge,
             leaf.compatibility.summary_pt(),
         ]
+        meta_text = _profile_process_metadata_text(leaf.profile)
+        if meta_text:
+            lines.append(f"Processo: {meta_text}")
         if leaf.data_source_ref:
             lines.append(f"Fonte: {leaf.data_source_ref}")
         if leaf.material is not None:
@@ -858,6 +883,9 @@ class CatalogTreeWidget(QWidget):
             f"{leaf.provenance_badge}\n"
             f"Compatibilidade da peça: {leaf.compatibility.summary_pt()}"
         )
+        meta_text = _profile_process_metadata_text(leaf.profile)
+        if meta_text:
+            text += f"\nProcesso: {meta_text}"
         if warnings:
             text += "\n⚠ " + " | ".join(warnings)
         self.detail_label.setText(text)

@@ -115,7 +115,9 @@ def check_compatibility(
     Regras (todas indicativas, nunca bloqueiam a inspeção):
       - ``t_max_c`` do hardware < ``profile.max_temp_c`` → incompatível;
       - liga atual da peça diferente da liga do perfil → atenção;
-      - ``profile.max_temp_c`` acima da faixa típica da liga → atenção;
+      - maior temperatura-alvo do perfil acima da faixa típica da liga → atenção
+        (compara ``profile.max_target_c``, não o teto de segurança do forno);
+      - patamar de revenido na faixa 250–350 °C → atenção (fragilidade ao revenido);
       - seção crítica ≥ limiar de têmpera em óleo da política → atenção;
       - massa fora das faixas de ganhos PID do perfil → atenção;
       - massa muito distante (>2× ou <0,5×) da massa de referência do perfil → atenção.
@@ -149,12 +151,24 @@ def check_compatibility(
                 )
 
     if profile is not None and material is not None:
-        if float(profile.max_temp_c) > float(material.temp_max_c) + 1e-9:
+        max_target_c = float(profile.max_target_c)
+        if max_target_c > float(material.temp_max_c) + 1e-9:
             flags.append("fora_faixa_tipica_liga")
             messages.append(
-                f"T_máx do perfil {float(profile.max_temp_c):g} °C acima da faixa típica indicativa "
+                f"temperatura-alvo máxima do perfil {max_target_c:g} °C acima da faixa típica indicativa "
                 f"da liga ({material.temp_min_c:g}–{material.temp_max_c:g} °C)"
             )
+
+    if profile is not None and process_id == "tempera_revenimento":
+        for seg in profile.segments:
+            target = float(seg.target_c)
+            if 250.0 <= target <= 350.0:
+                flags.append("revenido_fragilizacao")
+                messages.append(
+                    f"patamar de revenido em {target:g} °C na faixa de fragilidade ao revenido "
+                    "(250–350 °C): preferir ≤200 °C ou ≥360–400 °C conforme dureza/tenacidade alvo"
+                )
+                break
 
     if piece is not None and piece.secao_critica_mm is not None and profile is not None:
         policy = profile.scaling_policy

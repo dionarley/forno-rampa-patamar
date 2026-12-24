@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "name": "SAE 8620 — Têmpera (óleo)",
+  "description": "Têmpera de SAE 8620 cementado (ou para reaquecimento após cementação): pré-aquecimento a 150 °C/h até 650 °C (20 min), austenitização a 200 °C/h até 850 °C (40 min). ATENÇÃO: retirar a peça imediatamente ao fim do patamar e resfriar em óleo agitado; seguir com revenido a 150–200 °C (perfil SAE 8620 — Revenido 180 °C). É aço de cementação, não aço de têmpera direta de núcleo.",
+  "material": "SAE 8620",
+  "max_temp_c": 1000.0,
+  "cooling_medium": "oleo",
+  "atmosphere": "ar",
+  "soak_rule_min_per_mm": 3.0,
+  "segments": [
+    {
+      "name": "Pré-aquecimento",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização",
+      "target_c": 850.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 40.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

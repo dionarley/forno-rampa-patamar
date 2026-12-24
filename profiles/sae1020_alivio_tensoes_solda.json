@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "name": "SAE 1020 — Alívio de tensões pós-solda (PWHT P1)",
+  "description": "PWHT indicativo de aço-carbono P1 (SAE 1020 soldado): 220 °C/h até 595 °C, patamar de 60 min (1 h por 25,4 mm; mínimo 15 min) e resfriamento controlado a 275 °C/h até 150 °C. Referência ASME VIII Div. 1/AWS: taxa máxima 220 °C/h (aquecimento) e 275 °C/h (resfriamento) para espessura nominal ≤25,4 mm, reduzindo até 55 °C/h acima de 101,6 mm; controlar a partir de ≤427 °C, ΔT entre termopares ≤139 °C em rampa e ≤83 °C no patamar, espaçamento ≤4,6 m. Para espessuras maiores ou reduzir o patamar, consultar a norma vigente: valores indicativos, requerem validação.",
+  "material": "SAE 1020",
+  "max_temp_c": 700.0,
+  "cooling_medium": "ar",
+  "atmosphere": "ar",
+  "soak_rule_min_per_mm": 2.362,
+  "segments": [
+    {
+      "name": "Aquecimento, patamar e resfriamento controlado (PWHT P1)",
+      "target_c": 595.0,
+      "ramp_rate_c_h": 220.0,
+      "soak_min": 60.0,
+      "controlled_cooling": true,
+      "cooling_rate_c_h": 275.0,
+      "cooling_end_c": 150.0
+    }
+  ]
+}

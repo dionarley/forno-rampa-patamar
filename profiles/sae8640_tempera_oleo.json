@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "name": "SAE 8640 — Têmpera (óleo)",
+  "description": "Têmpera de SAE 8640 (aço Ni-Cr-Mo ~0,40 % C): pré-aquecimento a 150 °C/h até 650 °C (20 min) e austenitização a 200 °C/h até 840 °C (40 min). ATENÇÃO: retirar a peça ao fim do patamar e resfriar em óleo agitado; seguir com revenido (perfil SAE 8640 — Revenido 550 °C ou ajustar 450–600 °C conforme dureza/tenacidade). Em seções grossas, pré-aquecer 200–350 °C gradualmente.",
+  "material": "SAE 8640",
+  "max_temp_c": 1000.0,
+  "cooling_medium": "oleo",
+  "atmosphere": "ar",
+  "soak_rule_min_per_mm": 3.0,
+  "segments": [
+    {
+      "name": "Pré-aquecimento",
+      "target_c": 650.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 20.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    },
+    {
+      "name": "Austenitização",
+      "target_c": 840.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 40.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

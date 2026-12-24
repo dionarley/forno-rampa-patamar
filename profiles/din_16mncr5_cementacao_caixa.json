@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "16MnCr5 — Cementação em caixa",
+  "description": "Cementação em caixa de 16MnCr5 (aço de cementação Cr-Mn, DIN 1.7131): 150 °C/h até 900 °C e patamar de difusão de 480 min (8 h). Faixa de cementação típica 830–980 °C; a profundidade de camada (d ∝ √t) é indicativa — confirmar por metalografia. Retirar a caixa e resfriar em óleo (ou reaquecer a 780–820 °C para têmpera em óleo) e revenir a 150–200 °C. Garantir vedação da caixa, folga de expansão, termopar e corte físico independente.",
+  "material": "16MnCr5",
+  "max_temp_c": 1000.0,
+  "cooling_medium": "oleo",
+  "atmosphere": "caixa",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de cementação",
+      "target_c": 900.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 480.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 80.0
+    }
+  ]
+}

@@ -52,6 +52,10 @@ class ScalingPolicy:
     # --- patamar / encharque ------------------------------------------------
     soak_base_min: float = 20.0
     soak_min_per_in: float = 15.0
+    # Regra alternativa em min/mm (ex.: austenitização 2 min/mm aço-carbono,
+    # 3 min/mm aço-liga; PWHT ~1 h/25,4 mm ≈ 2,36 min/mm).  > 0 tem prioridade
+    # sobre ``soak_min_per_in``; 0 mantém a regra histórica em min/in.
+    soak_min_per_mm: float = 0.0
     soak_floor_min: float = 10.0
     soak_ceiling_min: float = 480.0
     soak_respect_base_min: bool = True  # nunca reduzir o patamar literal
@@ -95,6 +99,7 @@ class ScalingPolicy:
         numeric_fields = (
             "soak_base_min",
             "soak_min_per_in",
+            "soak_min_per_mm",
             "soak_floor_min",
             "soak_ceiling_min",
             "ramp_cap_base_c_h",
@@ -121,7 +126,7 @@ class ScalingPolicy:
                 errors.append(f"scaling_policy.{name} inválido")
         if errors:
             return errors
-        if self.soak_base_min < 0.0 or self.soak_min_per_in < 0.0:
+        if self.soak_base_min < 0.0 or self.soak_min_per_in < 0.0 or self.soak_min_per_mm < 0.0:
             errors.append("scaling_policy: regra de patamar não pode ser negativa")
         if self.soak_floor_min < 0.0 or self.soak_ceiling_min <= 0.0 or self.soak_floor_min > self.soak_ceiling_min:
             errors.append("scaling_policy: piso/teto de patamar inválidos (exige 0 ≤ piso ≤ teto)")
@@ -157,6 +162,7 @@ class ScalingPolicy:
             "enabled": bool(self.enabled),
             "soak_base_min": float(self.soak_base_min),
             "soak_min_per_in": float(self.soak_min_per_in),
+            "soak_min_per_mm": float(self.soak_min_per_mm),
             "soak_floor_min": float(self.soak_floor_min),
             "soak_ceiling_min": float(self.soak_ceiling_min),
             "soak_respect_base_min": bool(self.soak_respect_base_min),
@@ -193,6 +199,7 @@ class ScalingPolicy:
         float_fields = (
             "soak_base_min",
             "soak_min_per_in",
+            "soak_min_per_mm",
             "soak_floor_min",
             "soak_ceiling_min",
             "ramp_cap_base_c_h",
@@ -339,7 +346,10 @@ def compute_rate_cap(policy: ScalingPolicy, spec: WorkpieceSpec, *, cooling: boo
 
 
 def compute_soak_min(policy: ScalingPolicy, spec: WorkpieceSpec) -> tuple[float, str]:
-    raw = policy.soak_base_min + policy.soak_min_per_in * float(spec.secao_critica_in)
+    if policy.soak_min_per_mm > 0.0:
+        raw = policy.soak_base_min + policy.soak_min_per_mm * float(spec.espessura_secao_efetiva_mm)
+    else:
+        raw = policy.soak_base_min + policy.soak_min_per_in * float(spec.secao_critica_in)
     clamped = ""
     value = raw
     if raw < policy.soak_floor_min:
@@ -516,7 +526,15 @@ def scale_profile(
                     base_value=float(seg.soak_min),
                     adjusted_value=float(new_soak),
                     changed=abs(new_soak - float(seg.soak_min)) > 1e-9,
-                    rule=f"{eff_policy.soak_base_min:g} + {eff_policy.soak_min_per_in:g}×{eff_spec.secao_critica_in:.3f} in = {soak_calc:.1f} min",
+                    rule=(
+                        f"{eff_policy.soak_base_min:g} + {eff_policy.soak_min_per_mm:g}×"
+                        f"{eff_spec.espessura_secao_efetiva_mm:.3f} mm = {soak_calc:.1f} min"
+                        if eff_policy.soak_min_per_mm > 0.0
+                        else (
+                            f"{eff_policy.soak_base_min:g} + {eff_policy.soak_min_per_in:g}×"
+                            f"{eff_spec.secao_critica_in:.3f} in = {soak_calc:.1f} min"
+                        )
+                    ),
                     clamped=soak_clamped,
                 )
             )
@@ -602,6 +620,12 @@ def scale_profile(
         scaling_policy=copy.deepcopy(eff_policy),
         gain_profiles=copy.deepcopy(getattr(base, "gain_profiles", [])),
         carburizing=copy.deepcopy(getattr(base, "carburizing", None)),
+        taxonomy_path=getattr(base, "taxonomy_path", None),
+        catalog_version=getattr(base, "catalog_version", None),
+        data_source_ref=getattr(base, "data_source_ref", None),
+        cooling_medium=getattr(base, "cooling_medium", None),
+        atmosphere=getattr(base, "atmosphere", None),
+        soak_rule_min_per_mm=getattr(base, "soak_rule_min_per_mm", None),
     )
     # Validação final (garante que valores ajustados respeitam limites absolutos).
     eff_profile.validated()
