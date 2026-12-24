@@ -1018,6 +1018,14 @@ class UiSmokeTests(unittest.TestCase):
         self.assertIn("Espaço em disco", w.telemetry_log_label.text())
         self.assertIn("Ciclo ativo", w.context_label.text())
         self.assertEqual(w.context_action_btn.text(), "Ver telemetria")
+        from PySide6.QtCore import QRect, Qt
+
+        text_rect = w.context_label.fontMetrics().boundingRect(
+            QRect(0, 0, w.context_label.width(), 10000),
+            Qt.TextFlag.TextWordWrap,
+            w.context_label.text(),
+        )
+        self.assertGreaterEqual(w.context_label.height(), text_rect.height() + 2)
 
         # Configuração segue acessível durante o ciclo e o retorno à telemetria funciona.
         w._show_view("config")

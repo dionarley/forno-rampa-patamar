@@ -9,7 +9,7 @@ from html import escape as html_escape
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSettings, Qt, QTimer, Slot
+from PySide6.QtCore import QRect, QSettings, Qt, QTimer, Slot
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -257,6 +257,30 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - API Qt
         super().resizeEvent(event)
         self._update_responsive_toolbar()
+        if hasattr(self, "context_label"):
+            QTimer.singleShot(0, self._fit_context_label)
+
+    def _fit_context_label(self) -> None:
+        """Reserva altura suficiente para o texto quebrado do cartão contextual."""
+        if not hasattr(self, "context_label") or not hasattr(self, "context_card"):
+            return
+        label = self.context_label
+        width = label.width()
+        if width <= 0:
+            width = max(160, self.left_scroll.width() - 32)
+        metrics = label.fontMetrics()
+        rect = metrics.boundingRect(
+            QRect(0, 0, max(120, width), 10000),
+            Qt.TextFlag.TextWordWrap,
+            label.text() or " ",
+        )
+        label.setMinimumHeight(rect.height() + 4)
+        label.updateGeometry()
+        self.context_card.layout().invalidate()
+        self.context_card.updateGeometry()
+        parent = self.context_card.parentWidget()
+        if parent is not None and parent.layout() is not None:
+            parent.layout().invalidate()
 
     # ---- construção da UI ---------------------------------------------------
     def _build_ui(self) -> None:
@@ -1535,6 +1559,7 @@ class MainWindow(QMainWindow):
         self._context_action = action
         self.context_action_btn.setText(action_label)
         self.context_action_btn.setVisible(bool(action_label))
+        self._fit_context_label()
 
     def _refresh_view_controls(self) -> None:
         if not hasattr(self, "view_stack"):
