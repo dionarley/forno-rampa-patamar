@@ -223,7 +223,7 @@ class ScalingPolicyTests(unittest.TestCase):
         profile.atmosphere = "ar"
         profile.soak_rule_min_per_mm = 3.0
         profile.taxonomy_path = "Têmpera e revenimento > Eixos > SAE 4140"
-        profile.catalog_version = "2026.12-open.4"
+        profile.catalog_version = "2026.12-open.5"
         profile.data_source_ref = "data/alloys_open/catalog.json#teste"
         profile.validated()
 

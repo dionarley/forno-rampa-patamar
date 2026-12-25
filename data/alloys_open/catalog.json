@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": "2026.12-open.4",
+  "catalog_version": "2026.12-open.5",
   "title": "Catálogo aberto indicativo de ligas e processos de tratamento térmico",
   "description": "Dataset local, sem rede em tempo de execução, com ligas, processos/finalidades e mapeamento para os perfis JSON do repositório. Todos os valores são indicativos e exigem validação do usuário; não há receitas certificadas.",
   "license": "MIT (estrutura e metadados do projeto); dados numéricos indicativos",
@@ -22,9 +22,9 @@
     {
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
-      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
       "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
-      "notes": "Usado para conferir densidades nominais, faixas típicas de solubilização/envelhecimento e limites de segurança do alumínio. O perfil define alvo e patamar; a forma do produto (laminado, extrudado, forjado, fundido) e a espessura determinam a receita aplicável."
+      "notes": "Inclui a ABNT NBR 12315:2020 (ligas de alumínio trabalháveis — tratamento térmico — requisitos). Usado para conferir densidades nominais, classificação de séries tratáveis/não tratáveis, faixas típicas de solubilização/envelhecimento e limites de segurança do alumínio. O perfil define alvo e patamar; a forma do produto (laminado, extrudado, forjado, fundido) e a espessura determinam a receita aplicável."
     }
   ],
   "processes": [
@@ -251,14 +251,14 @@
       "application_group": "aero_aluminum",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
-      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
       "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2780.0,
       "typical_temp_range_c": [
         20.0,
         500.0
       ],
-      "notes": "Al-Cu-Mg aeronáutico (UNS A92024; EN AW-2024). Densidade 2,78 g/cm³ (Teal Sheets 2025). Solubilização indicativa ~493–495 °C; têmpera em água fria; envelhecimento T6 ~190 °C/12 h ou natural T4 ~96 h. Confirmar forma do produto, espessura e tempo de patamar em AMS 2770R/B918.",
+      "notes": "Al-Cu-Mg aeronáutico, série 2XXX tratável termicamente (UNS A92024; EN AW-2024). Densidade 2,78 g/cm³ (Teal Sheets 2025). Solubilização indicativa ~493–495 °C; têmpera em água fria; envelhecimento T6 ~190 °C/12 h ou natural T4 ~96 h. Confirmar forma do produto, espessura e tempo de patamar em AMS 2770R/B918.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
@@ -280,14 +280,14 @@
       "application_group": "naval",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
-      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
       "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2660.0,
       "typical_temp_range_c": [
         20.0,
         550.0
       ],
-      "notes": "Al-Mg marítimo não endurecível por precipitação (UNS A95083; EN AW-5083). Densidade 2,66 g/cm³ (Teal Sheets 2025). Recozimento pleno ~343–345 °C; H116/H321 são estados mecânicos/estabilizados, não obtidos por solubilização. Confirmar ASTM B928/B209.",
+      "notes": "Al-Mg marítimo, série 5XXX não tratável termicamente (UNS A95083; EN AW-5083). Densidade 2,66 g/cm³ (Teal Sheets 2025). Recozimento pleno ~343–345 °C; H116/H321 são estados mecânicos/estabilizados, não obtidos por solubilização. Confirmar ASTM B928/B209.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
@@ -309,14 +309,14 @@
       "application_group": "aero_aluminum",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
-      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
       "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2700.0,
       "typical_temp_range_c": [
         20.0,
         580.0
       ],
-      "notes": "Al-Mg-Si estrutural/aeronáutico (UNS A96061; EN AW-6061). Densidade 2,70 g/cm³ (Teal Sheets 2025). Solubilização ~516–545 °C (produto nu; clad 516–538 °C; forjados 516–543 °C); têmpera em água; envelhecimento T6 ~171–182 °C por 7,5–8,5 h. Confirmar AMS 2770R/B918 e produto.",
+      "notes": "Al-Mg-Si estrutural/aeronáutico, série 6XXX tratável termicamente (UNS A96061; EN AW-6061). Densidade 2,70 g/cm³ (Teal Sheets 2025). Solubilização ~516–545 °C (produto nu; clad 516–538 °C; forjados 516–543 °C); têmpera em água; envelhecimento T6 ~171–182 °C por 7,5–8,5 h. Confirmar AMS 2770R/B918 e produto.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
@@ -338,14 +338,14 @@
       "application_group": "aero_aluminum",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
-      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
       "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2810.0,
       "typical_temp_range_c": [
         20.0,
         480.0
       ],
-      "notes": "Al-Zn-Mg-Cu de alta resistência (UNS A97075; EN AW-7075). Densidade 2,81 g/cm³ (Teal Sheets 2025). Solubilização depende do produto: laminado 460–499 °C (chapa fina 488–499 °C), extrudado 460–471 °C, forjado 460–477 °C; têmpera em água fria; T6 110–127 °C por ≥22 h. Início de fusão ~477 °C.",
+      "notes": "Al-Zn-Mg-Cu de alta resistência, série 7XXX tratável termicamente (UNS A97075; EN AW-7075). Densidade 2,81 g/cm³ (Teal Sheets 2025). Solubilização depende do produto: laminado 460–499 °C (chapa fina 488–499 °C), extrudado 460–471 °C, forjado 460–477 °C; têmpera em água fria; T6 110–127 °C por ≥22 h. Início de fusão ~477 °C.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
@@ -1174,14 +1174,14 @@
       "application_group": "aluminio_geral",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
-      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
       "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2700.0,
       "typical_temp_range_c": [
         20.0,
         580.0
       ],
-      "notes": "Al-Mg-Si de extrusão/uso geral (UNS A96063; EN AW-6063). Densidade 2,70 g/cm³ (Teal Sheets 2025). T6: solubilização ~520–530 °C + têmpera em água + envelhecimento ~175 °C/8 h. Confirmar AMS 2770R/B221, espessura e condição do produto.",
+      "notes": "Al-Mg-Si de extrusão/uso geral, série 6XXX tratável termicamente (UNS A96063; EN AW-6063). Densidade 2,70 g/cm³ (Teal Sheets 2025). T6: solubilização ~520–530 °C + têmpera em água + envelhecimento ~175 °C/8 h. Confirmar AMS 2770R/B221, espessura e condição do produto.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [

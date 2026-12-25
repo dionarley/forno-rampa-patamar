@@ -46,6 +46,16 @@ conforme a norma, a seção da peça, o meio de resfriamento e o forno real. O p
 
 ## Alumínio — solubilização e envelhecimento
 
+Somente as ligas **tratáveis termicamente** — séries **2XXX** (Al-Cu), **6XXX**
+(Al-Mg-Si), **7XXX** (Al-Zn-Mg-Cu) e parte da **8XXX** (como Al-Li) — endurecem
+por **solubilização seguida de têmpera e envelhecimento** (natural ou artificial,
+~150–300 °C). As séries **1XXX, 3XXX, 4XXX e 5XXX** não são tratáveis por
+precipitação e endurecem por encruamento; a AA 5083 (5XXX) tem aqui apenas o
+perfil de recozimento pleno (O). Classificação conforme **ABNT NBR 12315:2020**,
+ASM Handbook Vol. 4E e Teal Sheets. Os perfis representam 2024 (2XXX), 6061 e
+6063 (6XXX) e 7075 (7XXX); outras ligas tratáveis exigem perfil próprio pela
+composição e forma do produto.
+
 Nas ligas de alumínio, a solubilização termina com **retirada imediata da peça e
 resfriamento em água** (o forno não executa o *quench*); o envelhecimento artificial
 é uma segunda carga no forno. Faixas e tetos são indicativos e dependem da forma do

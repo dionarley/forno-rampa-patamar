@@ -25,7 +25,7 @@ from typing import Any, Iterable
 
 CATALOG_SCHEMA_VERSION = 1
 SUPPORTED_CATALOG_SCHEMA_VERSIONS = (1,)
-DEFAULT_CATALOG_VERSION = "2026.12-open.4"
+DEFAULT_CATALOG_VERSION = "2026.12-open.5"
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "alloys_open"
 DEFAULT_CATALOG_PATH = DATA_DIR / "catalog.json"
 DEFAULT_SCHEMA_PATH = DATA_DIR / "schema.json"

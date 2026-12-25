@@ -163,7 +163,7 @@ Voltar ao [README](../README.md).
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
   referência/escalonamento.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
-  (`schema_version = 1`, `catalog_version = 2026.12-open.4`) reúne 42 ligas, 88
+  (`schema_version = 1`, `catalog_version = 2026.12-open.5`) reúne 42 ligas, 88
   entradas de perfil, 15 processos e 10 finalidades com proveniência explícita por
   liga e/ou fonte (`source_name`, `standard_ref`, `license`,
   `nominal_density_kg_m3`, `typical_temp_range_c`, `notes`, `is_indicative`,

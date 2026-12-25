@@ -8,7 +8,7 @@ origem na Visão geral).
 Arquivos:
 
 - `catalog.json` — dados versionados (`schema_version = 1`,
-  `catalog_version = 2026.12-open.4`): fontes, processos (15), finalidades (10),
+  `catalog_version = 2026.12-open.5`): fontes, processos (15), finalidades (10),
   ligas (42) e o mapeamento para os 88 perfis JSON de `profiles/`.
 - `schema.json` — JSON Schema (draft 2020-12) dos campos e tipos esperados.
 - Validador: `validate_catalog_data()` / `validate_catalog_dataset()` em

@@ -18,7 +18,7 @@ referência está em [`catalogo-mestre.md`](catalogo-mestre.md).
 |---|---|---|
 | `repo-profiles-indicative` | Perfis de tratamento térmico do próprio repositório | Classificação inicial de ligas, processos, finalidades e perfis já existentes; nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook, Heat Treater's Guide e ASM Specialty Handbooks. |
 | `livros-normas-metalurgia` | **ASM Handbook Vol. 4 (1991) e Vol. 4A–4F**; **Heat Treater's Guide: Practices and Procedures for Irons and Steels** (Chandler, 2. ed., 1995) e **for Nonferrous Alloys** (Chandler, 1996); **ASM Specialty Handbooks** (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); **Chiaverini, Aços e Ferros Fundidos**; normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis | Faixas típicas de cementação de aços (SAE 8620, 16MnCr5), têmpera e revenido (SAE 8640, aço rápido AISI M2), nitretação gasosa, alívio de tensões pós-solda (PWHT), solubilização/envelhecimento de Cu-Be (C17200) e maraging 300, ferros fundidos (FC 250, FCD 450), magnésio (AZ31B, AZ91D) e estabilização de Zamak 3. |
-| `aluminio-normas-oficiais` | The Aluminum Association **Teal Sheets (dez/2025)**; **SAE AMS 2770R/2772H/2771F/2658E/2750H**; **ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004**; **ISO 209:2007** e **ISO 2107:2023**; **EN 573-3:2026** e **EN 515:2017**; **ASM Handbook Vol. 4E (2016)**; **Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996)**; **ASM Specialty Handbook: Aluminum (Davis, 1993)** | Conferência de designação, densidade nominal, faixas típicas de solubilização/envelhecimento, limites de segurança e rastreabilidade das ligas de alumínio (AA 2024, 5083, 6061, 6063 e 7075). |
+| `aluminio-normas-oficiais` | The Aluminum Association **Teal Sheets (dez/2025)**; **SAE AMS 2770R/2772H/2771F/2658E/2750H**; **ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004**; **ISO 209:2007** e **ISO 2107:2023**; **EN 573-3:2026** e **EN 515:2017**; **ABNT NBR 12315:2020**; **ASM Handbook Vol. 4E (2016)**; **Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996)**; **ASM Specialty Handbook: Aluminum (Davis, 1993)** | Conferência de designação, densidade nominal, faixas típicas de solubilização/envelhecimento, limites de segurança e rastreabilidade das ligas de alumínio (AA 2024, 5083, 6061, 6063 e 7075). |
 
 As referências foram usadas de forma **parafraseada**: o repositório guarda apenas
 faixas e notas resumidas, sem transcrição integral de tabelas ou receitas
@@ -74,6 +74,7 @@ normas AMS/ASTM/ISO/EN listadas abaixo.
 | **EN 573-3:2026** | Composição química de produtos trabalhados (substitui 2019+A2:2023). | Confirmar edição vigente no CEN/BSI. |
 | **EN 515:2017** | Designações de têmpera para produtos trabalhados. | [BSI](https://knowledge.bsigroup.com/products/aluminium-and-aluminium-alloys-wrought-products-temper-designations-1) |
 | **ABNT NBR 6834:2000** | Classificação da composição química do alumínio e suas ligas. | [Normas.com.br](https://www.normas.com.br/visualizar/abnt-nbr-nm/61/abnt-nbr6834-aluminio-e-suas-ligas-classificacao-da-composicao-quimica) |
+| **ABNT NBR 12315:2020** | Ligas de alumínio trabalháveis — tratamento térmico — requisitos (recozimento, solubilização e envelhecimento). | [Normas.com.br](https://normas.com.br/visualizar/abnt-nbr-nm/6317/abnt-nbr12315-ligas-de-aluminio-trabalhaveis-tratamento-termico-requisitos) · confirmar edição vigente; usada também para a classificação das séries tratáveis e não tratáveis. |
 | **SAE AMS 2770R-2020** | Tratamento térmico de peças de ligas trabalhadas de alumínio. | [SAE](https://www.sae.org/standards/ams2770r-heat-treatment-wrought-aluminum-alloy-parts) |
 | **SAE AMS 2772H-2023** | Tratamento térmico de matéria-prima de alumínio trabalhado pelo produtor. | [SAE](https://www.sae.org/standards/ams2772h-heat-treatment-aluminum-alloy-raw-stock) |
 | **SAE AMS 2771F-2017** | Tratamento térmico de fundidos de alumínio. | [SAE](https://www.sae.org/standards/ams2771f-heat-treatment-aluminum-alloy-castings) |
@@ -90,7 +91,16 @@ normas AMS/ASTM/ISO/EN listadas abaixo.
 **Escopo bibliográfico:** as faixas típicas de alumínio são conferidas
 exclusivamente em livros, handbooks e normas: **ASM Handbook Vol. 4E**,
 **Heat Treater's Guide: Nonferrous Alloys**, **ASM Specialty Handbook:
-Aluminum**, **AMS 2770R/2772H/2771F** e **ASTM B918/B917**.
+Aluminum**, **ABNT NBR 12315:2020**, **AMS 2770R/2772H/2771F** e **ASTM
+B918/B917**. A classificação adotada segue a família de designação: séries
+**2XXX** (Al-Cu), **6XXX** (Al-Mg-Si) e **7XXX** (Al-Zn-Mg-Cu), além de parte
+da **8XXX** (por exemplo, Al-Li), são tratáveis termicamente por solubilização
+seguida de têmpera e envelhecimento (natural ou artificial); as séries **1XXX**,
+**3XXX**, **4XXX** e **5XXX** são consideradas não tratáveis termicamente e
+endurecem por encruamento. A classificação é geral para ligas trabalhadas; a
+ABAL divulga esse resumo em material técnico, mas a referência normativa
+registrada aqui é a **ABNT NBR 12315:2020**, complementada pelo **ASM Handbook
+Vol. 4E** e pelo **Teal Sheets**.
 
 ### Aços, ferros fundidos, ligas não ferrosas e processos
 
@@ -164,6 +174,11 @@ Aluminum**, **AMS 2770R/2772H/2771F** e **ASTM B918/B917**.
     480 °C. Envelhecimento T6 em 110–127 °C por ≥22 h.
   - Densidades nominais conferidas no Teal Sheets 2025: 2024 = 2,78; 5083 = 2,66;
     6061 = 2,70; 6063 = 2,70; 7075 = 2,81 g/cm³.
+  - **Classificação térmica (NBR 12315 / ASM Vol. 4E)**: 2024 (2XXX), 6061 e
+    6063 (6XXX) e 7075 (7XXX) são tratáveis por solubilização + têmpera +
+    envelhecimento; 5083 (5XXX) é não tratável e tem perfil apenas de
+    recozimento. Outras ligas 2XXX/6XXX/7XXX/8XXX exigem perfil próprio por
+    forma de produto e composição.
 - **Cobre-berílio** (C17200, Cu-Be): **ASM Handbook Vol. 4E**, **Heat Treater's
   Guide: Nonferrous Alloys** e **ASTM B194/B196/B197/B953** — solubilização em
   ~775–1035 °C (perfil indicativo em 785 °C/1 h) com resfriamento em água e
@@ -208,6 +223,6 @@ Aluminum**, **AMS 2770R/2772H/2771F** e **ASTM B918/B917**.
   e planejamento; a validação final exige metalografia/ensaio, certificado do
   material, norma aplicável e comissionamento em bancada com corte físico
   independente (ver [`seguranca.md`](seguranca.md)).
-- O `catalog_version` atual é `2026.12-open.4` (42 ligas, 88 perfis, 15 processos e
+- O `catalog_version` atual é `2026.12-open.5` (42 ligas, 88 perfis, 15 processos e
   10 finalidades). Alterações futuras devem atualizar o dataset e os testes em
   `tests/test_catalog_taxonomy.py`.

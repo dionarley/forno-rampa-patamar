@@ -45,7 +45,7 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertEqual(validate_catalog_dataset(), [])
         catalog = default_catalog()
         self.assertEqual(catalog.schema_version, CATALOG_SCHEMA_VERSION)
-        self.assertEqual(catalog.catalog_version, "2026.12-open.4")
+        self.assertEqual(catalog.catalog_version, "2026.12-open.5")
         self.assertEqual(catalog.material_count, 42)
         self.assertEqual(catalog.entry_count, 88)
         self.assertTrue(catalog.title)
@@ -143,7 +143,15 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertTrue(aa6063.is_indicative)
         self.assertTrue(aa6063.requires_user_validation)
         self.assertTrue(aa6063.safety_warnings)
-        self.assertIsNotNone(catalog.source("aluminio-normas-oficiais"))
+        self.assertIn("NBR 12315", aa6063.standard_ref)
+        source_aa = catalog.source("aluminio-normas-oficiais")
+        self.assertIsNotNone(source_aa)
+        assert source_aa is not None
+        self.assertIn("NBR 12315", source_aa.standard_ref)
+        for material_id in ("AA_2024", "AA_5083", "AA_6061", "AA_6063", "AA_7075"):
+            material_aa = catalog.material(material_id)
+            assert material_aa is not None
+            self.assertIn("NBR 12315", material_aa.standard_ref)
 
         # SAE 1020 atualizado como aço de cementação (~0,20 % C), com aviso explícito.
         sae1020 = catalog.material("SAE_1020")
@@ -820,7 +828,7 @@ class ProfileMetadataAndSessionTests(unittest.TestCase):
         self.assertEqual(meta["profile"]["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(meta["profile"]["source_ref"], meta["source_ref"])
         self.assertIn("taxonomy_path", meta["profile"])
-        self.assertEqual(meta["catalog_version"], "2026.12-open.4")
+        self.assertEqual(meta["catalog_version"], "2026.12-open.5")
 
         custom = Profile(
             name="Perfil custom rastreável",
@@ -864,7 +872,7 @@ class ProfileMetadataAndSessionTests(unittest.TestCase):
             self.assertEqual(meta["schema_version"], 1)
             self.assertEqual(meta["profile_id"], "sae4140_tempera_oleo")
             self.assertTrue(meta["source_ref"].startswith("data/alloys_open/catalog.json#"))
-            self.assertEqual(meta["catalog_version"], "2026.12-open.4")
+            self.assertEqual(meta["catalog_version"], "2026.12-open.5")
             self.assertEqual(meta["cycles"][0]["profile"]["profile_id"], "sae4140_tempera_oleo")
             # Cabeçalho fixo de 8 colunas do CSV não muda.
             self.assertEqual(

@@ -2,6 +2,14 @@
 
 ## [Não lançado]
 
+- Catálogo `2026.12-open.5` (sem mudança de contagem: 42 ligas, 88 perfis, 15
+  processos): incorpora a **ABNT NBR 12315:2020** à proveniência do alumínio e
+  explicita a classificação das ligas trabalháveis — séries 2XXX, 6XXX, 7XXX e
+  parte da 8XXX são tratáveis por solubilização + têmpera + envelhecimento
+  (natural ou artificial); 1XXX, 3XXX, 4XXX e 5XXX são não tratáveis e endurecem
+  por encruamento. Documentação (`catalogo-mestre.md`, `perfis.md`,
+  `referencias.md`, `seguranca.md`) atualizada; nenhum perfil novo foi criado sem
+  faixa conferida em livro/norma.
 - Catálogo `2026.12-open.4` (42 ligas, 88 perfis, 15 processos): preenche lacunas da
   lista mestra com 7 ligas e 13 perfis indicativos — ferros fundidos cinza FC 250 e
   nodular FCD 450 (alívio de tensões e recozimento), magnésio AZ31B (alívio de tensões

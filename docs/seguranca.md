@@ -275,8 +275,12 @@ berílio. Riscos específicos:
   alteram a receita. Sobretemperatura pode causar fusão eutética/irreversível (ex.:
   7075 inicia fusão em ~477 °C; 2024 em ~502 °C). Controle a uniformidade, faça o
   *quench* em água imediatamente ao fim do patamar e evite peça úmida no forno.
-  **AA 5083 não é endurecível por precipitação**: recozimento pleno (~345 °C) produz
-  o tempero O e não recupera H116/H321.
+  **Classificação térmica (ABNT NBR 12315)**: apenas séries **2XXX, 6XXX, 7XXX** e
+  parte da **8XXX** são tratáveis por solubilização + têmpera + envelhecimento; as
+  séries **1XXX, 3XXX, 4XXX e 5XXX** não são tratáveis por precipitação (endurecem
+  por encruamento). Não aplicar ciclos T6 genéricos a ligas não tratáveis.
+  **AA 5083 (5XXX) não é endurecível por precipitação**: recozimento pleno (~345 °C)
+  produz o tempero O e não recupera H116/H321.
 - **Magnésio (AZ31B, AZ91D)**: magnésio em pó/aparas finas e a liga aquecida são
   **inflamáveis** e podem queimar com chama intensa; nunca use água sobre magnésio em
   chamas (use agente classe D seco ou areia seca, conforme o plano de emergência).
