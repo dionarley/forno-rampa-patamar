@@ -18,7 +18,7 @@ referência está em [`catalogo-mestre.md`](catalogo-mestre.md).
 |---|---|---|
 | `repo-profiles-indicative` | Perfis de tratamento térmico do próprio repositório | Classificação inicial de ligas, processos, finalidades e perfis já existentes; nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook, Heat Treater's Guide e ASM Specialty Handbooks. |
 | `livros-normas-metalurgia` | **ASM Handbook Vol. 4 (1991) e Vol. 4A–4F**; **Heat Treater's Guide: Practices and Procedures for Irons and Steels** (Chandler, 2. ed., 1995) e **for Nonferrous Alloys** (Chandler, 1996); **ASM Specialty Handbooks** (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); **Chiaverini, Aços e Ferros Fundidos**; normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis | Faixas típicas de cementação de aços (SAE 8620, 16MnCr5), têmpera e revenido (SAE 8640, aço rápido AISI M2), nitretação gasosa, alívio de tensões pós-solda (PWHT), solubilização/envelhecimento de Cu-Be (C17200) e maraging 300, ferros fundidos (FC 250, FCD 450), magnésio (AZ31B, AZ91D) e estabilização de Zamak 3. |
-| `aluminio-normas-oficiais` | The Aluminum Association **Teal Sheets (dez/2025)**; **SAE AMS 2770R/2772H/2771F/2658E/2750H**; **ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004**; **ISO 209:2007** e **ISO 2107:2023**; **EN 573-3:2026** e **EN 515:2017**; **ABNT NBR 12315:2020**; **ASM Handbook Vol. 4E (2016)**; **Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996)**; **ASM Specialty Handbook: Aluminum (Davis, 1993)** | Conferência de designação, densidade nominal, faixas típicas de solubilização/envelhecimento, limites de segurança e rastreabilidade das ligas de alumínio (AA 2024, 5083, 6061, 6063 e 7075). |
+| `aluminio-normas-oficiais` | The Aluminum Association **Teal Sheets (dez/2025)**; **SAE AMS 2770R/2772H/2771F/2658E/2750H**; **ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004**; **ISO 209:2007** e **ISO 2107:2023**; **EN 573-3:2026** e **EN 515:2017**; **ABNT NBR 12315:2020**; **ASM Handbook Vol. 4E (2016)**; **Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996)**; **ASM Specialty Handbook: Aluminum (Davis, 1993)**; **ANSI H35.1/H35.2** e **ASTM B917/B917M** para fundidos | Conferência de designação, densidade nominal, faixas típicas de solubilização/envelhecimento, limites de segurança e rastreabilidade das ligas de alumínio (AA 2024, 5083, 6061, 6063 e 7075) e cadastro nominal, sem valores térmicos, das demais ligas citadas em material técnico de contexto (65 ligas sem perfil). |
 
 As referências foram usadas de forma **parafraseada**: o repositório guarda apenas
 faixas e notas resumidas, sem transcrição integral de tabelas ou receitas
@@ -104,7 +104,11 @@ Vol. 4E** e pelo **Teal Sheets**. A observação sobre a insuficiência de 0,5%
 (~±2,7 °C) e as práticas de convecção forçada (±5 °C, gradiente ≤±3 °C) e
 transferência ≤7 s foram motivadas por material técnico da ABAL/Alumínio 100%,
 usado apenas como contexto; não integra a bibliografia formal, restrita a livros,
-handbooks e normas.
+handbooks e normas. A página técnica da Infomet foi usada somente para
+identificar nomes de ligas candidatas: as 65 ligas acrescentadas ao catálogo
+entraram sem perfil e sem valores térmicos, com aviso explícito de que os
+números da página (como a faixa de solubilização atribuída ao 7050) não foram
+conferidos nem incorporados.
 
 ### Aços, ferros fundidos, ligas não ferrosas e processos
 
@@ -238,6 +242,6 @@ handbooks e normas.
   e planejamento; a validação final exige metalografia/ensaio, certificado do
   material, norma aplicável e comissionamento em bancada com corte físico
   independente (ver [`seguranca.md`](seguranca.md)).
-- O `catalog_version` atual é `2026.12-open.6` (42 ligas, 88 perfis, 15 processos e
-  10 finalidades). Alterações futuras devem atualizar o dataset e os testes em
+- O `catalog_version` atual é `2026.12-open.7` (107 ligas, das quais 65 apenas
+  cadastradas sem perfil, 88 perfis, 15 processos e 10 finalidades). Alterações futuras devem atualizar o dataset e os testes em
   `tests/test_catalog_taxonomy.py`.

@@ -594,6 +594,35 @@ class MaterialApplicationTests(unittest.TestCase):
             [450.0, 550.0, 850.0, 1050.0, 1190.0],
         )
 
+    def test_cited_aluminium_without_profile_geometry_metadata(self) -> None:
+        from forno_app.core.catalog import default_catalog
+        from forno_app.core.geometry import (
+            known_material_density_kg_m3,
+            material_application_key,
+        )
+
+        catalog = default_catalog()
+        cited = [
+            material
+            for material in catalog.materials
+            if material.source_id == "aluminio-normas-oficiais"
+            and not catalog.entries_for(material_id=material.id)
+        ]
+        self.assertEqual(len(cited), 65)
+        for material in cited:
+            with self.subTest(material=material.id):
+                self.assertEqual(
+                    known_material_density_kg_m3(material.canonical_name),
+                    material.nominal_density_kg_m3,
+                )
+                self.assertEqual(
+                    material_application_key(material.canonical_name),
+                    material.application_group,
+                )
+        self.assertEqual(material_application_key("AA 356.0"), "aluminio_fundido")
+        self.assertEqual(known_material_density_kg_m3("7050"), 2810.0)
+        self.assertEqual(known_material_density_kg_m3("Alclad 7475"), 2800.0)
+
     def test_all_shipped_profile_materials_are_classified(self) -> None:
         from pathlib import Path
 

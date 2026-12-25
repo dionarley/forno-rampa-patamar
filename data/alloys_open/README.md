@@ -8,8 +8,9 @@ origem na Visão geral).
 Arquivos:
 
 - `catalog.json` — dados versionados (`schema_version = 1`,
-  `catalog_version = 2026.12-open.6`): fontes, processos (15), finalidades (10),
-  ligas (42) e o mapeamento para os 88 perfis JSON de `profiles/`.
+  `catalog_version = 2026.12-open.7`): fontes, processos (15), finalidades (10),
+  ligas (107, das quais 65 são cadastradas apenas como referência e não têm perfil
+  próprio) e o mapeamento para os 88 perfis JSON de `profiles/`.
 - `schema.json` — JSON Schema (draft 2020-12) dos campos e tipos esperados.
 - Validador: `validate_catalog_data()` / `validate_catalog_dataset()` em
   `forno_app/core/catalog.py`, exercitado por `tests/test_catalog_taxonomy.py`.
@@ -22,8 +23,11 @@ Cada liga traz **proveniência explícita**: `source_id`, `source_name`,
 entrada de perfil (`entries`) traz `profile_id`, `profile_file`, `material_id`,
 `process_id`, `purpose_id` e a marcação indicativa.
 
-Nenhum valor deste dataset foi verificado contra uma norma fechada ou tabela
-proprietária: por isso **todas** as entradas são marcadas como
+As 65 ligas sem perfil foram cadastradas nominalmente a partir de uma lista
+técnica de contexto (não normativa): não possuem alvo, patamar, taxa nem meio de
+resfriamento e trazem aviso explícito de que os valores de contexto não foram
+conferidos. Nenhum valor deste dataset foi verificado contra uma norma fechada ou
+tabela proprietária: por isso **todas** as entradas são marcadas como
 `is_indicative: true` e `requires_user_validation: true`. O campo
 `standard_ref` declara apenas a origem genérica usual dos nomes/faixas, sem
 alegar transcrição certificada. Antes de usar em produção, confirme densidade,

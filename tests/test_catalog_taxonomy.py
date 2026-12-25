@@ -45,8 +45,8 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertEqual(validate_catalog_dataset(), [])
         catalog = default_catalog()
         self.assertEqual(catalog.schema_version, CATALOG_SCHEMA_VERSION)
-        self.assertEqual(catalog.catalog_version, "2026.12-open.6")
-        self.assertEqual(catalog.material_count, 42)
+        self.assertEqual(catalog.catalog_version, "2026.12-open.7")
+        self.assertEqual(catalog.material_count, 107)
         self.assertEqual(catalog.entry_count, 88)
         self.assertTrue(catalog.title)
         self.assertIn("MIT", catalog.license)
@@ -105,7 +105,7 @@ class CatalogDatasetTests(unittest.TestCase):
 
     def test_new_metals_profiles_purposes_and_processes(self) -> None:
         catalog = default_catalog()
-        self.assertEqual(len(catalog.materials), 42)
+        self.assertEqual(len(catalog.materials), 107)
         self.assertEqual(len(catalog.entries), 88)
         self.assertEqual(len(catalog.processes), 15)
         self.assertEqual(len(catalog.purposes), 10)
@@ -196,6 +196,62 @@ class CatalogDatasetTests(unittest.TestCase):
             self.assertNotIn(process_id, process_ids)
         self.assertIn("nitretacao", process_ids)
         self.assertIn("alivio_tensoes_solda", process_ids)
+
+    def test_cited_aluminium_alloys_without_profiles(self) -> None:
+        catalog = default_catalog()
+        expected = {
+            "AA_1060", "AA_1100", "AA_1350",
+            "AA_2014", "AA_2017", "AA_2117", "AA_2124", "AA_2219", "AA_2036",
+            "AA_2011", "AA_2025", "AA_2018", "AA_2038", "AA_2218", "AA_2008",
+            "AA_2618", "AA_2090", "AA_2091",
+            "AA_3003", "AA_3004", "AA_3105",
+            "AA_5005", "AA_5050", "AA_5052", "AA_5056", "AA_5086", "AA_5154",
+            "AA_5182", "AA_5254", "AA_5454", "AA_5456", "AA_5457", "AA_5652",
+            "AA_6005", "AA_6009", "AA_6010", "AA_6053", "AA_6066", "AA_6013",
+            "AA_6070", "AA_6111", "AA_6151", "AA_6262", "AA_6463", "AA_6951",
+            "AA_7005", "AA_7001", "AA_7049", "AA_7050", "AA_7079", "AA_7178",
+            "AA_7475", "AA_7175",
+            "AA_201_0", "AA_204_0", "AA_206_0", "AA_222_0", "AA_295_0",
+            "AA_296_0", "AA_328_0", "AA_333_0", "AA_336_0", "AA_355_0",
+            "AA_356_0", "AA_Alclad_7475",
+        }
+        self.assertEqual(len(expected), 65)
+        no_profile_ids = {
+            material.id
+            for material in catalog.materials
+            if not catalog.entries_for(material_id=material.id)
+        }
+        self.assertEqual(no_profile_ids, expected)
+        for material_id in expected:
+            with self.subTest(material=material_id):
+                material = catalog.material(material_id)
+                self.assertIsNotNone(material, material_id)
+                assert material is not None
+                self.assertEqual(material.source_id, "aluminio-normas-oficiais")
+                self.assertTrue(material.is_indicative)
+                self.assertTrue(material.requires_user_validation)
+                self.assertTrue(material.safety_warnings)
+                self.assertIn("sem perfil", material.notes.lower())
+                self.assertTrue(
+                    any("sem perfil" in warning.lower() for warning in material.safety_warnings),
+                    material_id,
+                )
+                self.assertEqual(catalog.entries_for(material_id=material_id), [])
+
+        aa7050 = catalog.material("AA_7050")
+        assert aa7050 is not None
+        self.assertIn("não foi incorporado", aa7050.notes.lower())
+        self.assertNotIn("465", aa7050.notes)
+        self.assertNotIn("485", aa7050.notes)
+        alclad = catalog.material("AA_Alclad_7475")
+        assert alclad is not None
+        self.assertIn("não é liga autônoma", alclad.notes.lower())
+        # As ligas novas continuam fora do seletor guiado (sem perfis).
+        opts = guided_options(catalog)
+        self.assertNotIn(
+            "AA_7050",
+            {material.id for material in opts.materials},
+        )
 
     def test_bibliography_cites_only_books_and_standards(self) -> None:
         catalog = default_catalog()
@@ -835,7 +891,7 @@ class ProfileMetadataAndSessionTests(unittest.TestCase):
         self.assertEqual(meta["profile"]["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(meta["profile"]["source_ref"], meta["source_ref"])
         self.assertIn("taxonomy_path", meta["profile"])
-        self.assertEqual(meta["catalog_version"], "2026.12-open.6")
+        self.assertEqual(meta["catalog_version"], "2026.12-open.7")
 
         custom = Profile(
             name="Perfil custom rastreável",
@@ -879,7 +935,7 @@ class ProfileMetadataAndSessionTests(unittest.TestCase):
             self.assertEqual(meta["schema_version"], 1)
             self.assertEqual(meta["profile_id"], "sae4140_tempera_oleo")
             self.assertTrue(meta["source_ref"].startswith("data/alloys_open/catalog.json#"))
-            self.assertEqual(meta["catalog_version"], "2026.12-open.6")
+            self.assertEqual(meta["catalog_version"], "2026.12-open.7")
             self.assertEqual(meta["cycles"][0]["profile"]["profile_id"], "sae4140_tempera_oleo")
             # Cabeçalho fixo de 8 colunas do CSV não muda.
             self.assertEqual(

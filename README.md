@@ -20,9 +20,10 @@ com simulador embutido e catálogo aberto indicativo.
 - **Controle PID + SSR zero-crossing** com anti-windup, derivada na medição e
   time-proportioning; máquina de estados `IDLE → RAMP → SOAK → COOL → DONE`, `HOLD` e
   `FAULT` travado até reset manual.
-- **Catálogo aberto e taxonomia navegável**: 42 ligas, 88 perfis, 15 processos e 10
-  finalidades, com seletor guiado (`Finalidade → Processo → Liga → Perfil`), árvore com
-  busca e proveniência explícita. Dados **indicativos**: validar em norma/certificado.
+- **Catálogo aberto e taxonomia navegável**: 107 ligas (65 delas cadastradas apenas
+  como referência, sem perfil próprio), 88 perfis, 15 processos e 10 finalidades, com
+  seletor guiado (`Finalidade → Processo → Liga → Perfil`), árvore com busca e
+  proveniência explícita. Dados **indicativos**: validar em norma/certificado.
 - **Segurança e sinalização**: supervisão de sensor, runaway, sobretemperatura e
   comunicação; LEDs, baliza e buzzer com teste de bancada e watchdogs locais.
 - **Peça, CAD e escalonamento**: geometria/massa, seção crítica, importação

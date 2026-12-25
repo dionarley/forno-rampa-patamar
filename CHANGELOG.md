@@ -2,6 +2,15 @@
 
 ## [Não lançado]
 
+- Catálogo `2026.12-open.7` (107 ligas, 88 perfis, 15 processos): cadastra 65
+  ligas de alumínio citadas na página técnica de contexto (Infomet) **sem criar
+  perfis nem incorporar temperaturas**: 1XXX (3), 2XXX (15), 3XXX (3), 5XXX (12),
+  6XXX (12), 7XXX (8), fundidos 2xx.x (6), fundidos 3xx.x (5) e o produto
+  revestido Alclad 7475. Todas são indicativas, exigem validação, têm aviso de
+  que não há perfil de forno nem receita conferida e que os valores térmicos da
+  página de contexto não foram adotados. `README.md`, `docs/catalogo-mestre.md`,
+  `docs/referencias.md`, `docs/perfis.md`, `docs/recursos.md`, `docs/arquitetura.md`,
+  `data/alloys_open/README.md` e testes atualizados.
 - Catálogo `2026.12-open.6` (42 ligas, 88 perfis, 15 processos): reforça a
   pirometria do alumínio — termopar/medidor com 0,5% de precisão (~±2,7 °C em
   540 °C) é insuficiente para solubilização/envelhecimento das ligas tratáveis;

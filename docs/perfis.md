@@ -53,8 +53,9 @@ por **solubilização seguida de têmpera e envelhecimento** (natural ou artific
 precipitação e endurecem por encruamento; a AA 5083 (5XXX) tem aqui apenas o
 perfil de recozimento pleno (O). Classificação conforme **ABNT NBR 12315:2020**,
 ASM Handbook Vol. 4E e Teal Sheets. Os perfis representam 2024 (2XXX), 6061 e
-6063 (6XXX) e 7075 (7XXX); outras ligas tratáveis exigem perfil próprio pela
-composição e forma do produto.
+6063 (6XXX) e 7075 (7XXX); outras 65 ligas citadas em material técnico de
+contexto estão cadastradas no catálogo sem perfil, e qualquer liga tratável
+exige perfil próprio pela composição e forma do produto.
 
 Nas ligas de alumínio, a solubilização termina com **retirada imediata da peça e
 resfriamento em água** (o forno não executa o *quench*); o envelhecimento artificial

@@ -23,7 +23,7 @@ tempos ou taxas novas sem fonte conferida. Fontes completas em
 | **Aços especiais** | Aços ao boro, maraging, endurecimento por precipitação de cobre, aços para nitretação, aços de engrenagem e de rolamento | Têmpera e revenido, solubilização e envelhecimento, cementação, nitretação, alívio de tensões | ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels; AMS 2759/2, /3; AMS 6514/6515 | Maraging 300 com perfis de solubilização e envelhecimento; aços ao boro e demais especiais sem perfis próprios (famílias 4140/4340/52100/300M e PH cobrem parte dos casos) |
 | **Ferros fundidos** | Cinza, nodular, maleável, branco, ligado e nodular austemperado (ADI) | Alívio de tensões, recozimento, normalização, têmpera e revenido, austêmpera (ADI) | ASM Handbook Vol. 4D; Heat Treater's Guide: Irons and Steels; ASM Specialty Handbook: Cast Irons; ASTM A48/A536/A897 | FC 250 (cinza) e FCD 450 (nodular) com perfis de alívio de tensões e recozimento; maleável, branco, ligado e ADI sem perfis (austêmpera ADI exige banho de sal externo) |
 | **Superligas e ligas de níquel/cobalto** | Níquel e ligas Ni-Cu (Monel 400/K500), Ni-Fe (A286, Inconel 718), Ni-Cr-Co (Waspaloy, Nimonic), cobalto (Stellite, Haynes) | Solubilização, envelhecimento simples/duplo, recozimento, alívio de tensões, tratamento de superfície/difusão | ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (1996); ASM Specialty Handbook: Nickel, Cobalt and Their Alloys; Heat-Resistant Materials; AMS 5662/5663; AMS 5731/5732/5737; ASTM B637; AMS 4676/ASTM B865 | Inconel 718, A286, Monel 400 e Monel K-500 com perfis |
-| **Alumínio e ligas** | Ligas trabalhadas 1xxx–8xxx (AA 2024, 5083, 6061, 6063, 7075), fundidos 2xx–7xx, Al-Li e compósitos de matriz de alumínio. Tratáveis por precipitação: séries 2XXX, 6XXX, 7XXX e parte da 8XXX; não tratáveis: 1XXX, 3XXX, 4XXX e 5XXX (encruamento) | Homogeneização, recozimento, solubilização, têmpera, envelhecimento natural/artificial, alívio de tensões, nitretação | ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASM Specialty Handbook: Aluminum (1993); Teal Sheets 2025; ABNT NBR 12315:2020; ISO 209/2107; EN 573-3/515; AMS 2770R/2772H/2771F; ASTM B918/B917 | AA 2024 (2XXX), 6061 e 6063 (6XXX) e 7075 (7XXX) com perfis de solubilização e envelhecimento; AA 5083 (5XXX, não tratável) apenas com recozimento; demais 2XXX/6XXX/7XXX e 8XXX sem perfis |
+| **Alumínio e ligas** | Ligas trabalhadas 1xxx–8xxx (AA 2024, 5083, 6061, 6063, 7075), fundidos 2xx–7xx, Al-Li e compósitos de matriz de alumínio. Tratáveis por precipitação: séries 2XXX, 6XXX, 7XXX e parte da 8XXX; não tratáveis: 1XXX, 3XXX, 4XXX e 5XXX (encruamento) | Homogeneização, recozimento, solubilização, têmpera, envelhecimento natural/artificial, alívio de tensões, nitretação | ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASM Specialty Handbook: Aluminum (1993); Teal Sheets 2025; ABNT NBR 12315:2020; ISO 209/2107; EN 573-3/515; AMS 2770R/2772H/2771F; ASTM B918/B917 | AA 2024 (2XXX), 6061 e 6063 (6XXX) e 7075 (7XXX) com perfis de solubilização e envelhecimento; AA 5083 (5XXX, não tratável) apenas com recozimento; outras 65 ligas citadas em material técnico de contexto cadastradas sem perfil (1XXX, 2XXX, 3XXX, 5XXX, 6XXX, 7XXX, fundidos 2xx.x/3xx.x e Alclad 7475), sem valores térmicos |
 | **Cobre e ligas** | Cobre puro, latões, bronzes (fosforoso, alumínio, silício), cobre-níquel (90/10, 70/30), bronze alumínio-níquel e cobre-berílio (C17200) | Homogeneização, recozimento, alívio de tensões, solubilização e envelhecimento (Cu-Be, Cu-Cr, Cu-Ni-Si), estabilização | ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASM Specialty Handbook: Copper (2001); ASTM B21/B148/B171/B466; ASTM B194/B196/B197/B953; AMS 4533/4534/4535/4650/4651 | C17200, C46400, C70600, C71500 e C95800 com perfis |
 | **Titânio e ligas** | Titânio comercialmente puro, alfa, quase-alfa, alfa-beta (Ti-6Al-4V), beta e aluminetos de titânio | Alívio de tensões, recozimento, solubilização e envelhecimento, têmpera, tratamento em vácuo/atmosfera inerte | ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASTM B265/B348/B381/F136/F1472; AMS 4911/4928 | Ti-6Al-4V com perfis |
 | **Magnésio e ligas** | Ligas de magnésio trabalhadas e fundidas (Mg-Al, Mg-Zn, Mg-RE) e compósitos de matriz de magnésio | Recozimento, alívio de tensões, solubilização, envelhecimento (T4/T5/T6), tratamentos em atmosfera protetora | ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASM Specialty Handbook: Magnesium; ASTM B90/B91/B93/B94 | AZ31B (trabalhado) e AZ91D (fundido) com perfis; demais ligas e compósitos sem perfis — magnésio exige atmosfera protetora/inerte validada |
@@ -53,7 +53,7 @@ tempos ou taxas novas sem fonte conferida. Fontes completas em
 
 ## 3. Cobertura atual e lacunas
 
-O catálogo `2026.12-open.6` contém **42 ligas, 88 perfis, 15 processos e 10
+O catálogo `2026.12-open.7` contém **107 ligas, 88 perfis, 15 processos e 10
 finalidades**. Os processos com perfis no dataset são: recozimento,
 normalização, têmpera e revenimento, envelhecimento/solubilização, alívio de
 tensões, cementação em caixa, nitretação e alívio de tensões pós-solda. Os
@@ -84,14 +84,25 @@ seletor guiado nem na árvore de perfis.
   **4XXX** e **5XXX** são não tratáveis e endurecem por encruamento. Os perfis
   atuais cobrem representantes das séries 2XXX (2024), 6XXX (6061, 6063) e 7XXX
   (7075), além de recozimento da 5XXX (5083).
+- **Alumínio — 65 ligas citadas sem perfil:** cadastro nominal das ligas citadas
+  em material técnico de contexto (página da Infomet), sem criar receitas:
+  1XXX (1060, 1100, 1350), 2XXX (2014, 2017, 2117, 2124, 2219, 2036, 2011, 2025,
+  2018, 2038, 2218, 2008, 2618, 2090, 2091), 3XXX (3003, 3004, 3105), 5XXX (5005,
+  5050, 5052, 5056, 5086, 5154, 5182, 5254, 5454, 5456, 5457, 5652), 6XXX (6005,
+  6009, 6010, 6053, 6066, 6013, 6070, 6111, 6151, 6262, 6463, 6951), 7XXX (7005,
+  7001, 7049, 7050, 7079, 7178, 7475, 7175), fundidos 2xx.x (201.0, 204.0,
+  206.0, 222.0, 295.0, 296.0), fundidos 3xx.x (328.0, 333.0, 336.0, 355.0,
+  356.0) e o produto revestido Alclad 7475. Todas são indicativas, exigem
+  validação, não têm perfil e trazem aviso de que os valores térmicos da página
+  de contexto não foram conferidos nem incorporados.
 
 **Lacunas de materiais (sem perfis):** ferros fundidos maleável, branco, ligado e
 ADI; chumbo/estanho e ligas de baixo ponto de fusão; metais refratários; urânio;
 aços especiais ao boro e aços de engrenagem/rolamento sem perfil próprio; aços-
-ferramenta além de D2, H13, O1 e M2 (séries W, A, P, S e demais H/M/T); ligas de
-alumínio tratáveis além de 2024, 6061, 6063 e 7075 (por exemplo, 2014/2219,
-6082, 7050 e Al-Li 8XXX), fundidos de alumínio e compósitos de matriz de alumínio;
-compósitos de matriz metálica e materiais sinterizados ou PIM. **Lacunas de processos:**
+ferramenta além de D2, H13, O1 e M2 (séries W, A, P, S e demais H/M/T); perfis de
+alumínio para as 65 ligas cadastradas sem perfil (incluindo 2014/2219, 7050,
+7475, fundidos e Al-Li) e compósitos de matriz de alumínio; compósitos de matriz
+metálica e materiais sinterizados ou PIM. **Lacunas de processos:**
 tratamentos de difusão e revestimentos de difusão, inspeção metalográfica
 automatizada e execução automatizada de processos que exigem banho de sal ou
 câmara criogênica.
