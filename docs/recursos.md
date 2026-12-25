@@ -161,12 +161,12 @@ Voltar ao [README](../README.md).
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
   referência/escalonamento.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
-  (`schema_version = 1`, `catalog_version = 2026.12-open.2`) reúne 35 ligas, 74
+  (`schema_version = 1`, `catalog_version = 2026.12-open.3`) reúne 35 ligas, 75
   entradas de perfil, 12 processos e 10 finalidades com proveniência explícita por
   liga e/ou fonte (`source_name`, `standard_ref`, `license`,
   `nominal_density_kg_m3`, `typical_temp_range_c`, `notes`, `is_indicative`,
-  `requires_user_validation`, `safety_warnings`), incluindo a fonte
-  `fontes-metalurgia-aberta`. Todo o dataset é marcado como **indicativo** e requer
+  `requires_user_validation`, `safety_warnings`), incluindo as fontes
+  `livros-normas-metalurgia` e `aluminio-normas-oficiais` (livros, handbooks e normas). Todo o dataset é marcado como **indicativo** e requer
   validação do usuário em norma/certificado; não há acesso à rede em runtime.
   Perfis podem declarar metadados opcionais de processo (`cooling_medium`,
   `atmosphere`, `soak_rule_min_per_mm`), somente serializados quando presentes e

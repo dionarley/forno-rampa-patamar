@@ -2,7 +2,7 @@ Voltar ao [README](../README.md).
 
 # Perfis incluídos
 
-Os 74 perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
+Os 75 perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
 `schema_version = 1` continuam sendo lidos com valores padrão) e terminam em `DONE` na
 simulação headless. Metadados opcionais de processo (`cooling_medium`, `atmosphere`,
 `soak_rule_min_per_mm`) aparecem no tooltip/detalhe da árvore e no seletor guiado. São **pontos de partida**: ajuste taxas, patamares e temperaturas
@@ -48,16 +48,19 @@ conforme a norma, a seção da peça, o meio de resfriamento e o forno real. O p
 
 Nas ligas de alumínio, a solubilização termina com **retirada imediata da peça e
 resfriamento em água** (o forno não executa o *quench*); o envelhecimento artificial
-é uma segunda carga no forno.
+é uma segunda carga no forno. Faixas e tetos são indicativos e dependem da forma do
+produto e da espessura — ver [`referencias.md`](referencias.md).
 
 | Arquivo | Perfil | Rampa | Patamar | Resfriamento |
 |---|---|---|---|---|
-| `aa6061_solubilizacao.json` | AA 6061 — Solubilização (T6) | 200 °C/h até 530 °C | 120 min | retirar e resfriar em água |
+| `aa6061_solubilizacao.json` | AA 6061 — Solubilização (T6) | 200 °C/h até 530 °C | 120 min | retirar e resfriar em água fria |
 | `aa6061_envelhecimento_t6.json` | AA 6061 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C |
-| `aa7075_solubilizacao.json` | AA 7075 — Solubilização (T6) | 200 °C/h até 485 °C | 120 min | retirar e resfriar em água (não exceder ~500 °C) |
+| `aa7075_solubilizacao.json` | AA 7075 — Solubilização (T6) | 200 °C/h até 470 °C | 120 min | retirar e resfriar em água fria (faixa depende do produto; início de fusão ~477 °C) |
 | `aa7075_envelhecimento_t6.json` | AA 7075 — Envelhecimento T6 | 150 °C/h até 120 °C | 1440 min (24 h) | natural até 60 °C |
-| `aa2024_solubilizacao.json` | AA 2024 — Solubilização | 200 °C/h até 493 °C | 120 min | retirar e resfriar em água (não exceder ~500 °C) |
+| `aa2024_solubilizacao.json` | AA 2024 — Solubilização | 200 °C/h até 493 °C | 120 min | retirar e resfriar em água fria (início de fusão ~502 °C) |
 | `aa2024_envelhecimento_t6.json` | AA 2024 — Envelhecimento T6 | 150 °C/h até 190 °C | 720 min (12 h) | natural até 60 °C |
+| `aa6063_solubilizacao.json` | AA 6063 — Solubilização (T6) | 200 °C/h até 525 °C | 120 min | retirar e resfriar em água fria |
+| `aa6063_envelhecimento_t6.json` | AA 6063 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C |
 
 > ⚠️ **Segurança na têmpera e na solubilização**: óleo quente, água e peças a
 > 500–1020 °C representam risco de queimadura e incêndio. Use EPI adequado
@@ -167,8 +170,8 @@ painel Peça.
 
 ## Aços de cementação, nitretação e alívio de tensões pós-solda
 
-Perfis novos embasados em literatura didática/técnica aberta (ver
-[`referencias.md`](referencias.md)). O SAE 1020 (`sae1020_*`) é aço de cementação
+Perfis novos embasados em livros e normas (ASM Handbook, Heat Treater's Guide,
+ASM Specialty Handbooks e normas ASTM/SAE AMS) — ver [`referencias.md`](referencias.md). O SAE 1020 (`sae1020_*`) é aço de cementação
 (~0,20 % C): a têmpera direta em água só se aplica a seções muito finas ou peças já
 cementadas — para o ciclo típico, cemente em caixa, tempere e revina a 150–200 °C.
 SAE 8620 e 16MnCr5 também são aços de cementação (não de têmpera direta de núcleo);
@@ -203,7 +206,7 @@ os arquivos do 16MnCr5 usam o prefixo `din_16mncr5_*`.
 
 | Arquivo | Perfil | Rampa | Patamar | Resfriamento |
 |---|---|---|---|---|
-| `aa6063_envelhecimento_t6.json` | AA 6063 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C (após solubilização e resfriamento em água) |
+| `aa6063_envelhecimento_t6.json` | AA 6063 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C (após solubilização a ~525 °C e resfriamento em água) |
 | `c17200_solubilizacao.json` | C17200 (Cu-Be) — Solubilização | 200 °C/h até 785 °C | 60 min | retirar e resfriar em água (forno aguarda 60 °C) |
 | `c17200_envelhecimento.json` | C17200 (Cu-Be) — Envelhecimento | 150 °C/h até 315 °C | 180 min (3 h) | natural até 80 °C |
 

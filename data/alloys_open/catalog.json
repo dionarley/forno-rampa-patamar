@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": "2026.12-open.2",
+  "catalog_version": "2026.12-open.3",
   "title": "Catálogo aberto indicativo de ligas e processos de tratamento térmico",
   "description": "Dataset local, sem rede em tempo de execução, com ligas, processos/finalidades e mapeamento para os perfis JSON do repositório. Todos os valores são indicativos e exigem validação do usuário; não há receitas certificadas.",
   "license": "MIT (estrutura e metadados do projeto); dados numéricos indicativos",
@@ -9,15 +9,22 @@
     {
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos"
     },
     {
-      "source_id": "fontes-metalurgia-aberta",
-      "source_name": "Apostilas e manuais de tratamento térmico e metalurgia (e-Tec/IFPA, SENAI Mecânica vol. 12, Telecurso 2000, notas UFPR/MMAT-6, manual alemão 43ª ed., ASME VIII Div. 1 comentado)",
-      "standard_ref": "Faixas típicas de literatura técnica/didática: tabelas ASME VIII Div. 1 (1992), AWS/BS citadas; confirmar a norma vigente e a especificação do material",
-      "license": "Referências citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente",
-      "notes": "Temperaturas, taxas, meios e tempos são faixas típicas para pré-visualização; não substituem norma, certificado de material ou julgamento de engenheiro responsável."
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Faixas típicas indicativas extraídas/parafraseadas de livros e normas: ASM Handbook Vol. 4A/4D/4E/4F; Heat Treater's Guide (Irons and Steels; Nonferrous Alloys); ASM Specialty Handbooks; ASTM/SAE AMS/ISO/EN/ABNT/ASME/AWS aplicáveis ao produto e ao processo. Confirmar edição vigente, norma do produto e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "notes": "Temperaturas, taxas, meios e tempos são faixas típicas de livros e normas para pré-visualização; não substituem norma, certificado de material ou julgamento de engenheiro responsável."
+    },
+    {
+      "source_id": "aluminio-normas-oficiais",
+      "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
+      "notes": "Usado para conferir densidades nominais, faixas típicas de solubilização/envelhecimento e limites de segurança do alumínio. O perfil define alvo e patamar; a forma do produto (laminado, extrudado, forjado, fundido) e a espessura determinam a receita aplicável."
     }
   ],
   "processes": [
@@ -119,7 +126,7 @@
       "notes": "Nitretação gasosa (amônia) ou em sal a 500–575 °C: camada típica 0,015–0,9 mm, dureza ~70 HRC; exige aços com Al/Cr/Mo/Ti/Nb (ex.: 4140); inox austenítico não é indicado. Amônia é tóxica/inflamável: exaustão/queimador, detecção e EPI; validar com fornecedor.",
       "is_indicative": true,
       "requires_user_validation": true,
-      "source_id": "fontes-metalurgia-aberta"
+      "source_id": "livros-normas-metalurgia"
     },
     {
       "id": "carbonitretacao",
@@ -128,7 +135,7 @@
       "notes": "Carbonitretação gasosa/sal 700–900 °C (endurecimento superficial de aços baixo carbono/liga): atmosfera e tempos dependem do equipamento e do fornecedor. Sem perfis indicativos neste dataset; requer validação e controle de gases/efluentes.",
       "is_indicative": true,
       "requires_user_validation": true,
-      "source_id": "fontes-metalurgia-aberta"
+      "source_id": "livros-normas-metalurgia"
     },
     {
       "id": "boretacao",
@@ -137,7 +144,7 @@
       "notes": "Boretação em pó/sal/gás a 700–1000 °C por 1–12 h: camada de boretos de alta dureza e resistência ao desgaste. Sem perfis indicativos neste dataset; pós/gases e segurança exigem validação específica.",
       "is_indicative": true,
       "requires_user_validation": true,
-      "source_id": "fontes-metalurgia-aberta"
+      "source_id": "livros-normas-metalurgia"
     },
     {
       "id": "alivio_tensoes_solda",
@@ -149,7 +156,7 @@
       "notes": "PWHT de aços-carbono P1 (ASME VIII Div. 1/AWS): patamar mínimo ~595 °C, 1 h por 25,4 mm (mín. 15 min); taxas máximas de aquecimento/resfriamento caem com a espessura (≤25,4 mm: 220/275 °C/h; >101,6 mm: 55 °C/h); controlar a partir de ≤427 °C e limitar ΔT entre termopares (≤139 °C em rampa, ≤83 °C no patamar; espaçamento ≤4,6 m). Confirmar na norma vigente e na espessura real.",
       "is_indicative": true,
       "requires_user_validation": true,
-      "source_id": "fontes-metalurgia-aberta"
+      "source_id": "livros-normas-metalurgia"
     },
     {
       "id": "martempera",
@@ -158,7 +165,7 @@
       "notes": "Martêmpera: resfriamento interrompido logo acima da temperatura Mi (banho de sal/óleo quente), equalização e transformação martensítica com menor risco de trinca. Requer banho externo e controle de tempo; sem perfis indicativos neste dataset.",
       "is_indicative": true,
       "requires_user_validation": true,
-      "source_id": "fontes-metalurgia-aberta"
+      "source_id": "livros-normas-metalurgia"
     }
   ],
   "purposes": [
@@ -215,22 +222,23 @@
         "AlCu4Mg1"
       ],
       "application_group": "aero_aluminum",
-      "source_id": "repo-profiles-indicative",
-      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
-      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "source_id": "aluminio-normas-oficiais",
+      "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2780.0,
       "typical_temp_range_c": [
         20.0,
         500.0
       ],
-      "notes": "Liga aeronáutica de alumínio-cobre; solubilização e envelhecimento T3/T6/T8. Proveniência indicativa; requer validação do usuário.",
+      "notes": "Al-Cu-Mg aeronáutico (UNS A92024; EN AW-2024). Densidade 2,78 g/cm³ (Teal Sheets 2025). Solubilização indicativa ~493–495 °C; têmpera em água fria; envelhecimento T6 ~190 °C/12 h ou natural T4 ~96 h. Confirmar forma do produto, espessura e tempo de patamar em AMS 2770R/B918.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
-        "Não exceder a faixa de solubilização da liga; confirmar composição e têmpera.",
+        "Não exceder a faixa de solubilização (~493–495 °C; início de fusão ~502 °C); confirmar composição e têmpera.",
+        "Retirar imediatamente ao fim do patamar e resfriar em água fria; atraso de têmpera compromete T3/T4/T6/T8.",
         "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
-        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,78 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
       ]
     },
     {
@@ -243,22 +251,23 @@
         "5083"
       ],
       "application_group": "naval",
-      "source_id": "repo-profiles-indicative",
-      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
-      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "source_id": "aluminio-normas-oficiais",
+      "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2660.0,
       "typical_temp_range_c": [
         20.0,
         550.0
       ],
-      "notes": "Alumínio-magnésio marítimo; temperos H116/H321 típicos de uso naval. Proveniência indicativa; requer validação do usuário.",
+      "notes": "Al-Mg marítimo não endurecível por precipitação (UNS A95083; EN AW-5083). Densidade 2,66 g/cm³ (Teal Sheets 2025). Recozimento pleno ~343–345 °C; H116/H321 são estados mecânicos/estabilizados, não obtidos por solubilização. Confirmar ASTM B928/B209.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
-        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos.",
+        "Liga não endurecível por precipitação: não usar ciclos T6; o recozimento pleno (~345 °C) produz o tempero O.",
+        "Confirmar compatibilidade metalúrgica (corrosão sob tensão/sensibilização) antes de ciclos longos; H116/H321 não são recuperados por recozimento.",
         "Usar corte físico independente; não confiar apenas no software.",
-        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,66 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
       ]
     },
     {
@@ -271,22 +280,23 @@
         "6061"
       ],
       "application_group": "aero_aluminum",
-      "source_id": "repo-profiles-indicative",
-      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
-      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "source_id": "aluminio-normas-oficiais",
+      "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2700.0,
       "typical_temp_range_c": [
         20.0,
         580.0
       ],
-      "notes": "Alumínio-magnésio-silício; solubilização e envelhecimento T6. Proveniência indicativa; requer validação do usuário.",
+      "notes": "Al-Mg-Si estrutural/aeronáutico (UNS A96061; EN AW-6061). Densidade 2,70 g/cm³ (Teal Sheets 2025). Solubilização ~516–545 °C (produto nu; clad 516–538 °C; forjados 516–543 °C); têmpera em água; envelhecimento T6 ~171–182 °C por 7,5–8,5 h. Confirmar AMS 2770R/B918 e produto.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
-        "Não exceder a faixa de solubilização da liga; confirmar composição e têmpera.",
+        "Não exceder a faixa de solubilização (produto nu ~516–545 °C; clad 516–538 °C; forjado 516–543 °C); confirmar forma e têmpera.",
+        "Retirar imediatamente ao fim do patamar e resfriar rapidamente em água fria.",
         "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
-        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,70 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
       ]
     },
     {
@@ -299,22 +309,23 @@
         "7075"
       ],
       "application_group": "aero_aluminum",
-      "source_id": "repo-profiles-indicative",
-      "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
-      "license": "MIT (metadados do projeto); valores numéricos indicativos",
+      "source_id": "aluminio-normas-oficiais",
+      "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2810.0,
       "typical_temp_range_c": [
         20.0,
         480.0
       ],
-      "notes": "Alumínio-zinco de alta resistência; envelhecimento T6. Proveniência indicativa; requer validação do usuário.",
+      "notes": "Al-Zn-Mg-Cu de alta resistência (UNS A97075; EN AW-7075). Densidade 2,81 g/cm³ (Teal Sheets 2025). Solubilização depende do produto: laminado 460–499 °C (chapa fina 488–499 °C), extrudado 460–471 °C, forjado 460–477 °C; têmpera em água fria; T6 110–127 °C por ≥22 h. Início de fusão ~477 °C.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
-        "Não exceder a faixa de solubilização da liga; confirmar composição e têmpera.",
+        "Não exceder a faixa do produto (laminado 460–499 °C; chapa fina 488–499 °C; extrudado 460–471 °C; forjado 460–477 °C). Início de fusão ~477 °C: sobretemperatura pode causar fusão de contorno de grão irreversível.",
+        "Retirar imediatamente ao fim do patamar e resfriar em água fria; envelhecer em seguida (T6: 110–127 °C por ≥22 h).",
         "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
-        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,81 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
       ]
     },
     {
@@ -329,7 +340,7 @@
       "application_group": "aero_superalloy",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7940.0,
       "typical_temp_range_c": [
@@ -357,7 +368,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 8410.0,
       "typical_temp_range_c": [
@@ -384,7 +395,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 8940.0,
       "typical_temp_range_c": [
@@ -411,7 +422,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 8940.0,
       "typical_temp_range_c": [
@@ -438,7 +449,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7640.0,
       "typical_temp_range_c": [
@@ -466,7 +477,7 @@
       "application_group": "tool",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7700.0,
       "typical_temp_range_c": [
@@ -494,7 +505,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7800.0,
       "typical_temp_range_c": [
@@ -522,7 +533,7 @@
       "application_group": "tool",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7800.0,
       "typical_temp_range_c": [
@@ -548,7 +559,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7870.0,
       "typical_temp_range_c": [
@@ -574,7 +585,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7870.0,
       "typical_temp_range_c": [
@@ -602,7 +613,7 @@
       "application_group": "aero_superalloy",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 8190.0,
       "typical_temp_range_c": [
@@ -629,7 +640,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 8800.0,
       "typical_temp_range_c": [
@@ -657,7 +668,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 8440.0,
       "typical_temp_range_c": [
@@ -685,7 +696,7 @@
       "application_group": "tool",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7810.0,
       "typical_temp_range_c": [
@@ -713,7 +724,7 @@
       "application_group": "aero_steel",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7800.0,
       "typical_temp_range_c": [
@@ -741,7 +752,7 @@
       "application_group": "aero_steel",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7800.0,
       "typical_temp_range_c": [
@@ -769,7 +780,7 @@
       "application_group": "industrial",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
@@ -798,7 +809,7 @@
       "application_group": "industrial",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
@@ -827,7 +838,7 @@
       "application_group": "industrial",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
@@ -855,7 +866,7 @@
       "application_group": "industrial",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
@@ -883,7 +894,7 @@
       "application_group": "industrial",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
@@ -912,7 +923,7 @@
       "application_group": "industrial",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7810.0,
       "typical_temp_range_c": [
@@ -939,7 +950,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 8000.0,
       "typical_temp_range_c": [
@@ -966,7 +977,7 @@
       "application_group": "aero_steel",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
@@ -994,7 +1005,7 @@
       "application_group": "naval",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 7800.0,
       "typical_temp_range_c": [
@@ -1022,7 +1033,7 @@
       "application_group": "aero_titanium",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
-      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta",
+      "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
       "license": "MIT (metadados do projeto); valores numéricos indicativos",
       "nominal_density_kg_m3": 4430.0,
       "typical_temp_range_c": [
@@ -1049,10 +1060,10 @@
         "AISI 8620"
       ],
       "application_group": "industrial",
-      "source_id": "fontes-metalurgia-aberta",
-      "source_name": "Apostilas e manuais de tratamento térmico e metalurgia (e-Tec/IFPA, SENAI Mecânica vol. 12, Telecurso 2000, notas UFPR/MMAT-6, manual alemão 43ª ed., ASME VIII Div. 1 comentado)",
-      "standard_ref": "Faixas típicas de literatura técnica/didática: tabelas ASME VIII Div. 1 (1992), AWS/BS citadas; confirmar a norma vigente e a especificação do material",
-      "license": "Referências citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Aço de cementação Ni-Cr-Mo (SAE/AISI 8620 / UNS G86200): ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASTM A29/A322 e certificado do material; SAE AMS 2759/1 conforme aplicação.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
         20.0,
@@ -1078,10 +1089,10 @@
         "AISI 8640"
       ],
       "application_group": "industrial",
-      "source_id": "fontes-metalurgia-aberta",
-      "source_name": "Apostilas e manuais de tratamento térmico e metalurgia (e-Tec/IFPA, SENAI Mecânica vol. 12, Telecurso 2000, notas UFPR/MMAT-6, manual alemão 43ª ed., ASME VIII Div. 1 comentado)",
-      "standard_ref": "Faixas típicas de literatura técnica/didática: tabelas ASME VIII Div. 1 (1992), AWS/BS citadas; confirmar a norma vigente e a especificação do material",
-      "license": "Referências citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Aço-liga Ni-Cr-Mo (SAE/AISI 8640 / UNS G86400): ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASTM A29/A322 e certificado do material; SAE AMS 2759/1 conforme aplicação.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
         20.0,
@@ -1105,16 +1116,16 @@
         "1.7131"
       ],
       "application_group": "industrial",
-      "source_id": "fontes-metalurgia-aberta",
-      "source_name": "Apostilas e manuais de tratamento térmico e metalurgia (e-Tec/IFPA, SENAI Mecânica vol. 12, Telecurso 2000, notas UFPR/MMAT-6, manual alemão 43ª ed., ASME VIII Div. 1 comentado)",
-      "standard_ref": "Faixas típicas de literatura técnica/didática: tabelas ASME VIII Div. 1 (1992), AWS/BS citadas; confirmar a norma vigente e a especificação do material",
-      "license": "Referências citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Aço de cementação Cr-Mn (DIN 1.7131 / EN 10084): ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); EN 10084 e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
       "nominal_density_kg_m3": 7850.0,
       "typical_temp_range_c": [
         20.0,
         1000.0
       ],
-      "notes": "Aço de cementação Cr-Mn (DIN 1.7131): cementação 830–980 °C, têmpera em óleo 780–820 °C, revenido 150–200 °C (manual alemão, 43ª ed.). Proveniência indicativa; requer validação do usuário.",
+      "notes": "Aço de cementação Cr-Mn (DIN 1.7131): cementação 830–980 °C, têmpera em óleo 780–820 °C, revenido 150–200 °C (Heat Treater's Guide: Irons and Steels / ASM Handbook Vol. 4D). Proveniência indicativa; requer validação do usuário.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
@@ -1134,22 +1145,23 @@
         "AlMgSi0.5"
       ],
       "application_group": "aluminio_geral",
-      "source_id": "fontes-metalurgia-aberta",
-      "source_name": "Apostilas e manuais de tratamento térmico e metalurgia (e-Tec/IFPA, SENAI Mecânica vol. 12, Telecurso 2000, notas UFPR/MMAT-6, manual alemão 43ª ed., ASME VIII Div. 1 comentado)",
-      "standard_ref": "Faixas típicas de literatura técnica/didática: tabelas ASME VIII Div. 1 (1992), AWS/BS citadas; confirmar a norma vigente e a especificação do material",
-      "license": "Referências citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente",
+      "source_id": "aluminio-normas-oficiais",
+      "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
+      "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
+      "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "nominal_density_kg_m3": 2700.0,
       "typical_temp_range_c": [
         20.0,
         580.0
       ],
-      "notes": "Liga de alumínio-magnésio-silício para extrusão/perfis (AlMgSi0.5): solubilização e envelhecimento artificial T6 (~175 °C, 8 h). Proveniência indicativa; requer validação do usuário.",
+      "notes": "Al-Mg-Si de extrusão/uso geral (UNS A96063; EN AW-6063). Densidade 2,70 g/cm³ (Teal Sheets 2025). T6: solubilização ~520–530 °C + têmpera em água + envelhecimento ~175 °C/8 h. Confirmar AMS 2770R/B221, espessura e condição do produto.",
       "is_indicative": true,
       "requires_user_validation": true,
       "safety_warnings": [
-        "Não exceder a faixa de solubilização da liga; confirmar composição e têmpera com o fabricante.",
+        "Não exceder a faixa de solubilização (~520–530 °C); confirmar temperatura e tempo com o fabricante/espessura.",
+        "Retirar imediatamente ao fim do patamar e resfriar rapidamente em água fria antes do envelhecimento.",
         "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
-        "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,70 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
       ]
     },
     {
@@ -1163,10 +1175,10 @@
         "CuBe"
       ],
       "application_group": "cobre_berilio",
-      "source_id": "fontes-metalurgia-aberta",
-      "source_name": "Apostilas e manuais de tratamento térmico e metalurgia (e-Tec/IFPA, SENAI Mecânica vol. 12, Telecurso 2000, notas UFPR/MMAT-6, manual alemão 43ª ed., ASME VIII Div. 1 comentado)",
-      "standard_ref": "Faixas típicas de literatura técnica/didática: tabelas ASME VIII Div. 1 (1992), AWS/BS citadas; confirmar a norma vigente e a especificação do material",
-      "license": "Referências citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Cobre-berílio C17200 (UNS C17200 / CuBe2): ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASTM B194/B196/B197/B953; SAE AMS 4533/4534/4535/4650/4651 conforme o produto.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
       "nominal_density_kg_m3": 8250.0,
       "typical_temp_range_c": [
         20.0,
@@ -1194,7 +1206,7 @@
       "source_id": "repo-profiles-indicative",
       "is_indicative": true,
       "requires_user_validation": true,
-      "notes": "Perfil 'aa2024_envelhecimento_t6.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+      "notes": "Envelhecimento T6 indicativo de AA 2024 a 190 °C/12 h, após solubilização e têmpera em água; confirmar em AMS 2770R/B918."
     },
     {
       "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa2024_solubilizacao",
@@ -1207,7 +1219,7 @@
       "source_id": "repo-profiles-indicative",
       "is_indicative": true,
       "requires_user_validation": true,
-      "notes": "Perfil 'aa2024_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+      "notes": "Solubilização indicativa revisada (ASM Handbook Vol. 4E / Heat Treater's Guide: Nonferrous Alloys; AMS 2770R/B918); alvo 493 °C/2 h, retirar e resfriar em água. Confirmar faixa do produto e espessura."
     },
     {
       "entry_id": "recozimento/estrutural_leve/aa5083_recozimento",
@@ -1233,7 +1245,7 @@
       "source_id": "repo-profiles-indicative",
       "is_indicative": true,
       "requires_user_validation": true,
-      "notes": "Perfil 'aa6061_envelhecimento_t6.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+      "notes": "Envelhecimento T6 indicativo de AA 6061 (Heat Treater's Guide: Nonferrous Alloys / ASM Handbook Vol. 4E: 171–182 °C por 7,5–8,5 h; alvo 175 °C/8 h), após solubilização e têmpera em água."
     },
     {
       "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa6061_solubilizacao",
@@ -1246,7 +1258,7 @@
       "source_id": "repo-profiles-indicative",
       "is_indicative": true,
       "requires_user_validation": true,
-      "notes": "Perfil 'aa6061_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+      "notes": "Solubilização indicativa revisada (Heat Treater's Guide: Nonferrous Alloys / ASM Handbook Vol. 4E: 516–545 °C em produto nu; clad 516–538 °C; forjado 516–543 °C); alvo 530 °C/2 h, resfriar em água fria. Confirmar produto e espessura."
     },
     {
       "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa7075_envelhecimento_t6",
@@ -1259,7 +1271,7 @@
       "source_id": "repo-profiles-indicative",
       "is_indicative": true,
       "requires_user_validation": true,
-      "notes": "Perfil 'aa7075_envelhecimento_t6.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+      "notes": "Envelhecimento T6 indicativo de AA 7075 (Heat Treater's Guide: Nonferrous Alloys / ASM Handbook Vol. 4E: 110–127 °C por ≥22 h; alvo 120 °C/24 h), após solubilização e têmpera em água fria."
     },
     {
       "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa7075_solubilizacao",
@@ -1272,7 +1284,7 @@
       "source_id": "repo-profiles-indicative",
       "is_indicative": true,
       "requires_user_validation": true,
-      "notes": "Perfil 'aa7075_solubilizacao.json' do repositório classificado de forma indicativa em envelhecimento_solubilizacao/estrutural_leve."
+      "notes": "Perfil revisado: alvo conservador 470 °C (faixa ASM/AMS depende do produto: laminado 460–499 °C, chapa fina 488–499 °C, extrudado 460–471 °C, forjado 460–477 °C); início de fusão ~477 °C. Confirmar forma do produto antes de usar."
     },
     {
       "entry_id": "envelhecimento_solubilizacao/resistencia_quente/alloy_a286_envelhecimento_718",
@@ -1984,7 +1996,7 @@
       "process_id": "cementacao_caixa",
       "purpose_id": "desgaste_eixos",
       "profile_name": "SAE 8620 — Cementação em caixa",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Cementação em caixa de SAE 8620 a 925 °C/8 h (indicativo; confirmar camada por metalografia) seguida de têmpera em óleo e revenido 150–200 °C."
@@ -1997,7 +2009,7 @@
       "process_id": "tempera_revenimento",
       "purpose_id": "desgaste_eixos",
       "profile_name": "SAE 8620 — Têmpera (óleo)",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Reaquecimento e têmpera em óleo de SAE 8620 cementado (pré-aquecimento 650 °C, austenitização 850 °C); seguir revenido 150–200 °C."
@@ -2010,7 +2022,7 @@
       "process_id": "tempera_revenimento",
       "purpose_id": "desgaste_eixos",
       "profile_name": "SAE 8620 — Revenido 180 °C",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Revenido de SAE 8620 cementado/temperado a 180 °C/2 h; faixa típica 150–200 °C."
@@ -2023,7 +2035,7 @@
       "process_id": "tempera_revenimento",
       "purpose_id": "desgaste_eixos",
       "profile_name": "SAE 8640 — Têmpera (óleo)",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Têmpera em óleo de SAE 8640 (austenitização 840 °C); seguir revenido 450–600 °C."
@@ -2036,7 +2048,7 @@
       "process_id": "tempera_revenimento",
       "purpose_id": "desgaste_eixos",
       "profile_name": "SAE 8640 — Revenido 550 °C",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Revenido de SAE 8640 a 550 °C/2 h para tenacidade (faixa 450–600 °C)."
@@ -2049,7 +2061,7 @@
       "process_id": "nitretacao",
       "purpose_id": "endurecimento_superficial",
       "profile_name": "SAE 4140 — Nitretação gasosa (510 °C)",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Nitretação gasosa indicativa de SAE 4140 a 510 °C/30 h: camada 0,015–0,9 mm (~70 HRC); amônia exige exaustão/queimador e validação."
@@ -2062,7 +2074,7 @@
       "process_id": "alivio_tensoes_solda",
       "purpose_id": "juntas_soldadas",
       "profile_name": "SAE 1020 — Alívio de tensões pós-solda (PWHT P1)",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "PWHT P1 indicativo (ASME VIII Div. 1/AWS): 595 °C, 1 h/25,4 mm, taxas 220/275 °C/h até 25,4 mm e controle de ΔT entre termopares; validar espessura/norma."
@@ -2075,10 +2087,23 @@
       "process_id": "envelhecimento_solubilizacao",
       "purpose_id": "estrutural_leve",
       "profile_name": "AA 6063 — Envelhecimento T6",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "aluminio-normas-oficiais",
       "is_indicative": true,
       "requires_user_validation": true,
-      "notes": "Envelhecimento T6 de AA 6063 a 175 °C/8 h (após solubilização e resfriamento em água)."
+      "notes": "Envelhecimento T6 de AA 6063 a 175 °C/8 h, após solubilização (~520–530 °C) e resfriamento em água; confirmar com o fabricante e a espessura."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/aa6063_solubilizacao",
+      "profile_id": "aa6063_solubilizacao",
+      "profile_file": "aa6063_solubilizacao.json",
+      "material_id": "AA_6063",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AA 6063 — Solubilização (T6)",
+      "source_id": "aluminio-normas-oficiais",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Solubilização indicativa de AA 6063 a 525 °C/2 h, seguida de têmpera em água fria; completar com o perfil de envelhecimento T6. Confirmar faixa/espessura em AMS 2770R e norma do produto."
     },
     {
       "entry_id": "envelhecimento_solubilizacao/molas_contatos/c17200_solubilizacao",
@@ -2088,7 +2113,7 @@
       "process_id": "envelhecimento_solubilizacao",
       "purpose_id": "molas_contatos",
       "profile_name": "C17200 (Cu-Be) — Solubilização",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Solubilização de cobre-berílio C17200 a 785 °C/1 h com resfriamento em água; poeira/fumos de berílio são tóxicos."
@@ -2101,7 +2126,7 @@
       "process_id": "envelhecimento_solubilizacao",
       "purpose_id": "molas_contatos",
       "profile_name": "C17200 (Cu-Be) — Envelhecimento",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Envelhecimento de C17200 a 315 °C/3 h (faixa típica 300–510 °C, 2–5 h); poeira/fumos de berílio são tóxicos."
@@ -2114,10 +2139,10 @@
       "process_id": "cementacao_caixa",
       "purpose_id": "desgaste_eixos",
       "profile_name": "16MnCr5 — Cementação em caixa",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
-      "notes": "Cementação em caixa de 16MnCr5 a 900 °C/8 h (faixa 830–980 °C; manual alemão 43ª ed.) seguida de têmpera em óleo 780–820 °C e revenido 150–200 °C."
+      "notes": "Cementação em caixa de 16MnCr5 a 900 °C/8 h (faixa 830–980 °C; Heat Treater's Guide: Irons and Steels / ASM Handbook Vol. 4D) seguida de têmpera em óleo 780–820 °C e revenido 150–200 °C."
     },
     {
       "entry_id": "tempera_revenimento/desgaste_eixos/din_16mncr5_tempera_oleo",
@@ -2127,7 +2152,7 @@
       "process_id": "tempera_revenimento",
       "purpose_id": "desgaste_eixos",
       "profile_name": "16MnCr5 — Têmpera (óleo)",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Reaquecimento e têmpera em óleo de 16MnCr5 cementado (austenitização 800 °C); seguir revenido 150–200 °C."
@@ -2140,7 +2165,7 @@
       "process_id": "tempera_revenimento",
       "purpose_id": "desgaste_eixos",
       "profile_name": "16MnCr5 — Revenido 180 °C",
-      "source_id": "fontes-metalurgia-aberta",
+      "source_id": "livros-normas-metalurgia",
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Revenido de 16MnCr5 cementado/temperado a 180 °C/2 h (faixa 150–200 °C)."

@@ -1014,6 +1014,8 @@ class CarburizingUiTests(unittest.TestCase):
         self.assertFalse(w.worker._engine.box_seal_ack)
 
         # Aceitar: restaura estado SOAK, acumulado e integral sem religar sozinho antes.
+        # Desacelera o passo simulado para conferir o PID restaurado sem corrida com o worker.
+        w.worker.set_time_scale(1e-9)
         w._confirm = lambda *a, **k: True
         w._pending_resume = (snap, "resume")
         w._continue_pending_resume()
@@ -1021,6 +1023,7 @@ class CarburizingUiTests(unittest.TestCase):
         self.assertTrue(w.worker._engine.box_seal_ack)
         self.assertGreaterEqual(w.worker._engine.runner.soak_accum_s, 7.0)
         self.assertAlmostEqual(w.worker._engine.pid.integral, snap["pid_integral"], places=9)
+        w.worker.set_time_scale(1.0)
         w.abort_btn.click()
         self.assertTrue(self._wait(lambda: w._current_state == "IDLE", 5.0), w._current_state)
 

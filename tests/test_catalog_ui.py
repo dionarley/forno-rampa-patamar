@@ -167,13 +167,13 @@ class CatalogUiTests(unittest.TestCase):
         tree = w.catalog_tree
         g = w.guided_profile_selector
 
-        # Árvore de três níveis: 8 processos com finalidade/perfis + 74 folhas.
+        # Árvore de três níveis: 8 processos com finalidade/perfis + 75 folhas.
         self.assertEqual(tree.tree.topLevelItemCount(), 8)
-        self.assertEqual(len(tree._leaf_items), 74)
-        self.assertEqual(tree.visible_leaf_count(), 74)
+        self.assertEqual(len(tree._leaf_items), 75)
+        self.assertEqual(tree.visible_leaf_count(), 75)
         self.assertEqual(tree.tree.columnCount(), 2)
-        self.assertIn("74 perfil(is)", tree.status_label.text())
-        self.assertIn("2026.12-open.2", tree.status_label.text())
+        self.assertIn("75 perfil(is)", tree.status_label.text())
+        self.assertIn("2026.12-open.3", tree.status_label.text())
         first_process = tree.tree.topLevelItem(0)
         self.assertGreaterEqual(first_process.childCount(), 1)
         self.assertGreaterEqual(first_process.child(0).childCount(), 1)
@@ -183,7 +183,7 @@ class CatalogUiTests(unittest.TestCase):
         tree.search_edit.setText("inconel")
         self.app.processEvents()
         self.assertEqual(tree.visible_leaf_count(), 2)
-        self.assertIn("2 de 74", tree.status_label.text())
+        self.assertIn("2 de 75", tree.status_label.text())
         visible_roots = [
             tree.tree.topLevelItem(i).text(0)
             for i in range(tree.tree.topLevelItemCount())
@@ -199,7 +199,7 @@ class CatalogUiTests(unittest.TestCase):
         self.assertIn("Nenhum perfil", tree.status_label.text())
         tree.search_edit.setText("")
         self.app.processEvents()
-        self.assertEqual(tree.visible_leaf_count(), 74)
+        self.assertEqual(tree.visible_leaf_count(), 75)
 
         # Duplo clique carrega o perfil (sem forçar escalonamento) e sincroniza o wizard.
         target_file = "aa6061_envelhecimento_t6.json"
@@ -246,7 +246,7 @@ class CatalogUiTests(unittest.TestCase):
     def test_overview_provenance_badge_and_safety_warnings(self) -> None:
         w = self.window
         badge = w.overview_provenance_badge.text()
-        self.assertIn("2026.12-open.2", badge)
+        self.assertIn("2026.12-open.3", badge)
         self.assertIn("MIT", badge)
         self.assertIn("AA 2024", badge)
         self.assertIn("indicativo", badge)
@@ -284,7 +284,7 @@ class CatalogUiTests(unittest.TestCase):
         leaf = tree._leaf_info["sae4140_tempera_oleo_eixo_escalonado.json"]
         self.assertEqual(leaf.compatibility.severity, SEVERITY_INCOMPATIBLE)
         self.assertIn("t_max_hardware", leaf.compatibility.flags)
-        self.assertEqual(tree.visible_leaf_count(), 74)
+        self.assertEqual(tree.visible_leaf_count(), 75)
         self.assertFalse(tree._leaf_items["sae4140_tempera_oleo_eixo_escalonado.json"].isHidden())
         info = w.guided_profile_selector.info_label.text()
         self.assertIn("Peça atual", info)
@@ -354,7 +354,7 @@ class CatalogUiTests(unittest.TestCase):
         )
         metadata = {
             "taxonomy_path": "Têmpera e revenimento > Resistência ao desgaste / eixos > SAE 4140 (SAE_4140)",
-            "catalog_version": "2026.12-open.2",
+            "catalog_version": "2026.12-open.3",
             "data_source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
             "cooling_medium": "oleo",
             "atmosphere": "ar",
@@ -429,7 +429,7 @@ class CatalogUiTests(unittest.TestCase):
         )
         self.assertEqual(meta["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(meta["source_ref"], expected_ref)
-        self.assertEqual(meta["catalog_version"], "2026.12-open.2")
+        self.assertEqual(meta["catalog_version"], "2026.12-open.3")
         cycle = meta["cycles"][0]
         self.assertEqual(cycle["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(cycle["source_ref"], expected_ref)

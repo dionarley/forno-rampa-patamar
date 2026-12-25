@@ -1,62 +1,186 @@
-# Referências e origem dos dados indicativos
+# Referências, livros e normas
 
 Voltar ao [README](../README.md).
 
 Este projeto **não distribui nem certifica receitas de tratamento térmico**. Os
 perfis de `profiles/` e o catálogo `data/alloys_open/catalog.json` são pontos de
 partida indicativos (`is_indicative: true`, `requires_user_validation: true`), com
-valores típicos de literatura aberta/didática e das normas citadas de forma genérica
-em `standard_ref`. Antes de operar, confirme o material, a espessura, o meio de
-resfriamento e a receita na norma vigente (ASTM/ISO/AMS/ASME/AWS), no certificado
-do material ou no fabricante.
+valores típicos de **livros, handbooks e normas**. A bibliografia do projeto é
+restrita a obras de referência e normas técnicas. Antes de operar, confirme o material, a espessura, o meio de resfriamento e a receita na norma
+vigente (ASTM/ISO/AMS/ASME/AWS), no certificado do material ou no fabricante.
+
+A lista mestra de famílias de materiais e processos cobertos pelas obras de
+referência está em [`catalogo-mestre.md`](catalogo-mestre.md).
 
 ## Fontes do catálogo
 
 | `source_id` | Fonte declarada | Uso no dataset |
 |---|---|---|
-| `repo-profiles-indicative` | Perfis de tratamento térmico do próprio repositório | Classificação inicial de ligas, processos, finalidades e perfis já existentes; nomes SAE/AISI/AA/UNS e faixas usuais de literatura aberta. |
-| `fontes-metalurgia-aberta` | Apostilas e manuais de metalurgia/tratamento térmico: e-Tec/IFPA, SENAI Mecânica vol. 12, Telecurso 2000, notas UFPR/MMAT-6, manual alemão (43ª ed.) e ASME VIII Div. 1 (1992) comentado, com remissões AWS/BS | Faixas típicas de cementação de aços (SAE 8620, 16MnCr5), têmpera e revenido (SAE 8640), nitretação gasosa, alívio de tensões pós-solda (PWHT), envelhecimento de AA 6063 e solubilização/envelhecimento de Cu-Be (C17200). |
+| `repo-profiles-indicative` | Perfis de tratamento térmico do próprio repositório | Classificação inicial de ligas, processos, finalidades e perfis já existentes; nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook, Heat Treater's Guide e ASM Specialty Handbooks. |
+| `livros-normas-metalurgia` | **ASM Handbook Vol. 4 (1991) e Vol. 4A–4F**; **Heat Treater's Guide: Practices and Procedures for Irons and Steels** (Chandler, 2. ed., 1995) e **for Nonferrous Alloys** (Chandler, 1996); **ASM Specialty Handbooks** (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); **Chiaverini, Aços e Ferros Fundidos**; normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis | Faixas típicas de cementação de aços (SAE 8620, 16MnCr5), têmpera e revenido (SAE 8640), nitretação gasosa, alívio de tensões pós-solda (PWHT) e solubilização/envelhecimento de Cu-Be (C17200). |
+| `aluminio-normas-oficiais` | The Aluminum Association **Teal Sheets (dez/2025)**; **SAE AMS 2770R/2772H/2771F/2658E/2750H**; **ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004**; **ISO 209:2007** e **ISO 2107:2023**; **EN 573-3:2026** e **EN 515:2017**; **ASM Handbook Vol. 4E (2016)**; **Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996)**; **ASM Specialty Handbook: Aluminum (Davis, 1993)** | Conferência de designação, densidade nominal, faixas típicas de solubilização/envelhecimento, limites de segurança e rastreabilidade das ligas de alumínio (AA 2024, 5083, 6061, 6063 e 7075). |
 
 As referências foram usadas de forma **parafraseada**: o repositório guarda apenas
 faixas e notas resumidas, sem transcrição integral de tabelas ou receitas
-proprietárias. Consulte o documento/norma original e a edição vigente para qualquer
-decisão de engenharia.
+proprietárias. Consulte o livro ou a norma original e a edição vigente para
+qualquer decisão de engenharia.
+
+## Livros e handbooks de referência
+
+| Obra | Edição / identificação | Escopo usado |
+|---|---|---|
+| **ASM Handbook, Vol. 4 — Heat Treating** | ASM International, 1991 | Obra-base histórica de tratamento térmico de aços, ferros fundidos, ligas não ferrosas e processos. |
+| **ASM Handbook, Vol. 4A — Steel Heat Treating Fundamentals and Processes** | ASM International, 2013; ISBN 978-1-62708-011-8 | Fundamentos, têmpera, revenimento, austêmpera/martêmpera, cementação, carbonitretação, nitretação, boretação e endurecimento superficial de aços. [Sumário oficial](https://www.asminternational.org/wp-content/uploads/files/05344G/05344G-toc.pdf) |
+| **ASM Handbook, Vol. 4B — Steel Heat Treating Technologies** | ASM International, 2014 | Fornos, atmosferas, controle de processo, vácuo, banhos de sal, leito fluidizado, indução, distorção e solução de problemas. |
+| **ASM Handbook, Vol. 4C — Induction Heating and Heat Treatment** | ASM International, 2014 | Aquecimento e têmpera por indução, bobinas, fontes, controle, modelagem e aplicações industriais. |
+| **ASM Handbook, Vol. 4D — Heat Treating of Irons and Steels** | ASM International, 2014; ISBN 978-1-62708-066-8 | Práticas por família de aços (carbono, baixa liga, ferramenta, inox, PH, alta resistência), ferros fundidos, PIM e PM. [Sumário oficial](https://www.asminternational.org/wp-content/uploads/files/19548433/19548433-toc.pdf) |
+| **ASM Handbook, Vol. 4E — Heat Treating of Nonferrous Alloys** | ASM International, 2016; ISBN 978-1-62708-112-2 | Alumínio, cobre, níquel/cobalto, titânio, magnésio, ligas de baixo ponto de fusão, urânio e compósitos de matriz metálica. [Sumário oficial](https://toc.library.ethz.ch/objects/pdf03/e01_1-62708-112-7_01.pdf) |
+| **ASM Handbook, Vol. 4F — Quenchants and Quenching Technology** | ASM International, 2024; ISBN 978-1-62708-448-2 (impresso), 978-1-62708-450-5 (eletrônico) | Meios de têmpera, curvas de resfriamento, óleos, polímeros, sais, água, gases, martêmpera, austêmpera, têmpera intensiva e distorção. [Sumário oficial](https://asminternational.org/wp-content/uploads/2024/01/asmhb_v04F_06054G_toc.pdf) |
+| **Heat Treater's Guide: Practices and Procedures for Irons and Steels** | Harry Chandler (ed.), 2. ed., ASM International, 1995; ISBN 0-87170-520-6 | Práticas indicativas por tipo de aço (carbono, liga, ferramenta, inox, ultra-alta resistência), ferros fundidos e PIM. [Sumário oficial](https://www.asminternational.org/wp-content/uploads/files/06400G/06400G-toc.pdf) |
+| **Heat Treater's Guide: Practices and Procedures for Nonferrous Alloys** | Harry Chandler (ed.), ASM International, 1996; ISBN 0-87170-565-6 | Práticas indicativas por liga de superligas, níquel, cobalto, ferro-níquel, alumínio, cobre, magnésio, titânio e zinco. [Sumário oficial](https://www.asminternational.org/wp-content/uploads/files/06325G/06325G-toc.pdf) |
+| **ASM Handbook, Vol. 5 — Surface Engineering** | ASM International, 1994 | Preparação de superfície, limpeza, decapagem, passivação e revestimentos, usados como cuidado de pré/pós-tratamento. |
+| **ASM Specialty Handbook: Aluminum and Aluminum Alloys** | J. R. Davis (ed.), ASM International, 1993 | Metalurgia, designações, têmperas, tratamento térmico e propriedades de ligas de alumínio. |
+| **ASM Specialty Handbook: Copper and Copper Alloys** | J. R. Davis (ed.), ASM International, 2001 | Metalurgia, tratamentos térmicos, recozimento e endurecimento de cobre e ligas de cobre. |
+| **ASM Specialty Handbook: Tool Materials** | J. R. Davis (ed.), ASM International, 1995 | Aços-ferramenta, endurecimento, revenimento, revestimentos e seleção. |
+| **ASM Specialty Handbook: Heat-Resistant Materials** | J. R. Davis (ed.), ASM International, 1997 | Aços e ligas resistentes a quente e superligas. |
+| **ASM Specialty Handbook** — série (Stainless Steels; Cast Irons; Carbon and Alloy Steels; Nickel, Cobalt and Their Alloys; Magnesium and Magnesium Alloys) | J. R. Davis (ed.), ASM International | Obras de consulta por família de material; usadas como referência de conferência, sem transcrição de tabelas. |
+| **Chiaverini, Vicente — Aços e Ferros Fundidos: características gerais, tratamentos térmicos, principais tipos** | 7. ed., São Paulo: ABM, 2005 | Obra clássica brasileira de aços e ferros fundidos; referência bibliográfica de conferência. |
+| **Chiaverini, Vicente — Tecnologia Mecânica: processos de fabricação e tratamento** | 2. ed., São Paulo: McGraw-Hill | Obra clássica de processos de fabricação e tratamento; referência bibliográfica de conferência. |
+| **Chiaverini, Vicente — Tratamento Térmico das Ligas Metálicas** | São Paulo: ABM, 2003/2008, 272 p.; ISBN 85-86778-62-1 / 8586778621 | Referência bibliográfica geral. O exemplar completo não foi obtido; ver ressalva abaixo. |
+
+### Chiaverini completo: tentativa de obtenção e limitação
+
+O livro *Tratamento Térmico das Ligas Metálicas* (272 p., ABM) é catalogado em
+bibliotecas brasileiras e citado em ementas de cursos, mas **não foi localizado
+um exemplar completo em fonte legal aberta**. A cópia digital examinada tem 240
+páginas e termina na p. 239 (capítulo XIII, aços inoxidáveis): **não contém o
+capítulo XIV** (metais não ferrosos e alumínio, a partir de ~p. 241). O outro arquivo encontrado é apenas um resumo promocional de duas
+páginas, sem tabelas ou parâmetros numéricos. Por isso, nenhum valor de alumínio
+do catálogo foi atribuído a Chiaverini; para consultar o capítulo XIV é
+necessário obter o exemplar completo junto à ABM ou a uma biblioteca. As faixas
+indicativas de alumínio foram conferidas em **ASM Handbook Vol. 4E**, **Heat
+Treater's Guide: Nonferrous Alloys**, **ASM Specialty Handbook: Aluminum** e nas
+normas AMS/ASTM/ISO/EN listadas abaixo.
+
+## Normas técnicas
+
+### Alumínio e ligas de alumínio
+
+| Norma/fonte | Escopo | Observação |
+|---|---|---|
+| **The Aluminum Association — Teal Sheets (dez/2025)** | Designações e limites de composição química de ligas trabalhadas; densidades nominais. | [PDF oficial](https://www.aluminum.org/sites/default/files/2026-01/Teal%20Sheets%20December%202025.pdf) · [página oficial](https://www.aluminum.org/teal-sheets) |
+| **ISO 209:2007** | Composição química de produtos trabalhados de alumínio e suas ligas. | [ISO](https://www.iso.org/standard/40760.html) |
+| **ISO 2107:2023** | Designações de têmpera para produtos trabalhados de alumínio. | [ISO](https://www.iso.org/standard/85023.html) |
+| **EN 573-3:2026** | Composição química de produtos trabalhados (substitui 2019+A2:2023). | Confirmar edição vigente no CEN/BSI. |
+| **EN 515:2017** | Designações de têmpera para produtos trabalhados. | [BSI](https://knowledge.bsigroup.com/products/aluminium-and-aluminium-alloys-wrought-products-temper-designations-1) |
+| **ABNT NBR 6834:2000** | Classificação da composição química do alumínio e suas ligas. | [Normas.com.br](https://www.normas.com.br/visualizar/abnt-nbr-nm/61/abnt-nbr6834-aluminio-e-suas-ligas-classificacao-da-composicao-quimica) |
+| **SAE AMS 2770R-2020** | Tratamento térmico de peças de ligas trabalhadas de alumínio. | [SAE](https://www.sae.org/standards/ams2770r-heat-treatment-wrought-aluminum-alloy-parts) |
+| **SAE AMS 2772H-2023** | Tratamento térmico de matéria-prima de alumínio trabalhado pelo produtor. | [SAE](https://www.sae.org/standards/ams2772h-heat-treatment-aluminum-alloy-raw-stock) |
+| **SAE AMS 2771F-2017** | Tratamento térmico de fundidos de alumínio. | [SAE](https://www.sae.org/standards/ams2771f-heat-treatment-aluminum-alloy-castings) |
+| **SAE AMS 2658E-2026** | Critérios de aceitação por dureza e condutividade elétrica em peças de alumínio trabalhado. | [SAE](https://www.sae.org/standards/ams2658e-hardness-conductivity-inspection-wrought-aluminum-alloy-parts) |
+| **SAE AMS 2750H-2024** | Pirometria: sensores, instrumentação, classes de forno, SAT e TUS. | [SAE Mobilus](https://saemobilus.sae.org/standards/ams2750h-pyrometry) |
+| **ASTM B918/B918M-20a** | Prática para tratamento térmico de ligas trabalhadas de alumínio. | [ASTM](https://store.astm.org/b0918_b0918m-20a.html) |
+| **ASTM B917/B917M-12(2020)** | Prática para tratamento térmico de fundidos de alumínio. | [ASTM](https://www.astm.org/b0917-b0917m-12r20.html) |
+| **ASTM B209/B211/B221/B247** | Produtos: chapas/placas, barras/hastes, extrudados e forjados. | Confirmar a especificação do produto. |
+| **ASTM B557-15(2023)** | Ensaio de tração em alumínio e magnésio. | [ASTM](https://www.astm.org/b0557-15.html) |
+| **ASTM E18-25 / ISO 6508-1:2023** | Dureza Rockwell. | Confirmar escala e edição vigente. |
+| **ASTM E1004** | Condutividade elétrica por correntes parasitas. | Usada em conjunto com AMS 2658E. |
+| **ASTM B597-92(1998)** | Prática antiga de tratamento térmico de alumínio. **Retirada em 2002** — não usar como norma vigente. | Confirmado no catálogo ASTM. |
+
+**Escopo bibliográfico:** as faixas típicas de alumínio são conferidas
+exclusivamente em livros, handbooks e normas: **ASM Handbook Vol. 4E**,
+**Heat Treater's Guide: Nonferrous Alloys**, **ASM Specialty Handbook:
+Aluminum**, **AMS 2770R/2772H/2771F** e **ASTM B918/B917**.
+
+### Aços, ferros fundidos, ligas não ferrosas e processos
+
+| Norma/fonte | Escopo | Observação |
+|---|---|---|
+| **ASTM A29 / ASTM A322** | Barras e forjados de aço-carbono e de baixa liga. | Usadas para confirmar especificação do produto; a receita térmica vem do livro/norma de tratamento. |
+| **ASTM A681** | Aços-ferramenta (composição e requisitos de produto). | Confirmar classe (D, H, O etc.) e certificado. |
+| **ASTM A240 / ASTM A564** | Chapas/placas inoxidáveis (A240); barras e forjados de inox endurecível por precipitação (A564). | Confirmar produto e condição de fornecimento. |
+| **SAE AMS 2750H-2024** | Pirometria e qualificação de fornos. | Aplicável a qualquer família; requisito de sistema de qualidade. |
+| **SAE AMS 2759 e AMS 2759/1, /2, /3** | Requisitos gerais e específicos de tratamento térmico de peças de aço. | AMS 2759/1 (carbono e baixa liga), /2 (alta resistência) e /3 (PH, maraging e endurecimento secundário). |
+| **SAE AMS 5643 / AMS 5659** | 17-4PH / 15-5PH (produto e práticas de solubilização e envelhecimento). | Confirmar condição H900/H1025 etc. e seção crítica. |
+| **SAE AMS 5731 / 5732 / 5737** | Aço A286 (superliga ferro-níquel). | Usadas com ASM/HTG para solubilização e envelhecimento. |
+| **SAE AMS 5662 / 5663** | Inconel 718 (níquel-ferro). | Usadas com ASM/HTG para solubilização e envelhecimento duplo. |
+| **SAE AMS 6414 / 6415 / 6417 / 6419** | Aços de alta resistência 4340 e 300M. | Confirmar o FAM exato e a especificação do produto. |
+| **SAE AMS 4676 / ASTM B865** | Monel K-500. | Confirmar produto (barra, forjado, arame). |
+| **ASTM B164 / ASTM B564** | Monel 400 (barra/forjado). | Confirmar especificação do produto. |
+| **ASTM B21 / B171 / B466 / B148** | Latão naval, cobre-níquel e bronzes fundidos. | C46400, C70600/C71500 e C95800. |
+| **ASTM B194 / B196 / B197 / B953** | Cobre-berílio C17200 (produto e prática de tratamento térmico). | A prática B953 cobre solubilização e envelhecimento. |
+| **SAE AMS 4533 / 4534 / 4535 / 4650 / 4651** | Cobre-berílio em diferentes formas e condições. | Confirmar o AMS conforme o produto forjado usinado. |
+| **MIL-S-16216 / MIL-S-23008** | Aços navais HY-80/HY-100 (chapas e requisitos). | Confirmar edição e requisitos de soldagem/tratamento. |
+| **EN 1.4404 / 1.4410 / 1.4462** (EN 10088, EN 10028) | Inox austenítico 316L, superduplex 2507 e duplex 2205. | Confirmar a norma de produto aplicável. |
+| **DIN 1.7131 / EN 10084** | Aço de cementação Cr-Mn (16MnCr5). | Confirmar composição e faixa de cementação no certificado/norma. |
+| **ASME BPVC Seção VIII, Divisão 1** | Requisitos de alívio de tensões pós-solda (PWHT) em vasos de pressão. | A edição vigente prevalece; valores do perfil são indicativos. |
+| **AWS D10.10** | Práticas recomendadas para aquecimento local de soldas (PWHT). | Usada em conjunto com ASME VIII Div. 1 para taxas e ΔT. |
+| **ASTM E18 / ISO 6508-1** | Dureza Rockwell. | Inspeção após têmpera e revenimento. |
+| **ASTM E1004** | Condutividade elétrica por correntes parasitas. | Aplicada ao alumínio e ligas de cobre quando aplicável. |
 
 ## O que cada grupo de fontes embasou
 
-- **Aços-carbono e de cementação** (SAE 1020, SAE 8620, 16MnCr5):
-  - SAE 1020 é aço baixo carbono (~0,20 % C) de cementação; têmpera direta em água é
-    indicada apenas para seções muito finas ou peças já cementadas.
+- **Aços-carbono e de cementação** (SAE 1020, SAE 8620, 16MnCr5): **ASM Handbook
+  Vol. 4A/4D**, **Heat Treater's Guide: Irons and Steels** e normas de produto
+  EN 10084/ASTM A29/A322.
+  - SAE 1020 é aço baixo carbono (~0,20 % C) de cementação; têmpera direta em água
+    é indicada apenas para seções muito finas ou peças já cementadas.
   - SAE 8620: cementação em caixa na faixa de ~900–930 °C, reaquecimento e têmpera em
     óleo (~815–870 °C) e revenido em ~150–200 °C.
   - 16MnCr5 (DIN 1.7131): cementação em ~830–980 °C, têmpera em óleo (~780–820 °C) e
     revenido em ~150–200 °C.
   - A faixa de revenido **250–350 °C** é sinalizada no seletor como atenção
     (`revenido_fragilizacao`) por risco de fragilidade ao revenido.
-- **Aços-liga** (SAE 8640): têmpera em óleo por volta de 830–850 °C e revenido de
+- **Aços-liga** (SAE 8640): **ASM Handbook Vol. 4A/4D** e **Heat Treater's Guide:
+  Irons and Steels** — têmpera em óleo por volta de 830–850 °C e revenido de
   ~450–600 °C, com pré-aquecimento em seções grossas.
-- **Nitretação gasosa** (SAE 4140): patamar indicativo de 510 °C/30 h em atmosfera
+- **Nitretação gasosa** (SAE 4140): **ASM Handbook Vol. 4A/4D** e **Heat Treater's
+  Guide: Irons and Steels** — patamar indicativo de 510 °C/30 h em atmosfera
   gasosa, com avisos de toxicidade/explosividade da amônia.
-- **Alívio de tensões pós-solda (PWHT)**: temperatura de referência de 595 °C, regra de
-  patamar ~1 h/25,4 mm (`soak_rule_min_per_mm` ≈ 2,362 min/mm), taxas de
+- **Alívio de tensões pós-solda (PWHT)**: **ASME BPVC Seção VIII, Divisão 1** e
+  **AWS D10.10** — temperatura de referência de 595 °C, regra de patamar
+  ~1 h/25,4 mm (`soak_rule_min_per_mm` ≈ 2,362 min/mm), taxas de
   aquecimento/resfriamento controladas e atenção a ΔT entre termopares.
-- **Alumínio** (AA 6063): solubilização e envelhecimento artificial T6 a ~175 °C por
-  ~8 h, após resfriamento em água.
-- **Cobre-berílio** (C17200, Cu-Be): solubilização em ~775–1035 °C (perfil indicativo
-  em 785 °C/1 h) com resfriamento em água e envelhecimento em ~300–510 °C por 2–5 h
-  (perfil indicativo em 315 °C/3 h); avisos explícitos de toxicidade de poeira e
-  fumos de berílio.
+- **Alumínio** (AA 2024, 5083, 6061, 6063 e 7075): **ASM Handbook Vol. 4E**,
+  **Heat Treater's Guide: Nonferrous Alloys**, **ASM Specialty Handbook:
+  Aluminum**, Teal Sheets 2025, AMS 2770R/2772H e ASTM B918/B917. Pontos usados
+  de forma indicativa:
+  - **AA 2024**: solubilização ~493–495 °C (início de fusão ~502 °C), têmpera em água
+    fria e envelhecimento T6 ~190 °C/12 h (ou T4 natural ~96 h).
+  - **AA 5083**: liga não endurecível por precipitação; recozimento pleno ~343–345 °C
+    produz o tempero O e não recupera H116/H321.
+  - **AA 6061**: solubilização 516–545 °C (produto nu), 516–538 °C (clad), 516–543 °C
+    (forjado); têmpera em água fria; envelhecimento T6 171–182 °C por 7,5–8,5 h.
+  - **AA 6063**: T6 = solubilização ~520–530 °C + têmpera em água fria +
+    envelhecimento ~175 °C/8 h (novo perfil de solubilização adicionado).
+  - **AA 7075**: solubilização depende do produto — laminado 460–499 °C (chapa fina
+    488–499 °C), extrudado 460–471 °C, forjado 460–477 °C; início de fusão ~477 °C.
+    O perfil foi corrigido de 485 °C para **470 °C** (conservador para
+    extrudados/forjados) e o teto de sobretemperatura foi reduzido de 600 °C para
+    480 °C. Envelhecimento T6 em 110–127 °C por ≥22 h.
+  - Densidades nominais conferidas no Teal Sheets 2025: 2024 = 2,78; 5083 = 2,66;
+    6061 = 2,70; 6063 = 2,70; 7075 = 2,81 g/cm³.
+- **Cobre-berílio** (C17200, Cu-Be): **ASM Handbook Vol. 4E**, **Heat Treater's
+  Guide: Nonferrous Alloys** e **ASTM B194/B196/B197/B953** — solubilização em
+  ~775–1035 °C (perfil indicativo em 785 °C/1 h) com resfriamento em água e
+  envelhecimento em ~300–510 °C por 2–5 h (perfil indicativo em 315 °C/3 h);
+  avisos explícitos de toxicidade de poeira e fumos de berílio.
 
-## Limitações e PDFs não lidos
+## Limitações
 
-- Três PDFs digitalizados cujo nome de arquivo começa por `feismo.com-` **não**
-  puderam ser usados: não têm texto extraível e não há OCR disponível no ambiente.
-  Eles permanecem declarados como não lidos e não embasaram nenhum perfil.
+- As normas completas AMS/ASTM/ISO/EN/ABNT/ASME/AWS são pagas e não foram
+  redistribuídas; o repositório registra apenas faixas resumidas e parafraseadas.
+  A forma do produto (laminado, extrudado, forjado ou fundido) e a espessura
+  alteram a receita aplicável, o tempo de patamar e o atraso máximo de têmpera.
+- O exemplar digital de Chiaverini disponível para exame tinha 240 páginas e
+  terminava no capítulo XIII (p. 239), sem o capítulo XIV de metais não ferrosos;
+  o resumo promocional de duas páginas não contém dados numéricos. O livro
+  completo (272 p.) precisa ser obtido em biblioteca ou junto à ABM.
 - O catálogo não foi validado contra norma fechada nem contra base proprietária.
   Densidades, faixas térmicas, taxas e tempos são aproximações para pré-visualização
   e planejamento; a validação final exige metalografia/ensaio, certificado do
   material, norma aplicável e comissionamento em bancada com corte físico
   independente (ver [`seguranca.md`](seguranca.md)).
-- O `catalog_version` atual é `2026.12-open.2` (35 ligas, 74 perfis, 12 processos e
+- O `catalog_version` atual é `2026.12-open.3` (35 ligas, 75 perfis, 12 processos e
   10 finalidades). Alterações futuras devem atualizar o dataset e os testes em
   `tests/test_catalog_taxonomy.py`.

@@ -296,7 +296,9 @@ class UiSmokeTests(unittest.TestCase):
         self.assertTrue(
             _wait(
                 self.app,
-                lambda: w._last_sample is not None and w._last_sample.elapsed_s > 0.0,
+                lambda: w._last_sample is not None
+                and w._last_sample.state in ("RAMP", "SOAK")
+                and w._last_sample.elapsed_s > 0.0,
                 3.0,
             )
         )
@@ -1098,11 +1100,10 @@ class UiSmokeTests(unittest.TestCase):
         try:
             w._current_state = "RAMP"
             w._refresh_controls()
-            self.app.processEvents()
+            # Sem processEvents aqui: um sample do worker (IDLE) sobrescreveria o estado sintético.
             self.assertFalse(w.editor_btn.isEnabled())
             self.assertNotEqual(w._current_view(), "editor")
             w._show_view("editor")
-            self.app.processEvents()
             self.assertNotEqual(w._current_view(), "editor")
         finally:
             w._current_state = "IDLE"

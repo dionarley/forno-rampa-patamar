@@ -1,5 +1,28 @@
 # Changelog
 
+## [Não lançado]
+
+- Catálogo `2026.12-open.3` (35 ligas, 75 perfis): adiciona o perfil de solubilização
+  AA 6063 (`aa6063_solubilizacao.json`), revisa os perfis de alumínio contra o Teal
+  Sheets 2025, normas AMS/ASTM/ISO/EN e os handbooks ASM, reduz os tetos de
+  sobretemperatura para valores específicos por liga e corrige a solubilização
+  AA 7075 de 485 °C para 470 °C (dependente da forma do produto). A proveniência
+  passa a citar a fonte `aluminio-normas-oficiais` e `docs/referencias.md`
+  documenta as normas e ressalvas.
+- Revisão bibliográfica: a fonte `fontes-metalurgia-aberta` foi substituída por
+  `livros-normas-metalurgia` (ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide,
+  ASM Specialty Handbooks, Chiaverini e normas ASTM/SAE AMS/ISO/EN/ABNT/ASME/AWS).
+  Fontes externas fora do escopo de livros e normas foram removidas da
+  proveniência; os dados de alumínio passam a citar ASM Handbook Vol. 4E, Heat
+  Treater's Guide: Nonferrous Alloys, ASM Specialty Handbook: Aluminum e normas
+  AMS/ASTM/ISO/EN.
+- Novo `docs/catalogo-mestre.md`: lista de famílias de materiais e processos de
+  tratamento térmico com a obra/norma de referência e o que já tem perfil no
+  catálogo, sem inventar receitas para as lacunas.
+- `docs/referencias.md` registra a tentativa de obter o Chiaverini completo
+  (272 p.): a cópia examinada termina no cap. XIII e não contém o cap. XIV de
+  metais não ferrosos, portanto não foi usada para alumínio.
+
 ## [0.8.0] — 2026-12-25
 
 Primeira versão pública do controlador de rampa/patamar.

@@ -270,7 +270,12 @@ ligas de alumínio/cobre-berílio. Riscos específicos:
   ou peças cementadas) + revenido 150–200 °C. O perfil `sae1020_tempera_agua` é uma
   exceção de seção fina/peça cementada e exige validação.
 - **Ligas de alumínio (AA 6063, AA 6061, AA 2024, AA 7075)**: não exceda a faixa de
-  solubilização; controle a uniformidade e evite peça úmida no forno.
+  solubilização do produto; a forma (laminado, extrudado, forjado) e a espessura
+  alteram a receita. Sobretemperatura pode causar fusão eutética/irreversível (ex.:
+  7075 inicia fusão em ~477 °C; 2024 em ~502 °C). Controle a uniformidade, faça o
+  *quench* em água imediatamente ao fim do patamar e evite peça úmida no forno.
+  **AA 5083 não é endurecível por precipitação**: recozimento pleno (~345 °C) produz
+  o tempero O e não recupera H116/H321.
 
 ## 3. Boas práticas de montagem elétrica
 

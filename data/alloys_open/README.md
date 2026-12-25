@@ -8,8 +8,8 @@ origem na Visão geral).
 Arquivos:
 
 - `catalog.json` — dados versionados (`schema_version = 1`,
-  `catalog_version = 2026.12-open.2`): fontes, processos (12), finalidades (10),
-  ligas (35) e o mapeamento para os 74 perfis JSON de `profiles/`.
+  `catalog_version = 2026.12-open.3`): fontes, processos (12), finalidades (10),
+  ligas (35) e o mapeamento para os 75 perfis JSON de `profiles/`.
 - `schema.json` — JSON Schema (draft 2020-12) dos campos e tipos esperados.
 - Validador: `validate_catalog_data()` / `validate_catalog_dataset()` em
   `forno_app/core/catalog.py`, exercitado por `tests/test_catalog_taxonomy.py`.
@@ -30,7 +30,8 @@ alegar transcrição certificada. Antes de usar em produção, confirme densidad
 faixa térmica, meio de têmpera e receita em norma aplicável (ASTM/ISO/AMS),
 certificado do material ou fabricante, e faça comissionamento com corte físico
 independente conforme `docs/seguranca.md`. A lista de fontes e o que cada uma
-embasou estão em [`docs/referencias.md`](../../docs/referencias.md).
+embasou está em [`docs/referencias.md`](../../docs/referencias.md); a lista mestra de
+famílias de materiais e processos está em [`docs/catalogo-mestre.md`](../../docs/catalogo-mestre.md).
 
 ## Compatibilidade
 
