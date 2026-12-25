@@ -70,6 +70,7 @@ alternativa com `pyside6-essentials` em [`docs/uso.md`](docs/uso.md#instalação
 - [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado, pinagem e protocolo.
 - [`docs/perfis.md`](docs/perfis.md) — catálogo comentado dos 74 perfis incluídos.
 - [`docs/referencias.md`](docs/referencias.md) — fontes abertas, o que embasaram e limitações.
+- [`CHANGELOG.md`](CHANGELOG.md) — versões e notas de lançamento.
 
 ## Licença
 

@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
+    from .. import __version__
     from .icon import app_icon
     from .main_window import APP_TITLE, MainWindow
     from .theme import apply_theme
@@ -33,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName("forno-rampa-patamar")
     # No Wayland (ex.: Umbriel) o app_id/ícone da janela vêm do .desktop com este nome.
     app.setDesktopFileName("forno-rampa-patamar")
-    QCoreApplication.setApplicationVersion("0.1.0")
+    QCoreApplication.setApplicationVersion(__version__)
     app.setStyle("Fusion")
     app.setWindowIcon(app_icon())
     apply_theme(app)

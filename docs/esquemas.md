@@ -265,7 +265,7 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
   "cycles": [
     {
       "timestamp_iso": "2026-12-21T00:21:15.538-03:00",
-      "controller_version": "0.1.0",
+      "controller_version": "0.8.0",
       "profile_id": "sae4140_tempera_oleo",
       "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
       "catalog_version": "2026.12-open.2",

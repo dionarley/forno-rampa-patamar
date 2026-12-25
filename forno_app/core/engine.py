@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from .. import __version__
 from .carburizing import (
     CarburizingSupervisor,
     GuardAction,
@@ -567,7 +568,7 @@ class ControlEngine:
         catalog_ref = catalog_reference_for_profile(base)
         return {
             "timestamp_iso": _iso_now(),
-            "controller_version": "0.1.0",
+            "controller_version": __version__,
             "profile_id": catalog_ref["profile_id"],
             "source_ref": catalog_ref["source_ref"],
             "catalog_version": catalog_ref["catalog_version"],
