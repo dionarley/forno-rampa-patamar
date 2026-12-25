@@ -2,6 +2,20 @@
 
 ## [Não lançado]
 
+- Catálogo `2026.12-open.6` (42 ligas, 88 perfis, 15 processos): reforça a
+  pirometria do alumínio — termopar/medidor com 0,5% de precisão (~±2,7 °C em
+  540 °C) é insuficiente para solubilização/envelhecimento das ligas tratáveis;
+  use cadeia de medição calibrada e rastreável, forno de convecção forçada e,
+  em aplicações cobertas por AMS 2770R/2771F/2772H, qualificação SAT/TUS
+  conforme AMS 2750H (classe mínima do forno: Classe 2 = ±6 °C na solubilização
+  e no envelhecimento; Classe 1 = ±3 °C, acima de 149 °C, para envelhecimento de
+  7049/7149/7249/7050). Como prática recomendada, uniformidade da carga ~±5 °C,
+  gradiente ≤±3 °C e transferência ao tanque ≤7 s (AMS 2770R admite atraso de
+  têmpera de 5–15 s conforme liga, produto e espessura). O MAX31855 (resolução
+  0,25 °C; datasheet ±2 °C para tipo K entre -200 e +700 °C) é documentado como
+  canal de tendência/bancada, não como instrumentação qualificada. Avisos das
+  ligas AA tratáveis, `docs/seguranca.md`, `docs/perfis.md`, `docs/firmware.md`
+  e `docs/referencias.md` atualizados.
 - Catálogo `2026.12-open.5` (sem mudança de contagem: 42 ligas, 88 perfis, 15
   processos): incorpora a **ABNT NBR 12315:2020** à proveniência do alumínio e
   explicita a classificação das ligas trabalháveis — séries 2XXX, 6XXX, 7XXX e

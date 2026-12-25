@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": "2026.12-open.5",
+  "catalog_version": "2026.12-open.6",
   "title": "Catálogo aberto indicativo de ligas e processos de tratamento térmico",
   "description": "Dataset local, sem rede em tempo de execução, com ligas, processos/finalidades e mapeamento para os perfis JSON do repositório. Todos os valores são indicativos e exigem validação do usuário; não há receitas certificadas.",
   "license": "MIT (estrutura e metadados do projeto); dados numéricos indicativos",
@@ -265,7 +265,8 @@
         "Não exceder a faixa de solubilização (~493–495 °C; início de fusão ~502 °C); confirmar composição e têmpera.",
         "Retirar imediatamente ao fim do patamar e resfriar em água fria; atraso de têmpera compromete T3/T4/T6/T8.",
         "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
-        "Densidade nominal indicativa (2,78 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,78 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante.",
+        "Termopar/medidor com 0,5% de precisão (~±2,7 °C em 540 °C) é insuficiente para solubilização/envelhecimento; use cadeia de medição mais precisa e rastreável, forno de convecção forçada com uniformidade compatível e qualificação SAT/TUS conforme AMS 2750/2770."
       ]
     },
     {
@@ -323,7 +324,8 @@
         "Não exceder a faixa de solubilização (produto nu ~516–545 °C; clad 516–538 °C; forjado 516–543 °C); confirmar forma e têmpera.",
         "Retirar imediatamente ao fim do patamar e resfriar rapidamente em água fria.",
         "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
-        "Densidade nominal indicativa (2,70 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,70 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante.",
+        "Termopar/medidor com 0,5% de precisão (~±2,7 °C em 540 °C) é insuficiente para solubilização/envelhecimento; use cadeia de medição mais precisa e rastreável, forno de convecção forçada com uniformidade compatível e qualificação SAT/TUS conforme AMS 2750/2770."
       ]
     },
     {
@@ -352,7 +354,8 @@
         "Não exceder a faixa do produto (laminado 460–499 °C; chapa fina 488–499 °C; extrudado 460–471 °C; forjado 460–477 °C). Início de fusão ~477 °C: sobretemperatura pode causar fusão de contorno de grão irreversível.",
         "Retirar imediatamente ao fim do patamar e resfriar em água fria; envelhecer em seguida (T6: 110–127 °C por ≥22 h).",
         "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
-        "Densidade nominal indicativa (2,81 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,81 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante.",
+        "Termopar/medidor com 0,5% de precisão (~±2,7 °C em 540 °C) é insuficiente para solubilização/envelhecimento; use cadeia de medição mais precisa e rastreável, forno de convecção forçada com uniformidade compatível e qualificação SAT/TUS conforme AMS 2750/2770."
       ]
     },
     {
@@ -1188,7 +1191,8 @@
         "Não exceder a faixa de solubilização (~520–530 °C); confirmar temperatura e tempo com o fabricante/espessura.",
         "Retirar imediatamente ao fim do patamar e resfriar rapidamente em água fria antes do envelhecimento.",
         "Aquecimento de alumínio exige controle de uniformidade; usar proteção física independente.",
-        "Densidade nominal indicativa (2,70 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante."
+        "Densidade nominal indicativa (2,70 g/cm³, Teal Sheets 2025) para cálculo de massa; confirmar em certificado/fabricante.",
+        "Termopar/medidor com 0,5% de precisão (~±2,7 °C em 540 °C) é insuficiente para solubilização/envelhecimento; use cadeia de medição mais precisa e rastreável, forno de convecção forçada com uniformidade compatível e qualificação SAT/TUS conforme AMS 2750/2770."
       ]
     },
     {

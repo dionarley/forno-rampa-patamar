@@ -78,6 +78,19 @@ produto e da espessura — ver [`referencias.md`](referencias.md).
 > mantenha o óleo de têmpera longe de umidade e dentro da faixa de uso. Após o
 > resfriamento, seque as peças de alumínio antes de voltar ao forno para o
 > envelhecimento (umidade dentro do forno é perigosa).
+>
+> ⚠️ **Termopares e precisão para alumínio**: um termopar calibrado de **0,5% ISO
+> (~±2,7 °C em 540 °C) é pouco** para solubilização/envelhecimento. Use cadeia de
+> medição mais precisa (sensor + transmissor/controlador com exatidão declarada e
+> calibração rastreável) e forno de **convecção forçada**. Em aplicações cobertas
+> pelo **AMS 2770R**, o forno deve atender à **AMS 2750H** com **SAT/TUS**:
+> Classe 2 (**±6 °C**) na solubilização e no envelhecimento e Classe 1
+> (**±3 °C**, acima de 149 °C) no envelhecimento de 7049/7149/7249/7050. Como
+> **prática recomendada**, célula dedicada busca uniformidade ~**±5 °C** e
+> gradiente **≤±3 °C**, com transferência ao tanque de água em **≤7 s** (na
+> AMS 2770R, atraso de têmpera de **5–15 s** conforme liga, produto e espessura).
+> A resolução de 0,25 °C do MAX31855 não é exatidão (datasheet: ±2 °C para tipo K
+> entre -200 e +700 °C): ele não qualifica o processo.
 
 ## Ligas aeronáuticas — aços PH/300M, superligas de níquel e titânio
 

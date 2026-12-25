@@ -281,6 +281,23 @@ berílio. Riscos específicos:
   por encruamento). Não aplicar ciclos T6 genéricos a ligas não tratáveis.
   **AA 5083 (5XXX) não é endurecível por precipitação**: recozimento pleno (~345 °C)
   produz o tempero O e não recupera H116/H321.
+- **Termopares e pirometria para alumínio**: um termopar calibrado com precisão
+  **0,5% ISO (~±2,7 °C a 540 °C) é pouco** para solubilização e envelhecimento de
+  ligas tratáveis. A exatidão do sensor/transmissor deve ser **melhor que a
+  tolerância de processo** e a cadeia completa (sensor + indicador/controlador +
+  carga) precisa ser calibrada e rastreável. Em aplicações cobertas pelo
+  **AMS 2770R**, o forno deve atender à classe mínima da **AMS 2750H**, com
+  **SAT/TUS**: Classe 2 (**±6 °C**) para solubilização e envelhecimento e Classe 1
+  (**±3 °C**, acima de 149 °C) para envelhecimento de 7049/7149/7249/7050. Como
+  **prática recomendada** (não requisito normativo), célula dedicada de
+  **convecção forçada** busca uniformidade da carga em torno de **±5 °C** e
+  gradiente interno **≤±3 °C**. Não confunda resolução de leitura com exatidão: o
+  **MAX31855** tem resolução de 0,25 °C, mas o datasheet indica exatidão de
+  termopar de **±2 °C** (tipo K, -200 a +700 °C), antes de somar a tolerância do
+  próprio termopar e demais incertezas da instalação — não substitui
+  instrumentação calibrada e qualificada. A transferência ao tanque de água
+  também precisa ser rápida: prática recomendada **≤7 s**; a AMS 2770R limita o
+  atraso de têmpera a **5–15 s** conforme liga, produto e espessura.
 - **Magnésio (AZ31B, AZ91D)**: magnésio em pó/aparas finas e a liga aquecida são
   **inflamáveis** e podem queimar com chama intensa; nunca use água sobre magnésio em
   chamas (use agente classe D seco ou areia seca, conforme o plano de emergência).
@@ -325,7 +342,14 @@ berílio. Riscos específicos:
 4. **Termopar**: tipo K (ou adequado ao forno), junta dentro da câmara o mais perto
    possível da carga, cabo compensado, entrada diferencial/amplificador adequado,
    filtro e proteção contra ruído; **verifique a polaridade** e a referência de junta
-   fria. Teste com gelo (0 °C) e água fervente (~100 °C conforme altitude).
+   fria. Teste com gelo (0 °C) e água fervente (~100 °C conforme altitude). Para
+   **alumínio** (solubilização/envelhecimento), 0,5% de precisão (~±2,7 °C em
+   540 °C) é insuficiente: use sensor e transmissor/controlador com exatidão
+   declarada e mais apertada, calibração rastreável e forno de convecção forçada;
+   em aplicações cobertas por **AMS 2770R/2771F/2772H**, qualifique a cadeia por
+   **SAT/TUS conforme AMS 2750H**. O MAX31855 (tipo K, resolução 0,25 °C,
+   exatidão de datasheet ±2 °C) **não** é instrumentação qualificada para essa
+   faixa.
 5. **Separação de cabeamento**: cabos do termopar (sinal) longe dos cabos de potência;
    use malha/shield aterrado em um único ponto.
 6. **Tomada NBR 14136** compatível com a corrente; DR de 30 mA; disjuntor dedicado.

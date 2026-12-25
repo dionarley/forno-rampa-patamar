@@ -75,11 +75,11 @@ normas AMS/ASTM/ISO/EN listadas abaixo.
 | **EN 515:2017** | Designações de têmpera para produtos trabalhados. | [BSI](https://knowledge.bsigroup.com/products/aluminium-and-aluminium-alloys-wrought-products-temper-designations-1) |
 | **ABNT NBR 6834:2000** | Classificação da composição química do alumínio e suas ligas. | [Normas.com.br](https://www.normas.com.br/visualizar/abnt-nbr-nm/61/abnt-nbr6834-aluminio-e-suas-ligas-classificacao-da-composicao-quimica) |
 | **ABNT NBR 12315:2020** | Ligas de alumínio trabalháveis — tratamento térmico — requisitos (recozimento, solubilização e envelhecimento). | [Normas.com.br](https://normas.com.br/visualizar/abnt-nbr-nm/6317/abnt-nbr12315-ligas-de-aluminio-trabalhaveis-tratamento-termico-requisitos) · confirmar edição vigente; usada também para a classificação das séries tratáveis e não tratáveis. |
-| **SAE AMS 2770R-2020** | Tratamento térmico de peças de ligas trabalhadas de alumínio. | [SAE](https://www.sae.org/standards/ams2770r-heat-treatment-wrought-aluminum-alloy-parts) |
+| **SAE AMS 2770R-2020** | Tratamento térmico de peças de ligas trabalhadas de alumínio. | [SAE](https://www.sae.org/standards/ams2770r-heat-treatment-wrought-aluminum-alloy-parts) · classe mínima de forno (TUS/AMS 2750H): Classe 2 (±6 °C) para solubilização e envelhecimento; Classe 1 (±3 °C, acima de 149 °C) para envelhecimento de 7049/7149/7249/7050; atraso de têmpera de 5–15 s conforme liga, produto e espessura. |
 | **SAE AMS 2772H-2023** | Tratamento térmico de matéria-prima de alumínio trabalhado pelo produtor. | [SAE](https://www.sae.org/standards/ams2772h-heat-treatment-aluminum-alloy-raw-stock) |
 | **SAE AMS 2771F-2017** | Tratamento térmico de fundidos de alumínio. | [SAE](https://www.sae.org/standards/ams2771f-heat-treatment-aluminum-alloy-castings) |
 | **SAE AMS 2658E-2026** | Critérios de aceitação por dureza e condutividade elétrica em peças de alumínio trabalhado. | [SAE](https://www.sae.org/standards/ams2658e-hardness-conductivity-inspection-wrought-aluminum-alloy-parts) |
-| **SAE AMS 2750H-2024** | Pirometria: sensores, instrumentação, classes de forno, SAT e TUS. | [SAE Mobilus](https://saemobilus.sae.org/standards/ams2750h-pyrometry) |
+| **SAE AMS 2750H-2024** | Pirometria: sensores, instrumentação, classes de forno, SAT e TUS. | [SAE Mobilus](https://saemobilus.sae.org/standards/ams2750h-pyrometry) · aplicável ao alumínio via AMS 2770R/2771F/2772H; para solubilização/envelhecimento, precisão de 0,5% (~±2,7 °C em 540 °C) é insuficiente — use cadeia calibrada e rastreável e SAT/TUS. |
 | **ASTM B918/B918M-20a** | Prática para tratamento térmico de ligas trabalhadas de alumínio. | [ASTM](https://store.astm.org/b0918_b0918m-20a.html) |
 | **ASTM B917/B917M-12(2020)** | Prática para tratamento térmico de fundidos de alumínio. | [ASTM](https://www.astm.org/b0917-b0917m-12r20.html) |
 | **ASTM B209/B211/B221/B247** | Produtos: chapas/placas, barras/hastes, extrudados e forjados. | Confirmar a especificação do produto. |
@@ -100,7 +100,11 @@ seguida de têmpera e envelhecimento (natural ou artificial); as séries **1XXX*
 endurecem por encruamento. A classificação é geral para ligas trabalhadas; a
 ABAL divulga esse resumo em material técnico, mas a referência normativa
 registrada aqui é a **ABNT NBR 12315:2020**, complementada pelo **ASM Handbook
-Vol. 4E** e pelo **Teal Sheets**.
+Vol. 4E** e pelo **Teal Sheets**. A observação sobre a insuficiência de 0,5%
+(~±2,7 °C) e as práticas de convecção forçada (±5 °C, gradiente ≤±3 °C) e
+transferência ≤7 s foram motivadas por material técnico da ABAL/Alumínio 100%,
+usado apenas como contexto; não integra a bibliografia formal, restrita a livros,
+handbooks e normas.
 
 ### Aços, ferros fundidos, ligas não ferrosas e processos
 
@@ -179,6 +183,17 @@ Vol. 4E** e pelo **Teal Sheets**.
     envelhecimento; 5083 (5XXX) é não tratável e tem perfil apenas de
     recozimento. Outras ligas 2XXX/6XXX/7XXX/8XXX exigem perfil próprio por
     forma de produto e composição.
+  - **Termopares, forno e qualificação**: para solubilização/envelhecimento de
+    alumínio, uma tolerância de **0,5% ISO (~±2,7 °C em 540 °C) é insuficiente**:
+    use cadeia de medição calibrada e rastreável e forno de convecção forçada. Em
+    aplicações cobertas pelo **AMS 2770R**, o forno deve atender à **AMS 2750H**
+    com **SAT/TUS**: Classe 2 (±6 °C) para solubilização e envelhecimento e
+    Classe 1 (±3 °C, acima de 149 °C) para envelhecimento de 7049/7149/7249/7050.
+    Como prática recomendada, célula dedicada busca uniformidade ~±5 °C e
+    gradiente ≤±3 °C; a transferência ao tanque de água deve ser rápida
+    (prática ≤7 s; AMS 2770R: 5–15 s conforme liga, produto e espessura). A
+    resolução de 0,25 °C do MAX31855 não é exatidão (datasheet: ±2 °C para tipo K
+    entre -200 e +700 °C) e não qualifica o processo.
 - **Cobre-berílio** (C17200, Cu-Be): **ASM Handbook Vol. 4E**, **Heat Treater's
   Guide: Nonferrous Alloys** e **ASTM B194/B196/B197/B953** — solubilização em
   ~775–1035 °C (perfil indicativo em 785 °C/1 h) com resfriamento em água e
@@ -223,6 +238,6 @@ Vol. 4E** e pelo **Teal Sheets**.
   e planejamento; a validação final exige metalografia/ensaio, certificado do
   material, norma aplicável e comissionamento em bancada com corte físico
   independente (ver [`seguranca.md`](seguranca.md)).
-- O `catalog_version` atual é `2026.12-open.5` (42 ligas, 88 perfis, 15 processos e
+- O `catalog_version` atual é `2026.12-open.6` (42 ligas, 88 perfis, 15 processos e
   10 finalidades). Alterações futuras devem atualizar o dataset e os testes em
   `tests/test_catalog_taxonomy.py`.

@@ -173,7 +173,7 @@ class CatalogUiTests(unittest.TestCase):
         self.assertEqual(tree.visible_leaf_count(), 88)
         self.assertEqual(tree.tree.columnCount(), 2)
         self.assertIn("88 perfil(is)", tree.status_label.text())
-        self.assertIn("2026.12-open.5", tree.status_label.text())
+        self.assertIn("2026.12-open.6", tree.status_label.text())
         first_process = tree.tree.topLevelItem(0)
         self.assertGreaterEqual(first_process.childCount(), 1)
         self.assertGreaterEqual(first_process.child(0).childCount(), 1)
@@ -246,7 +246,7 @@ class CatalogUiTests(unittest.TestCase):
     def test_overview_provenance_badge_and_safety_warnings(self) -> None:
         w = self.window
         badge = w.overview_provenance_badge.text()
-        self.assertIn("2026.12-open.5", badge)
+        self.assertIn("2026.12-open.6", badge)
         self.assertIn("MIT", badge)
         self.assertIn("AA 2024", badge)
         self.assertIn("indicativo", badge)
@@ -257,6 +257,8 @@ class CatalogUiTests(unittest.TestCase):
         safety = w.overview_safety_label.text()
         self.assertIn("Segurança / validação", safety)
         self.assertIn("validação", safety)
+        self.assertIn("0,5%", safety)
+        self.assertIn("insuficiente", safety)
 
         # Trocar para perfil do catálogo atualiza o badge/densidade e avisos.
         self._pick_guided(
@@ -354,7 +356,7 @@ class CatalogUiTests(unittest.TestCase):
         )
         metadata = {
             "taxonomy_path": "Têmpera e revenimento > Resistência ao desgaste / eixos > SAE 4140 (SAE_4140)",
-            "catalog_version": "2026.12-open.5",
+            "catalog_version": "2026.12-open.6",
             "data_source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
             "cooling_medium": "oleo",
             "atmosphere": "ar",
@@ -429,7 +431,7 @@ class CatalogUiTests(unittest.TestCase):
         )
         self.assertEqual(meta["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(meta["source_ref"], expected_ref)
-        self.assertEqual(meta["catalog_version"], "2026.12-open.5")
+        self.assertEqual(meta["catalog_version"], "2026.12-open.6")
         cycle = meta["cycles"][0]
         self.assertEqual(cycle["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(cycle["source_ref"], expected_ref)

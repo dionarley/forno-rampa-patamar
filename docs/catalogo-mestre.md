@@ -53,7 +53,7 @@ tempos ou taxas novas sem fonte conferida. Fontes completas em
 
 ## 3. Cobertura atual e lacunas
 
-O catálogo `2026.12-open.5` contém **42 ligas, 88 perfis, 15 processos e 10
+O catálogo `2026.12-open.6` contém **42 ligas, 88 perfis, 15 processos e 10
 finalidades**. Os processos com perfis no dataset são: recozimento,
 normalização, têmpera e revenimento, envelhecimento/solubilização, alívio de
 tensões, cementação em caixa, nitretação e alívio de tensões pós-solda. Os
