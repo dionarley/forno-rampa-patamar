@@ -245,8 +245,9 @@ teste de bancada.
 ## 2e. Outros processos e ligas do catálogo
 
 Além da cementação em caixa, o catálogo aberto inclui perfis indicativos de
-nitretação gasosa, alívio de tensões pós-solda (PWHT), revenido de aços temperados e
-ligas de alumínio/cobre-berílio. Riscos específicos:
+nitretação gasosa, alívio de tensões pós-solda (PWHT), revenido de aços temperados,
+ferros fundidos, magnésio, zinco, maraging, aço rápido e ligas de alumínio/cobre-
+berílio. Riscos específicos:
 
 - **Fragilidade ao revenido (aços temperados)**: patamares entre ~250 °C e 350 °C
   podem reduzir tenacidade/impacto. O seletor sinaliza `revenido_fragilizacao` no
@@ -276,6 +277,34 @@ ligas de alumínio/cobre-berílio. Riscos específicos:
   *quench* em água imediatamente ao fim do patamar e evite peça úmida no forno.
   **AA 5083 não é endurecível por precipitação**: recozimento pleno (~345 °C) produz
   o tempero O e não recupera H116/H321.
+- **Magnésio (AZ31B, AZ91D)**: magnésio em pó/aparas finas e a liga aquecida são
+  **inflamáveis** e podem queimar com chama intensa; nunca use água sobre magnésio em
+  chamas (use agente classe D seco ou areia seca, conforme o plano de emergência).
+  Mantenha a carga seca e livre de óleo/umidade, use **atmosfera protetora/inerte
+  validada**, afaste fontes de ignição e não ultrapasse ~400 °C sem procedimento
+  específico. Fundidos sob pressão de AZ91D podem empolar/trincar na solubilização;
+  valide o processo e a porosidade com o fabricante.
+- **Ferros fundidos (FC 250, FCD 450) e ADI**: peças fundidas são sensíveis a choque
+  térmico e distorção; aqueça e resfrie lentamente (taxas indicativas ≤100 °C/h e
+  resfriamento controlado a 50 °C/h). Ferro fundido cinza não é temperável para ganhar
+  dureza; use recozimento/alívio de tensões. ADI exige austenitização e **austêmpera
+  em banho de sal externo ao forno resistivo** e não possui perfil neste catálogo.
+- **Zinco (Zamak 3)**: ligas de zinco **não** recebem solubilização nem têmpera e não
+  devem exceder ~120 °C (risco de degradação de resistência/creep e estabilidade);
+  use apenas estabilização dimensional com peça seca e isenta de umidade.
+- **Aço rápido AISI M2 e maraging 300**: M2 austenitiza muito perto do início de
+  fusão (1190–1220 °C); no forno resistivo o perfil usa alvo 1190 °C e **teto duro de
+  1200 °C**. Faça os pré-aquecimentos, retire e tempere imediatamente em óleo aquecido/
+  ar/banho de sal (risco de incêndio) e revina 2–3× a 540–560 °C, evitando patamares
+  em 250–350 °C. O maraging 300 usa solubilização ~815–845 °C e envelhecimento
+  480–510 °C (não é têmpera/revenido de aço-carbono); use atmosfera protetora ou
+  vácuo quando necessário e confirme dureza-alvo/seção em AMS 6514/6515.
+- **Processos externos ao forno resistivo**: `homogeneizacao`, `inducao_chama` e
+  `criogenia` (além de austêmpera, martêmpera, carbonitretação e boretação) constam
+  apenas como referência qualitativa. Indução/chama exige gerador/bobina ou maçarico;
+  criogenia exige câmara adequada e avaliação de trinca/risco de oxigênio; banhos de sal
+  exigem forno/banho dedicado, ventilação e procedimento específico. Não tente
+  executá-los no forno resistivo nem no simulador.
 
 ## 3. Boas práticas de montagem elétrica
 

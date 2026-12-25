@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "AZ31B (magnésio) — Recozimento pleno (345 °C)",
+  "description": "Recozimento pleno de magnésio trabalhado AZ31B (UNS M11311; ASTM B90/B91): 100 °C/h até 345 °C, patamar de 60 min e resfriamento lento controlado a 50 °C/h até 100 °C. Faixa típica de recozimento pleno ~345 °C com resfriamento lento no forno (ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys). ATENÇÃO: magnésio e aparas finas são inflamáveis; use atmosfera protetora/inerte validada, evite umidade/água e não ultrapasse ~400 °C sem procedimento específico; confirmar com o fabricante/certificado.",
+  "material": "AZ31B",
+  "max_temp_c": 360.0,
+  "cooling_medium": "forno",
+  "atmosphere": "protetora",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de recozimento",
+      "target_c": 345.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 60.0,
+      "controlled_cooling": true,
+      "cooling_rate_c_h": 50.0,
+      "cooling_end_c": 100.0
+    }
+  ]
+}

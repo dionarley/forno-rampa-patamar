@@ -261,14 +261,14 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
   "csv_file": "forno_20261221_002115.csv",
   "profile_id": "sae4140_tempera_oleo",
   "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
-  "catalog_version": "2026.12-open.3",
+  "catalog_version": "2026.12-open.4",
   "cycles": [
     {
       "timestamp_iso": "2026-12-21T00:21:15.538-03:00",
       "controller_version": "0.8.0",
       "profile_id": "sae4140_tempera_oleo",
       "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
-      "catalog_version": "2026.12-open.3",
+      "catalog_version": "2026.12-open.4",
       "profile": {
         "name": "…",
         "material": "SAE 4140",
@@ -277,7 +277,7 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
         "profile_id": "sae4140_tempera_oleo",
         "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
         "taxonomy_path": "Têmpera e revenimento > Resistência ao desgaste / eixos > SAE 4140 (SAE_4140)",
-        "catalog_version": "2026.12-open.3"
+        "catalog_version": "2026.12-open.4"
       },
       "workpiece": {"geometria": "cilindro_solido", "massa_kg": 4.624032, "secao_critica_in": 0.984252, "...": "..."},
       "scaling": {"policy_enabled": true, "adjusted_segments": [0, 1], "changed_diffs": ["..."], "warnings": ["..."], "total_duration_s": 29572.1},

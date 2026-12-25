@@ -557,7 +557,11 @@ class UiSmokeTests(unittest.TestCase):
             "16MnCr5", "SAE_1020", "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160",
             "SAE_52100", "SAE_8620", "SAE_8640",
             "— Aços ferramenta —",
-            "AISI_D2", "AISI_H13", "AISI_O1",
+            "AISI_D2", "AISI_H13", "AISI_M2", "AISI_O1",
+            "— Aços especiais (maraging) —",
+            "Maraging_300",
+            "— Ferros fundidos —",
+            "FC250", "FCD450",
             "— Aeronáutica (alumínio) —",
             "AA_2024", "AA_6061", "AA_7075",
             "— Alumínio — extrusão e uso geral —",
@@ -574,6 +578,10 @@ class UiSmokeTests(unittest.TestCase):
             "Superduplex_2507",
             "— Cobre-berílio (Cu-Be) — molas/contatos —",
             "C17200",
+            "— Magnésio e ligas —",
+            "AZ31B", "AZ91D",
+            "— Zinco e ligas —",
+            "Zamak_3",
         ]
         self.assertEqual([text for text, _enabled, _selectable in entries], expected_sequence)
         headers = [text for text, enabled, selectable in entries if not (enabled and selectable)]

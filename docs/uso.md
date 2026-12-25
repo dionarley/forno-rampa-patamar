@@ -36,7 +36,7 @@ operação. Dados do catálogo são **indicativos** e exigem validação do usu�
 ![Catálogo em árvore filtrado por 'Têmpera 4140', com ramo expandido e detalhe do perfil](img/08-catalogo-arvore.png)
 
 Abra **Catálogo em árvore** para navegar em `Processo → Finalidade → Liga/Perfil`.
-A busca filtra os três níveis (aqui, `Têmpera 4140` mostra 3 de 75 perfis) sem alterar
+A busca filtra os três níveis (aqui, `Têmpera 4140` mostra 3 de 88 perfis) sem alterar
 o perfil selecionado. Duplo clique carrega o perfil; o botão direito abre atalhos para
 aplicar com escalonamento, abrir no editor ou usar a liga. A coluna **Peça** e a
 linha de detalhe sinalizam compatibilidade, origem e metadados de processo.
@@ -142,7 +142,7 @@ forno-rampa-patamar/
 │       ├── signal_leds.py     # widget dos 3 LEDs lógicos (verde/laranja/vermelho)
 │       ├── signal_bench.py    # diálogo de teste de beep + sinalizadores físicos
 │       └── worker.py          # QThread de controle, fila thread-safe, sinais Qt
-├── profiles/                  # 75 perfis prontos (aços, alumínio, ligas aero/navais, Cu-Be, cementação/PWHT)
+├── profiles/                  # 88 perfis prontos (aços, ferros fundidos, alumínio, Mg, Zn, ligas aero/navais, Cu-Be, cementação/PWHT)
 ├── data/
 │   └── alloys_open/           # catálogo aberto indicativo (catalog.json, schema.json, README)
 ├── tests/                     # unittest da stdlib + smoke test Qt offscreen (pytest-compatível)
@@ -153,7 +153,7 @@ forno-rampa-patamar/
 │   ├── seguranca.md           # falhas, corte físico independente, comissionamento
 │   ├── firmware.md            # camada embarcada C++ e formato PRF
 │   ├── recursos.md            # recursos detalhados e limitações
-│   ├── perfis.md              # catálogo comentado dos 75 perfis incluídos
+│   ├── perfis.md              # catálogo comentado dos 88 perfis incluídos
 │   ├── referencias.md         # livros, normas consultados e limitações
 │   ├── catalogo-mestre.md     # lista mestra de materiais e processos
 │   └── uso.md                 # instalação, ícone, fluxo de uso, CAD, testes

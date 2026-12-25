@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "Zamak 3 (Zn-Al) — Estabilização dimensional (100 °C)",
+  "description": "Estabilização dimensional de zinc die casting Zamak 3 (ASTM B86 / ZnAl4 / UNS Z35531): 50 °C/h até 100 °C, patamar de 240 min (4 h) e resfriamento ao ar até 60 °C. Faixa típica ~100 °C por 3–6 h com resfriamento ao ar; em ~70 °C são usados 10–20 h (ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; Metals Handbook Desk Edition). ATENÇÃO: ligas de zinco não recebem solubilização nem têmpera; não exceder ~120 °C e confirmar a norma ASTM B86 e o certificado.",
+  "material": "Zamak_3",
+  "max_temp_c": 120.0,
+  "cooling_medium": "ar",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de estabilização",
+      "target_c": 100.0,
+      "ramp_rate_c_h": 50.0,
+      "soak_min": 240.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

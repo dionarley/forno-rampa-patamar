@@ -142,12 +142,14 @@ Voltar ao [README](../README.md).
 - **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
   com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
   **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100,
-  SAE 8620/8640 e 16MnCr5), aços ferramenta (AISI D2/H13/O1), aeronáutica — alumínio
+  SAE 8620/8640 e 16MnCr5), aços ferramenta (AISI D2/H13/O1 e aço rápido M2),
+  aços especiais (Maraging 300), ferros fundidos (FC 250 e FCD 450), aeronáutica — alumínio
   (AA 2024/6061/7075), alumínio geral/extrusão (AA 6063), aços PH e 300M
   (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V), cobre-
-  berílio (C17200) e naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205,
-  superduplex 2507, 316L, HY-80, HY-100, Monel 400 e Monel K-500); ligas
-  personalizadas ficam em **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
+  berílio (C17200), naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205,
+  superduplex 2507, 316L, HY-80, HY-100, Monel 400 e Monel K-500), magnésio
+  (AZ31B/AZ91D) e zinco (Zamak 3); ligas personalizadas ficam em
+  **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
   desabilitados/não selecionáveis, e os mesmos grupos aparecem como títulos no painel
   de atalhos. Ao escolher uma liga conhecida, a densidade nominal é sugerida
   automaticamente e continua editável.
@@ -161,8 +163,8 @@ Voltar ao [README](../README.md).
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
   referência/escalonamento.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
-  (`schema_version = 1`, `catalog_version = 2026.12-open.3`) reúne 35 ligas, 75
-  entradas de perfil, 12 processos e 10 finalidades com proveniência explícita por
+  (`schema_version = 1`, `catalog_version = 2026.12-open.4`) reúne 42 ligas, 88
+  entradas de perfil, 15 processos e 10 finalidades com proveniência explícita por
   liga e/ou fonte (`source_name`, `standard_ref`, `license`,
   `nominal_density_kg_m3`, `typical_temp_range_c`, `notes`, `is_indicative`,
   `requires_user_validation`, `safety_warnings`), incluindo as fontes
@@ -176,7 +178,8 @@ Voltar ao [README](../README.md).
   `data_source_ref = data/alloys_open/catalog.json#<entry_id>`; `core/taxonomy.py`
   deriva a árvore de três níveis (`Processo/Tratamento → Finalidade/Aplicação →
   Liga/Perfil`) e as opções encadeadas do seletor guiado (`Finalidade → Processo →
-  Liga → Perfil recomendado`), ocultando ramos sem perfis (ex.: austêmpera), mantendo
+  Liga → Perfil recomendado`), ocultando ramos sem perfis (ex.: austêmpera,
+  homogeneização, indução/chama e criogenia), mantendo
   perfis personalizados em **Outros / não classificados**. Na **Visão geral**, o
   seletor guiado e a seção recolhível **Catálogo em árvore** permitem busca textual
   nos três níveis, duplo clique para carregar, atalhos de contexto (carregar, aplicar

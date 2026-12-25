@@ -2,8 +2,9 @@
 
 Aplicação desktop Linux (Python + PySide6) para controlar rampas e patamares de fornos
 elétricos de tratamento térmico: normalização, recozimento, têmpera, revenido,
-cementação em caixa, nitretação, alívio de tensões pós-solda e ligas de alumínio e
-cobre-berílio. Funciona offline, com simulador embutido e catálogo aberto indicativo.
+cementação em caixa, nitretação, alívio de tensões pós-solda, ferros fundidos,
+magnésio, zinco, ligas de alumínio, cobre-berílio e aços especiais. Funciona offline,
+com simulador embutido e catálogo aberto indicativo.
 
 ![Visão geral da aplicação com o simulador conectado](docs/img/01-visao-geral.png)
 
@@ -19,7 +20,7 @@ cobre-berílio. Funciona offline, com simulador embutido e catálogo aberto indi
 - **Controle PID + SSR zero-crossing** com anti-windup, derivada na medição e
   time-proportioning; máquina de estados `IDLE → RAMP → SOAK → COOL → DONE`, `HOLD` e
   `FAULT` travado até reset manual.
-- **Catálogo aberto e taxonomia navegável**: 35 ligas, 75 perfis, 12 processos e 10
+- **Catálogo aberto e taxonomia navegável**: 42 ligas, 88 perfis, 15 processos e 10
   finalidades, com seletor guiado (`Finalidade → Processo → Liga → Perfil`), árvore com
   busca e proveniência explícita. Dados **indicativos**: validar em norma/certificado.
 - **Segurança e sinalização**: supervisão de sensor, runaway, sobretemperatura e
@@ -68,7 +69,7 @@ alternativa com `pyside6-essentials` em [`docs/uso.md`](docs/uso.md#instalação
 - [`docs/arquitetura.md`](docs/arquitetura.md) — camadas, controle, worker/UI, drivers e recuperação.
 - [`docs/esquemas.md`](docs/esquemas.md) — JSON de perfil, CSV de telemetria, Modbus RTU e snapshot.
 - [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado, pinagem e protocolo.
-- [`docs/perfis.md`](docs/perfis.md) — catálogo comentado dos 75 perfis incluídos.
+- [`docs/perfis.md`](docs/perfis.md) — catálogo comentado dos 88 perfis incluídos.
 - [`docs/referencias.md`](docs/referencias.md) — livros, normas, o que embasaram e limitações.
 - [`docs/catalogo-mestre.md`](docs/catalogo-mestre.md) — lista mestra de materiais e processos de tratamento térmico.
 - [`CHANGELOG.md`](CHANGELOG.md) — versões e notas de lançamento.

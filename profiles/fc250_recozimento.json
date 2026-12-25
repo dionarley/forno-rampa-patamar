@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "FC 250 (ferro fundido cinza) — Recozimento (740 °C)",
+  "description": "Recozimento ferritizante de ferro fundido cinza FC 250: 100 °C/h até 740 °C, patamar de 120 min e resfriamento lento controlado a 50 °C/h até 200 °C. Faixa típica 700–760 °C para a maioria dos ferros cinza (ASM Handbook Vol. 4D / ASM Specialty Handbook: Cast Irons; Heat Treater's Guide: Irons and Steels); melhora a usinabilidade e alivia tensões. Recozimentos plenos acima de ~790 °C só quando a microestrutura exigir; confirmar na norma ASTM A48/ABNT NBR 6589.",
+  "material": "FC250",
+  "max_temp_c": 780.0,
+  "cooling_medium": "forno",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de recozimento",
+      "target_c": 740.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 120.0,
+      "controlled_cooling": true,
+      "cooling_rate_c_h": 50.0,
+      "cooling_end_c": 200.0
+    }
+  ]
+}

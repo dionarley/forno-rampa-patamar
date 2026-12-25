@@ -2,7 +2,7 @@ Voltar ao [README](../README.md).
 
 # Perfis incluídos
 
-Os 75 perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
+Os 88 perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
 `schema_version = 1` continuam sendo lidos com valores padrão) e terminam em `DONE` na
 simulação headless. Metadados opcionais de processo (`cooling_medium`, `atmosphere`,
 `soak_rule_min_per_mm`) aparecem no tooltip/detalhe da árvore e no seletor guiado. São **pontos de partida**: ajuste taxas, patamares e temperaturas
@@ -214,5 +214,46 @@ os arquivos do 16MnCr5 usam o prefixo `din_16mncr5_*`.
 > **tóxicos** (risco respiratório/crônico). Use exaustão/filtro absoluto e EPI,
 > limpe/desengraxe a peça antes do ciclo e confirme os limites de exposição
 > aplicáveis. O berílio exige validação do procedimento com o fabricante/certificado.
+
+## Ferros fundidos, maraging, aço rápido, magnésio e zinco
+
+Perfis indicativos para as lacunas da lista mestra, embasados em ASM Handbook (Vol.
+4A/4D/4E), Heat Treater's Guide: Irons and Steels / Nonferrous Alloys, ASM Specialty
+Handbooks e normas ASTM/AMS (A48, A536, A600, B86, B90/B91, B93/B94, AMS 6514/6515).
+Faixas e tempos dependem da seção, do grau e do produto: confirme sempre no
+certificado e na norma aplicável.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `fc250_alivio_tensoes.json` | FC 250 (ferro fundido cinza) — Alívio de tensões | 100 °C/h até 600 °C | 120 min | controlado 50 °C/h até 200 °C |
+| `fc250_recozimento.json` | FC 250 (ferro fundido cinza) — Recozimento | 100 °C/h até 740 °C | 120 min | controlado 50 °C/h até 200 °C |
+| `fcd450_alivio_tensoes.json` | FCD 450 (ferro fundido nodular) — Alívio de tensões | 80 °C/h até 540 °C | 120 min | controlado 50 °C/h até 200 °C |
+| `fcd450_recozimento.json` | FCD 450 (ferro fundido nodular) — Recozimento ferritizante | 80 °C/h até 710 °C | 120 min | controlado 50 °C/h até 200 °C |
+| `az31b_alivio_tensoes.json` | AZ31B (magnésio) — Alívio de tensões | 100 °C/h até 150 °C | 60 min | ao ar até 60 °C |
+| `az31b_recozimento.json` | AZ31B (magnésio) — Recozimento pleno | 100 °C/h até 345 °C | 60 min | controlado 50 °C/h até 100 °C |
+| `az91d_solubilizacao.json` | AZ91D (magnésio) — Solubilização T4 | 100 °C/h até 413 °C | 960 min (16 h) | ao ar até 60 °C |
+| `az91d_envelhecimento_t6.json` | AZ91D (magnésio) — Envelhecimento T6 | 100 °C/h até 168 °C | 960 min (16 h) | ao ar até 60 °C |
+| `zamak3_estabilizacao.json` | Zamak 3 (Zn-Al) — Estabilização dimensional | 50 °C/h até 100 °C | 240 min (4 h) | ao ar até 60 °C |
+| `maraging300_solubilizacao.json` | Maraging 300 (18Ni) — Solubilização | 150 °C/h até 815 °C | 60 min | ao ar até 60 °C |
+| `maraging300_envelhecimento.json` | Maraging 300 (18Ni) — Envelhecimento | 100 °C/h até 480 °C | 300 min (5 h) | ao ar até 60 °C |
+| `m2_tempera.json` | AISI M2 (aço rápido) — Têmpera | 200 °C/h até 450 e 850 °C; 150 °C/h até 1050 °C; 100 °C/h até 1190 °C | 15 + 15 + 10 + 2 min | retirar e resfriar em óleo aquecido/ar forçado/banho de sal |
+| `m2_revenido.json` | AISI M2 (aço rápido) — Revenido 550 °C | 150 °C/h até 550 °C | 120 min (repetir 2–3×) | ao ar até 60 °C |
+
+> ⚠️ **Segurança — novos grupos**:
+> - **Magnésio (AZ31B/AZ91D)**: magnésio e aparas finas são **inflamáveis**; use
+>   atmosfera protetora/inerte validada, mantenha a carga seca e livre de óleo,
+>   afaste fontes de ignição e **nunca aplique água** sobre magnésio em chamas. Não
+>   ultrapasse ~400 °C sem procedimento específico. Fundidos sob pressão de AZ91D
+>   podem empolar/trincar na solubilização; valide com o fabricante.
+> - **AISI M2**: a austenitização fica muito próxima do início de fusão (1190–1220 °C);
+>   no forno resistivo o perfil para em **1190 °C e teto de 1200 °C**. Faça os
+>   pré-aquecimentos, retire e tempere imediatamente em óleo aquecido/ar/banho de sal e
+>   revina 2–3× a 540–560 °C. Nunca use patamares de revenido em 250–350 °C.
+> - **Ferros fundidos e zinco**: aqueça e resfrie lentamente peças fundidas (risco de
+>   distorção/trinca). Ligas de zinco **não** recebem solubilização nem têmpera; o
+>   Zamak 3 usa apenas estabilização (~100 °C) e não deve exceder ~120 °C.
+> - **Maraging 300 e ADI**: maraging usa solubilização ~815–845 °C + envelhecimento
+>   480–510 °C (não é têmpera/revenido de aço-carbono); ADI exige austêmpera em banho
+>   de sal externo ao forno resistivo e **não** tem perfil neste catálogo.
 
 Veja também: [Recursos](recursos.md) · [Uso](uso.md) · [Referências](referencias.md) · [Segurança](seguranca.md).

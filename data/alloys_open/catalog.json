@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": "2026.12-open.3",
+  "catalog_version": "2026.12-open.4",
   "title": "Catálogo aberto indicativo de ligas e processos de tratamento térmico",
   "description": "Dataset local, sem rede em tempo de execução, com ligas, processos/finalidades e mapeamento para os perfis JSON do repositório. Todos os valores são indicativos e exigem validação do usuário; não há receitas certificadas.",
   "license": "MIT (estrutura e metadados do projeto); dados numéricos indicativos",
@@ -163,6 +163,33 @@
       "name": "Martêmpera",
       "purpose_ids": [],
       "notes": "Martêmpera: resfriamento interrompido logo acima da temperatura Mi (banho de sal/óleo quente), equalização e transformação martensítica com menor risco de trinca. Requer banho externo e controle de tempo; sem perfis indicativos neste dataset.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "livros-normas-metalurgia"
+    },
+    {
+      "id": "homogeneizacao",
+      "name": "Homogeneização",
+      "purpose_ids": [],
+      "notes": "Homogeneização de lingotes e produtos fundidos para reduzir segregação: temperaturas e tempos dependem da família (aços, superligas, alumínio, cobre) e do produto, sendo típicos de etapa de produção e não de peça acabada. Sem perfis de forno neste dataset; exige forno, atmosfera e norma específicos (ASM Handbook Vol. 4A/4E; Heat Treater's Guide).",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "livros-normas-metalurgia"
+    },
+    {
+      "id": "inducao_chama",
+      "name": "Endurecimento por indução ou chama",
+      "purpose_ids": [],
+      "notes": "Têmpera superficial por indução ou chama, com revenido localizado: requer gerador/bobina ou maçarico e resfriamento controlado, externos ao forno resistivo. Sem perfis neste dataset; referência ASM Handbook Vol. 4C (induction heating) e Vol. 4A/4D.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "source_id": "livros-normas-metalurgia"
+    },
+    {
+      "id": "criogenia",
+      "name": "Tratamento criogênico / subzero",
+      "purpose_ids": [],
+      "notes": "Resfriamento subzero (tipicamente -80 a -196 °C) após têmpera para reduzir austenita retida e estabilizar dimensões de aços-ferramenta, martensíticos e PH: requer câmara criogênica externa ao forno resistivo. Sem perfis neste dataset; referência ASM Handbook Vol. 4A/4D; validar risco de trinca, meio criogênico e norma aplicável.",
       "is_indicative": true,
       "requires_user_validation": true,
       "source_id": "livros-normas-metalurgia"
@@ -1192,6 +1219,216 @@
         "Não ultrapassar a temperatura de solubilização da liga; validar procedimento com o fabricante/certificado.",
         "Densidade nominal indicativa para cálculo de massa; confirmar em certificado/fabricante."
       ]
+    },
+    {
+      "id": "FC250",
+      "canonical_name": "Ferro fundido cinza FC 250",
+      "aliases": [
+        "FC250",
+        "FC 250",
+        "FC-250",
+        "ASTM A48 Class 40",
+        "G2500",
+        "Gray iron 40"
+      ],
+      "application_group": "cast_iron",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Ferro fundido cinza FC 250 (ASTM A48 Classe 40 / G2500 / ABNT NBR 6589): ASM Handbook Vol. 4D e ASM Specialty Handbook: Cast Irons; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASTM A48/A48M e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 7200.0,
+      "typical_temp_range_c": [
+        20.0,
+        800.0
+      ],
+      "notes": "Ferro fundido cinza lamelar (FC 250 / ASTM A48 Classe 40), densidade ~7,2 g/cm³. Alívio de tensões típico 510–650 °C; recozimento ferritizante 700–760 °C. Não é endurecível por têmpera convencional; grafita lamelar confere usinabilidade e amortecimento. Confirmar grau, seção e norma ASTM A48/ABNT NBR 6589.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Ferro fundido cinza não é temperável para aumentar dureza; use recozimento/alívio de tensões conforme o objetivo (usinabilidade ou estabilidade dimensional).",
+        "Aqueça e resfrie lentamente peças de paredes finas ou geometria complexa para evitar distorção/trinca; ajustar o patamar à seção.",
+        "Densidade e faixas típicas indicativas; validar no certificado e na norma ASTM A48/ABNT NBR 6589."
+      ]
+    },
+    {
+      "id": "FCD450",
+      "canonical_name": "Ferro fundido nodular FCD 450",
+      "aliases": [
+        "FCD450",
+        "FCD 450",
+        "FCD-450",
+        "ASTM A536 65-45-12",
+        "65-45-12",
+        "GGG-45",
+        "Ductile iron 65-45-12"
+      ],
+      "application_group": "cast_iron",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Ferro fundido nodular FCD 450 (ASTM A536 65-45-12 / GGG-45 / ABNT NBR 6916): ASM Handbook Vol. 4D e ASM Specialty Handbook: Cast Irons; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASTM A536 e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 7100.0,
+      "typical_temp_range_c": [
+        20.0,
+        800.0
+      ],
+      "notes": "Ferro fundido nodular ferrítico-perlítico (FCD 450 / ASTM A536 65-45-12), densidade ~7,1 g/cm³. Alívio de tensões de nodular não ligado 510–565 °C; recozimento ferritizante 705–720 °C. ADI (austemperado) exige austenitização ~870–900 °C e austêmpera em banho de sal externo ao forno resistivo. Confirmar grau, seção e norma ASTM A536/ABNT NBR 6916.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Ferro fundido nodular não ligado: alívio de tensões típico 510–565 °C; nodulares ligados podem exigir 565–650 °C — confirmar composição e norma.",
+        "Para ADI, a austêmpera requer banho de sal externo ao forno resistivo; este catálogo não traz perfil de austêmpera e não simula o banho.",
+        "Aqueça lentamente peças fundidas e evite choque térmico; densidade e faixas indicativas — validar no certificado."
+      ]
+    },
+    {
+      "id": "AZ31B",
+      "canonical_name": "Magnésio AZ31B",
+      "aliases": [
+        "AZ31B",
+        "AZ 31B",
+        "UNS M11311",
+        "M11311"
+      ],
+      "application_group": "magnesium",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Magnésio trabalhado AZ31B (UNS M11311; ASTM B90/B91): ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Magnesium and Magnesium Alloys; ASTM B90/B91 e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 1770.0,
+      "typical_temp_range_c": [
+        20.0,
+        400.0
+      ],
+      "notes": "Magnésio trabalhado Mg-Al-Zn (AZ31B / UNS M11311), densidade ~1,77 g/cm³. Alívio de tensões típico ~150 °C por 0,5–1 h; recozimento pleno ~345 °C com resfriamento lento. Não é endurecível por precipitação; usar atmosfera protetora/inerte e controlar risco de ignição. Confirmar produto e norma ASTM B90/B91.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Magnésio e aparas finas são inflamáveis: mantenha a carga livre de óleo/umidade, use atmosfera protetora/inerte validada e nunca aplique água sobre magnésio em chamas.",
+        "Não ultrapasse ~400 °C sem procedimento específico; a oxidação e o risco de ignição aumentam com a temperatura.",
+        "Densidade e faixas típicas indicativas; validar com o fabricante/certificado e a norma ASTM B90/B91."
+      ]
+    },
+    {
+      "id": "AZ91D",
+      "canonical_name": "Magnésio AZ91D",
+      "aliases": [
+        "AZ91D",
+        "AZ 91D",
+        "UNS M11916",
+        "M11916"
+      ],
+      "application_group": "magnesium",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Magnésio fundido AZ91D (UNS M11916; ASTM B93/B94): ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Magnesium and Magnesium Alloys; ASTM B93/B94 e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 1810.0,
+      "typical_temp_range_c": [
+        20.0,
+        450.0
+      ],
+      "notes": "Magnésio fundido Mg-Al-Zn (AZ91D / UNS M11916), densidade ~1,81 g/cm³. T4: solubilização ~413 °C (faixa 385–430 °C conforme produto) por 16–24 h; T6: envelhecimento ~168 °C por 16 h. Fundidos sob pressão podem conter porosidade e empolar/trincar no tratamento térmico; validar com o fabricante e ASTM B93/B94.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Magnésio é inflamável: use atmosfera protetora/inerte validada e mantenha fontes de ignição, umidade e água (sobre magnésio em chamas) longe do processo.",
+        "Peças fundidas sob pressão podem empolar ou trincar na solubilização; confirmar processo, porosidade e limites com o fabricante.",
+        "Densidade e faixas típicas indicativas; validar em certificado/norma ASTM B93/B94."
+      ]
+    },
+    {
+      "id": "Zamak_3",
+      "canonical_name": "Zamak 3 (Zn-Al)",
+      "aliases": [
+        "Zamak_3",
+        "Zamak 3",
+        "ZAMAK3",
+        "ZnAl4",
+        "ASTM B86",
+        "Z35531",
+        "UNS Z35531"
+      ],
+      "application_group": "zinc",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Zinco para fundição sob pressão Zamak 3 (ZnAl4 / UNS Z35531; ASTM B86): ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); Metals Handbook Desk Edition; ASTM B86 e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 6600.0,
+      "typical_temp_range_c": [
+        20.0,
+        150.0
+      ],
+      "notes": "Liga de zinco para fundição sob pressão Zn-4Al (Zamak 3 / ZnAl4), densidade ~6,6 g/cm³. Estabilização dimensional típica ~100 °C por 3–6 h com resfriamento ao ar (ou ~70 °C por 10–20 h). Ligas de zinco não recebem solubilização nem têmpera; não exceder ~120 °C. Confirmar norma ASTM B86 e certificado.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Ligas de zinco não são solubilizadas nem temperadas: use apenas estabilização/alívio de tensões para estabilidade dimensional.",
+        "Não exceder ~120 °C: acima dessa faixa a resistência/creep e a estabilidade dimensional podem degradar; validar com o fabricante.",
+        "Densidade e faixas típicas indicativas; validar em certificado/norma ASTM B86."
+      ]
+    },
+    {
+      "id": "Maraging_300",
+      "canonical_name": "Maraging 300 (18Ni)",
+      "aliases": [
+        "Maraging_300",
+        "Maraging 300",
+        "18Ni300",
+        "C300",
+        "AMS 6514",
+        "AMS 6515",
+        "X2NiCoMo18-9-5"
+      ],
+      "application_group": "special_steel",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Aço maraging 300 (18Ni, ~300 ksi; AMS 6514/6515): ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); AMS 6514/6515 e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 8000.0,
+      "typical_temp_range_c": [
+        20.0,
+        850.0
+      ],
+      "notes": "Aço maraging 18Ni(300) de ultra-alta resistência, densidade ~8,0 g/cm³. Solubilização típica 815–845 °C por ~1 h com resfriamento ao ar; envelhecimento 480–510 °C por 3–6 h (faixa de máxima resistência). Confirmar AMS 6514/6515, dureza-alvo e seção. Use atmosfera protetora/vácuo em peças acabadas.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Aço maraging: solubilizar em 815–845 °C e envelhecer em 480–510 °C; não usar os ciclos de têmpera/revenido de aços-carbono.",
+        "Use atmosfera protetora ou vácuo para evitar oxidação/contaminação em peças acabadas; confirmar AMS 6514/6515 e certificado.",
+        "Densidade e faixas típicas indicativas; validar tempo/temperatura pela dureza-alvo e seção."
+      ]
+    },
+    {
+      "id": "AISI_M2",
+      "canonical_name": "AISI M2 (aço rápido)",
+      "aliases": [
+        "AISI_M2",
+        "AISI M2",
+        "M2",
+        "HS6-5-2",
+        "1.3343",
+        "SKH51",
+        "ASTM A600"
+      ],
+      "application_group": "tool",
+      "source_id": "livros-normas-metalurgia",
+      "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
+      "standard_ref": "Aço rápido AISI M2 (HS6-5-2 / 1.3343): ASM Handbook Vol. 4A/4B/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASM Specialty Handbook: Tool Materials; ASTM A600 e certificado do material.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 8160.0,
+      "typical_temp_range_c": [
+        20.0,
+        1200.0
+      ],
+      "notes": "Aço rápido molibdênio-tungstênio AISI M2 (HS6-5-2 / 1.3343), densidade ~8,16 g/cm³. Austenitização típica 1190–1220 °C em forno a vácuo, atmosfera protetora ou banho de sal, com pré-aquecimento em etapas; têmpera em óleo/ar/sal e revenido 540–560 °C por ~2 h, repetido 2–3 vezes. Nunca exceder 1200 °C no forno resistivo. Confirmar ASTM A600 e certificado.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "AISI M2 austenitiza muito perto do início de fusão (1190–1220 °C): no forno resistivo, nunca exceder 1200 °C; use forno a vácuo/atmosfera protetora ou banho de sal.",
+        "Faça os pré-aquecimentos (450/850/1050 °C), retire e tempere imediatamente (óleo aquecido/ar/sal) e revenir 2–3× a 540–560 °C para evitar trinca e austenita retida.",
+        "Densidade e faixas típicas indicativas; validar em certificado/norma ASTM A600 e com o fornecedor do aço."
+      ]
     }
   ],
   "entries": [
@@ -2169,6 +2406,175 @@
       "is_indicative": true,
       "requires_user_validation": true,
       "notes": "Revenido de 16MnCr5 cementado/temperado a 180 °C/2 h (faixa 150–200 °C)."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/fc250_alivio_tensoes",
+      "profile_id": "fc250_alivio_tensoes",
+      "profile_file": "fc250_alivio_tensoes.json",
+      "material_id": "FC250",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "FC 250 (ferro fundido cinza) — Alívio de tensões (600 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Alívio de tensões de ferro fundido cinza FC 250 a 600 °C/2 h com resfriamento lento controlado (faixa típica 510–650 °C; ASM Handbook Vol. 4D / Heat Treater's Guide)."
+    },
+    {
+      "entry_id": "recozimento/usinabilidade/fc250_recozimento",
+      "profile_id": "fc250_recozimento",
+      "profile_file": "fc250_recozimento.json",
+      "material_id": "FC250",
+      "process_id": "recozimento",
+      "purpose_id": "usinabilidade",
+      "profile_name": "FC 250 (ferro fundido cinza) — Recozimento (740 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Recozimento ferritizante de FC 250 a 740 °C/2 h para usinabilidade (faixa típica 700–760 °C; ASM Handbook Vol. 4D / ASM Specialty Handbook: Cast Irons)."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/fcd450_alivio_tensoes",
+      "profile_id": "fcd450_alivio_tensoes",
+      "profile_file": "fcd450_alivio_tensoes.json",
+      "material_id": "FCD450",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "FCD 450 (ferro fundido nodular) — Alívio de tensões (540 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Alívio de tensões de ferro fundido nodular FCD 450 a 540 °C/2 h (faixa típica não ligada 510–565 °C; ASM Handbook Vol. 4D / Heat Treater's Guide)."
+    },
+    {
+      "entry_id": "recozimento/usinabilidade/fcd450_recozimento",
+      "profile_id": "fcd450_recozimento",
+      "profile_file": "fcd450_recozimento.json",
+      "material_id": "FCD450",
+      "process_id": "recozimento",
+      "purpose_id": "usinabilidade",
+      "profile_name": "FCD 450 (ferro fundido nodular) — Recozimento ferritizante (710 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Recozimento ferritizante de FCD 450 a 710 °C/2 h com resfriamento lento (faixa típica 705–720 °C; ASM Handbook Vol. 4D / ASM Specialty Handbook: Cast Irons)."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/az31b_alivio_tensoes",
+      "profile_id": "az31b_alivio_tensoes",
+      "profile_file": "az31b_alivio_tensoes.json",
+      "material_id": "AZ31B",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "AZ31B (magnésio) — Alívio de tensões (150 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Alívio de tensões de magnésio AZ31B a 150 °C/1 h (faixa típica ~149 °C, 0,5–1 h; ASM Handbook Vol. 4E / Heat Treater's Guide: Nonferrous Alloys); exige atmosfera protetora/inerte e controle de risco de ignição."
+    },
+    {
+      "entry_id": "recozimento/usinabilidade/az31b_recozimento",
+      "profile_id": "az31b_recozimento",
+      "profile_file": "az31b_recozimento.json",
+      "material_id": "AZ31B",
+      "process_id": "recozimento",
+      "purpose_id": "usinabilidade",
+      "profile_name": "AZ31B (magnésio) — Recozimento pleno (345 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Recozimento pleno de magnésio AZ31B a 345 °C/1 h com resfriamento lento (ASM Handbook Vol. 4E / Heat Treater's Guide: Nonferrous Alloys); exige atmosfera protetora/inerte."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/az91d_solubilizacao",
+      "profile_id": "az91d_solubilizacao",
+      "profile_file": "az91d_solubilizacao.json",
+      "material_id": "AZ91D",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AZ91D (magnésio) — Solubilização T4 (413 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Solubilização T4 de magnésio AZ91D a 413 °C/16 h (faixa típica 385–430 °C conforme produto; ASM Handbook Vol. 4E / Heat Treater's Guide: Nonferrous Alloys); validar risco de empolação em fundidos sob pressão."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/estrutural_leve/az91d_envelhecimento_t6",
+      "profile_id": "az91d_envelhecimento_t6",
+      "profile_file": "az91d_envelhecimento_t6.json",
+      "material_id": "AZ91D",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "estrutural_leve",
+      "profile_name": "AZ91D (magnésio) — Envelhecimento T6 (168 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Envelhecimento T6 de AZ91D a 168 °C/16 h após solubilização (ASM Handbook Vol. 4E / Heat Treater's Guide: Nonferrous Alloys); exige atmosfera protetora/inerte."
+    },
+    {
+      "entry_id": "alivio_tensoes/estabilidade_dimensional/zamak3_estabilizacao",
+      "profile_id": "zamak3_estabilizacao",
+      "profile_file": "zamak3_estabilizacao.json",
+      "material_id": "Zamak_3",
+      "process_id": "alivio_tensoes",
+      "purpose_id": "estabilidade_dimensional",
+      "profile_name": "Zamak 3 (Zn-Al) — Estabilização dimensional (100 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Estabilização dimensional de Zamak 3 a 100 °C/4 h (faixa típica 100 °C/3–6 h; ASM Handbook Vol. 4E / Heat Treater's Guide: Nonferrous Alloys); ligas de zinco não recebem solubilização."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/tenacidade_choque/maraging300_solubilizacao",
+      "profile_id": "maraging300_solubilizacao",
+      "profile_file": "maraging300_solubilizacao.json",
+      "material_id": "Maraging_300",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "Maraging 300 (18Ni) — Solubilização (815 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Solubilização de maraging 300 a 815 °C/1 h (faixa típica 815–845 °C; ASM Handbook Vol. 4A/4D / Heat Treater's Guide / AMS 6514/6515); seguir envelhecimento."
+    },
+    {
+      "entry_id": "envelhecimento_solubilizacao/tenacidade_choque/maraging300_envelhecimento",
+      "profile_id": "maraging300_envelhecimento",
+      "profile_file": "maraging300_envelhecimento.json",
+      "material_id": "Maraging_300",
+      "process_id": "envelhecimento_solubilizacao",
+      "purpose_id": "tenacidade_choque",
+      "profile_name": "Maraging 300 (18Ni) — Envelhecimento (480 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Envelhecimento de maraging 300 a 480 °C/5 h (faixa típica 480–510 °C, 3–6 h; ASM Handbook Vol. 4A/4D / Heat Treater's Guide / AMS 6514/6515)."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/m2_tempera",
+      "profile_id": "m2_tempera",
+      "profile_file": "m2_tempera.json",
+      "material_id": "AISI_M2",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "AISI M2 (HSS) — Têmpera (1190 °C)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Têmpera de aço rápido AISI M2 com pré-aquecimentos a 450/850/1050 °C e austenitização a 1190 °C (faixa 1190–1220 °C; ASM Handbook Vol. 4A/4B/4D / Heat Treater's Guide); nunca exceder 1200 °C; revenir imediatamente 2–3× a 540–560 °C."
+    },
+    {
+      "entry_id": "tempera_revenimento/desgaste_eixos/m2_revenido",
+      "profile_id": "m2_revenido",
+      "profile_file": "m2_revenido.json",
+      "material_id": "AISI_M2",
+      "process_id": "tempera_revenimento",
+      "purpose_id": "desgaste_eixos",
+      "profile_name": "AISI M2 (HSS) — Revenido (550 °C, repetir 2–3×)",
+      "source_id": "livros-normas-metalurgia",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "notes": "Revenido de AISI M2 a 550 °C/2 h (faixa 540–560 °C; ASM Handbook Vol. 4A/4D / Heat Treater's Guide); repetir 2–3 vezes com resfriamento ao ar entre ciclos."
     }
   ]
 }

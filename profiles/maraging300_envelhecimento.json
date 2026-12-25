@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "Maraging 300 (18Ni) — Envelhecimento (480 °C)",
+  "description": "Envelhecimento de aço maraging 300 previamente solubilizado: 100 °C/h até 480 °C, patamar de 300 min (5 h) e resfriamento ao ar até 60 °C. Faixa típica 480–510 °C por 3–6 h para máxima resistência, conforme a dureza-alvo e a seção (ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels; AMS 6514/6515). Confirmar tempo e atmosfera protetora/vácuo em peças acabadas.",
+  "material": "Maraging_300",
+  "max_temp_c": 520.0,
+  "cooling_medium": "ar",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de envelhecimento",
+      "target_c": 480.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 300.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

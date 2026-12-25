@@ -2,6 +2,17 @@
 
 ## [Não lançado]
 
+- Catálogo `2026.12-open.4` (42 ligas, 88 perfis, 15 processos): preenche lacunas da
+  lista mestra com 7 ligas e 13 perfis indicativos — ferros fundidos cinza FC 250 e
+  nodular FCD 450 (alívio de tensões e recozimento), magnésio AZ31B (alívio de tensões
+  e recozimento) e AZ91D (solubilização T4 e envelhecimento T6), zinc die casting
+  Zamak 3 (estabilização dimensional), aço maraging 300 (solubilização e envelhecimento)
+  e aço rápido AISI M2 (têmpera e revenido) — além dos processos qualitativos sem
+  perfil `homogeneizacao`, `inducao_chama` e `criogenia` (equipamento externo ao forno
+  resistivo). Todos citam `livros-normas-metalurgia` e trazem avisos específicos
+  (inflamabilidade do magnésio, banho de sal externo para ADI, limite de 1200 °C para
+  M2, estabilização sem solubilização para zamak). Densidades, grupos de aplicação,
+  testes de cobertura e documentação foram atualizados.
 - Catálogo `2026.12-open.3` (35 ligas, 75 perfis): adiciona o perfil de solubilização
   AA 6063 (`aa6063_solubilizacao.json`), revisa os perfis de alumínio contra o Teal
   Sheets 2025, normas AMS/ASTM/ISO/EN e os handbooks ASM, reduz os tetos de

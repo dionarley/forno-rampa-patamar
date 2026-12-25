@@ -45,9 +45,9 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertEqual(validate_catalog_dataset(), [])
         catalog = default_catalog()
         self.assertEqual(catalog.schema_version, CATALOG_SCHEMA_VERSION)
-        self.assertEqual(catalog.catalog_version, "2026.12-open.3")
-        self.assertEqual(catalog.material_count, 35)
-        self.assertEqual(catalog.entry_count, 75)
+        self.assertEqual(catalog.catalog_version, "2026.12-open.4")
+        self.assertEqual(catalog.material_count, 42)
+        self.assertEqual(catalog.entry_count, 88)
         self.assertTrue(catalog.title)
         self.assertIn("MIT", catalog.license)
         self.assertTrue(catalog.data_source_ref)
@@ -105,9 +105,9 @@ class CatalogDatasetTests(unittest.TestCase):
 
     def test_new_metals_profiles_purposes_and_processes(self) -> None:
         catalog = default_catalog()
-        self.assertEqual(len(catalog.materials), 35)
-        self.assertEqual(len(catalog.entries), 75)
-        self.assertEqual(len(catalog.processes), 12)
+        self.assertEqual(len(catalog.materials), 42)
+        self.assertEqual(len(catalog.entries), 88)
+        self.assertEqual(len(catalog.processes), 15)
         self.assertEqual(len(catalog.purposes), 10)
         self.assertIsNotNone(catalog.source("livros-normas-metalurgia"))
         purpose_ids = {p.id for p in catalog.purposes}
@@ -118,6 +118,13 @@ class CatalogDatasetTests(unittest.TestCase):
             ("SAE_8620", "industrial"),
             ("SAE_8640", "industrial"),
             ("16MnCr5", "industrial"),
+            ("AISI_M2", "tool"),
+            ("Maraging_300", "special_steel"),
+            ("FC250", "cast_iron"),
+            ("FCD450", "cast_iron"),
+            ("AZ31B", "magnesium"),
+            ("AZ91D", "magnesium"),
+            ("Zamak_3", "zinc"),
             ("C17200", "cobre_berilio"),
         ):
             material = catalog.material(material_id)
@@ -151,7 +158,15 @@ class CatalogDatasetTests(unittest.TestCase):
         )
 
         # Processos declarados sem perfis: purpose_ids vazio e fora do seletor.
-        for process_id in ("austempera", "carbonitretacao", "boretacao", "martempera"):
+        for process_id in (
+            "austempera",
+            "carbonitretacao",
+            "boretacao",
+            "martempera",
+            "homogeneizacao",
+            "inducao_chama",
+            "criogenia",
+        ):
             process = catalog.process(process_id)
             self.assertIsNotNone(process, process_id)
             assert process is not None
@@ -160,9 +175,12 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertEqual(len(catalog.entries_for(process_id="nitretacao")), 1)
         self.assertEqual(len(catalog.entries_for(process_id="alivio_tensoes_solda")), 1)
         opts = guided_options(catalog)
-        self.assertNotIn("austempera", {p.id for p in opts.processes})
-        self.assertIn("nitretacao", {p.id for p in opts.processes})
-        self.assertIn("alivio_tensoes_solda", {p.id for p in opts.processes})
+        process_ids = {p.id for p in opts.processes}
+        self.assertNotIn("austempera", process_ids)
+        for process_id in ("homogeneizacao", "inducao_chama", "criogenia"):
+            self.assertNotIn(process_id, process_ids)
+        self.assertIn("nitretacao", process_ids)
+        self.assertIn("alivio_tensoes_solda", process_ids)
 
     def test_bibliography_cites_only_books_and_standards(self) -> None:
         catalog = default_catalog()
@@ -269,6 +287,60 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertEqual(profiles["sae1020_alivio_tensoes_solda.json"].segments[0].target_c, 595.0)
         self.assertEqual(profiles["c17200_envelhecimento.json"].segments[0].target_c, 315.0)
 
+    def test_gap_filling_profiles_load_and_cite_books(self) -> None:
+        catalog = default_catalog()
+        store = ProfileStore(DEFAULT_PROFILES_DIR)
+        expected = {
+            "fc250_alivio_tensoes.json": ("FC250", "alivio_tensoes", "estabilidade_dimensional", 600.0),
+            "fc250_recozimento.json": ("FC250", "recozimento", "usinabilidade", 740.0),
+            "fcd450_alivio_tensoes.json": ("FCD450", "alivio_tensoes", "estabilidade_dimensional", 540.0),
+            "fcd450_recozimento.json": ("FCD450", "recozimento", "usinabilidade", 710.0),
+            "az31b_alivio_tensoes.json": ("AZ31B", "alivio_tensoes", "estabilidade_dimensional", 150.0),
+            "az31b_recozimento.json": ("AZ31B", "recozimento", "usinabilidade", 345.0),
+            "az91d_solubilizacao.json": ("AZ91D", "envelhecimento_solubilizacao", "estrutural_leve", 413.0),
+            "az91d_envelhecimento_t6.json": ("AZ91D", "envelhecimento_solubilizacao", "estrutural_leve", 168.0),
+            "zamak3_estabilizacao.json": ("Zamak_3", "alivio_tensoes", "estabilidade_dimensional", 100.0),
+            "maraging300_solubilizacao.json": ("Maraging_300", "envelhecimento_solubilizacao", "tenacidade_choque", 815.0),
+            "maraging300_envelhecimento.json": ("Maraging_300", "envelhecimento_solubilizacao", "tenacidade_choque", 480.0),
+            "m2_tempera.json": ("AISI_M2", "tempera_revenimento", "desgaste_eixos", 1190.0),
+            "m2_revenido.json": ("AISI_M2", "tempera_revenimento", "desgaste_eixos", 550.0),
+        }
+        for filename, (material_id, process_id, purpose_id, target) in expected.items():
+            with self.subTest(profile=filename):
+                entry = catalog.entry_for_profile_file(filename)
+                self.assertIsNotNone(entry, filename)
+                assert entry is not None
+                self.assertEqual(entry.material_id, material_id)
+                self.assertEqual(entry.process_id, process_id)
+                self.assertEqual(entry.purpose_id, purpose_id)
+                self.assertEqual(entry.source_id, "livros-normas-metalurgia")
+                material = catalog.material(material_id)
+                self.assertIsNotNone(material, material_id)
+                assert material is not None
+                self.assertEqual(material.source_id, "livros-normas-metalurgia")
+                self.assertTrue(material.is_indicative)
+                self.assertTrue(material.requires_user_validation)
+                self.assertTrue(material.safety_warnings)
+                profile = store.load(DEFAULT_PROFILES_DIR / filename)
+                self.assertEqual(profile.validate(), [])
+                self.assertEqual(profile.material, material_id)
+                self.assertAlmostEqual(profile.max_target_c, target, places=6)
+                self.assertIsNotNone(profile.cooling_medium, filename)
+                self.assertIsNotNone(profile.atmosphere, filename)
+                self.assertEqual(Profile.from_json(profile.to_json()).to_dict(), profile.to_dict())
+
+        # Cobertura de segurança específica dos novos grupos.
+        m2 = store.load(DEFAULT_PROFILES_DIR / "m2_tempera.json")
+        self.assertEqual(m2.max_temp_c, 1200.0)
+        self.assertEqual((m2.cooling_medium, m2.atmosphere), ("oleo", "protetora"))
+        self.assertIn("1200", m2.description)
+        for name in ("az31b_alivio_tensoes.json", "az31b_recozimento.json", "az91d_solubilizacao.json"):
+            profile = store.load(DEFAULT_PROFILES_DIR / name)
+            self.assertEqual(profile.atmosphere, "protetora")
+            self.assertIn("inflam", profile.description.lower())
+        zamak = store.load(DEFAULT_PROFILES_DIR / "zamak3_estabilizacao.json")
+        self.assertIn("não recebem solubilização", zamak.description.lower())
+
     def test_aliases_preserve_current_profile_material_ids(self) -> None:
         catalog = default_catalog()
         expected = {
@@ -351,7 +423,7 @@ class TaxonomyTests(unittest.TestCase):
         # na árvore de 3 níveis.
         self.assertEqual(len(tree.nodes), 8)
         self.assertNotIn("austempera", {node.id for node in tree.nodes})
-        self.assertEqual(tree.total_leaves, 75)
+        self.assertEqual(tree.total_leaves, 88)
         for process in tree.nodes:
             self.assertTrue(process.name)
             self.assertTrue(process.purposes)
@@ -464,7 +536,7 @@ class TaxonomyTests(unittest.TestCase):
             self.profiles,
             piece=PieceState(massa_kg=4.624, secao_critica_mm=25.0, t_max_c=500.0, material_liga="AA_2024"),
         )
-        self.assertEqual(tree.total_leaves, 75)
+        self.assertEqual(tree.total_leaves, 88)
         flagged = tree.find_leaf(profile_file="sae4140_tempera_oleo_eixo_escalonado.json")
         self.assertIsNotNone(flagged)
         assert flagged is not None
@@ -565,6 +637,8 @@ class TaxonomyTests(unittest.TestCase):
         self.assertEqual(len(opts.purposes), 10)
         process_ids = {p.id for p in opts.processes}
         self.assertNotIn("austempera", process_ids)  # sem perfis no dataset
+        for process_id in ("homogeneizacao", "inducao_chama", "criogenia"):
+            self.assertNotIn(process_id, process_ids)
         self.assertIn("tempera_revenimento", process_ids)
 
         opts = guided_options(self.catalog, purpose_id="desgaste_eixos")
@@ -614,7 +688,7 @@ class TaxonomyTests(unittest.TestCase):
         profiles = dict(self.profiles)
         profiles["perfil_personalizado_teste.json"] = custom
         tree = build_taxonomy_tree(self.catalog, profiles)
-        self.assertEqual(tree.total_leaves, 76)
+        self.assertEqual(tree.total_leaves, 89)
         self.assertEqual(len(tree.nodes), 9)
         unclassified = next(n for n in tree.nodes if n.id == UNCLASSIFIED_PROCESS_ID)
         self.assertGreaterEqual(unclassified.leaf_count, 1)
@@ -746,7 +820,7 @@ class ProfileMetadataAndSessionTests(unittest.TestCase):
         self.assertEqual(meta["profile"]["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(meta["profile"]["source_ref"], meta["source_ref"])
         self.assertIn("taxonomy_path", meta["profile"])
-        self.assertEqual(meta["catalog_version"], "2026.12-open.3")
+        self.assertEqual(meta["catalog_version"], "2026.12-open.4")
 
         custom = Profile(
             name="Perfil custom rastreável",
@@ -790,7 +864,7 @@ class ProfileMetadataAndSessionTests(unittest.TestCase):
             self.assertEqual(meta["schema_version"], 1)
             self.assertEqual(meta["profile_id"], "sae4140_tempera_oleo")
             self.assertTrue(meta["source_ref"].startswith("data/alloys_open/catalog.json#"))
-            self.assertEqual(meta["catalog_version"], "2026.12-open.3")
+            self.assertEqual(meta["catalog_version"], "2026.12-open.4")
             self.assertEqual(meta["cycles"][0]["profile"]["profile_id"], "sae4140_tempera_oleo")
             # Cabeçalho fixo de 8 colunas do CSV não muda.
             self.assertEqual(

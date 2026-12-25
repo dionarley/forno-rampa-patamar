@@ -17,7 +17,7 @@ referência está em [`catalogo-mestre.md`](catalogo-mestre.md).
 | `source_id` | Fonte declarada | Uso no dataset |
 |---|---|---|
 | `repo-profiles-indicative` | Perfis de tratamento térmico do próprio repositório | Classificação inicial de ligas, processos, finalidades e perfis já existentes; nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook, Heat Treater's Guide e ASM Specialty Handbooks. |
-| `livros-normas-metalurgia` | **ASM Handbook Vol. 4 (1991) e Vol. 4A–4F**; **Heat Treater's Guide: Practices and Procedures for Irons and Steels** (Chandler, 2. ed., 1995) e **for Nonferrous Alloys** (Chandler, 1996); **ASM Specialty Handbooks** (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); **Chiaverini, Aços e Ferros Fundidos**; normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis | Faixas típicas de cementação de aços (SAE 8620, 16MnCr5), têmpera e revenido (SAE 8640), nitretação gasosa, alívio de tensões pós-solda (PWHT) e solubilização/envelhecimento de Cu-Be (C17200). |
+| `livros-normas-metalurgia` | **ASM Handbook Vol. 4 (1991) e Vol. 4A–4F**; **Heat Treater's Guide: Practices and Procedures for Irons and Steels** (Chandler, 2. ed., 1995) e **for Nonferrous Alloys** (Chandler, 1996); **ASM Specialty Handbooks** (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); **Chiaverini, Aços e Ferros Fundidos**; normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis | Faixas típicas de cementação de aços (SAE 8620, 16MnCr5), têmpera e revenido (SAE 8640, aço rápido AISI M2), nitretação gasosa, alívio de tensões pós-solda (PWHT), solubilização/envelhecimento de Cu-Be (C17200) e maraging 300, ferros fundidos (FC 250, FCD 450), magnésio (AZ31B, AZ91D) e estabilização de Zamak 3. |
 | `aluminio-normas-oficiais` | The Aluminum Association **Teal Sheets (dez/2025)**; **SAE AMS 2770R/2772H/2771F/2658E/2750H**; **ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004**; **ISO 209:2007** e **ISO 2107:2023**; **EN 573-3:2026** e **EN 515:2017**; **ASM Handbook Vol. 4E (2016)**; **Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996)**; **ASM Specialty Handbook: Aluminum (Davis, 1993)** | Conferência de designação, densidade nominal, faixas típicas de solubilização/envelhecimento, limites de segurança e rastreabilidade das ligas de alumínio (AA 2024, 5083, 6061, 6063 e 7075). |
 
 As referências foram usadas de forma **parafraseada**: o repositório guarda apenas
@@ -98,6 +98,10 @@ Aluminum**, **AMS 2770R/2772H/2771F** e **ASTM B918/B917**.
 |---|---|---|
 | **ASTM A29 / ASTM A322** | Barras e forjados de aço-carbono e de baixa liga. | Usadas para confirmar especificação do produto; a receita térmica vem do livro/norma de tratamento. |
 | **ASTM A681** | Aços-ferramenta (composição e requisitos de produto). | Confirmar classe (D, H, O etc.) e certificado. |
+| **ASTM A600** | Aço rápido (composição e requisitos de produto), incluindo AISI M2. | Confirmar classe e certificado; a receita térmica vem do ASM/Heat Treater's Guide. |
+| **ASTM A48/A48M e ASTM A536** | Ferros fundidos cinza (A48) e nodular (A536). | Confirmar grau/classe (FC 250 / ASTM A48 Classe 40; FCD 450 / ASTM A536 65-45-12) e certificado. |
+| **ASTM B90/B91, B93/B94 e B86** | Magnésio trabalhado (B90/B91) e fundido (B93/B94); zinco para fundição sob pressão (B86). | Confirmar produto/liga (AZ31B, AZ91D, Zamak 3) e certificado. |
+| **SAE AMS 6514 / AMS 6515** | Aço maraging 300 (18Ni) — produto e requisitos. | Usadas com ASM/Heat Treater's Guide para solubilização e envelhecimento; confirmar dureza-alvo e seção. |
 | **ASTM A240 / ASTM A564** | Chapas/placas inoxidáveis (A240); barras e forjados de inox endurecível por precipitação (A564). | Confirmar produto e condição de fornecimento. |
 | **SAE AMS 2750H-2024** | Pirometria e qualificação de fornos. | Aplicável a qualquer família; requisito de sistema de qualidade. |
 | **SAE AMS 2759 e AMS 2759/1, /2, /3** | Requisitos gerais e específicos de tratamento térmico de peças de aço. | AMS 2759/1 (carbono e baixa liga), /2 (alta resistência) e /3 (PH, maraging e endurecimento secundário). |
@@ -165,6 +169,29 @@ Aluminum**, **AMS 2770R/2772H/2771F** e **ASTM B918/B917**.
   ~775–1035 °C (perfil indicativo em 785 °C/1 h) com resfriamento em água e
   envelhecimento em ~300–510 °C por 2–5 h (perfil indicativo em 315 °C/3 h);
   avisos explícitos de toxicidade de poeira e fumos de berílio.
+- **Ferros fundidos** (FC 250, FCD 450): **ASM Handbook Vol. 4D**,
+  **Heat Treater's Guide: Irons and Steels**, **ASM Specialty Handbook: Cast
+  Irons** e **ASTM A48/A536** — alívio de tensões típico de cinza 510–650 °C
+  (perfil 600 °C) e de nodular não ligado 510–565 °C (perfil 540 °C); recozimento
+  ferritizante ~700–760 °C (perfis 740/710 °C). ADI e ferros maleável/branco/ligado
+  ficam sem perfil; a austêmpera ADI exige banho de sal externo ao forno resistivo.
+- **Magnésio** (AZ31B, AZ91D): **ASM Handbook Vol. 4E**, **Heat Treater's Guide:
+  Nonferrous Alloys**, **ASM Specialty Handbook: Magnesium** e **ASTM
+  B90/B91/B93/B94** — AZ31B: alívio de tensões ~150 °C por 0,5–1 h e recozimento
+  pleno ~345 °C; AZ91D: solubilização ~385–430 °C por 16–24 h (perfil 413 °C/16 h)
+  e envelhecimento ~168 °C/16 h. Exigem atmosfera protetora/inerte validada e
+  avisos de inflamabilidade/empolação de fundidos sob pressão.
+- **Zinco** (Zamak 3): **ASM Handbook Vol. 4E**, **Heat Treater's Guide:
+  Nonferrous Alloys**, **Metals Handbook Desk Edition** e **ASTM B86** —
+  estabilização dimensional ~100 °C por 3–6 h (perfil 100 °C/4 h), sem
+  solubilização nem têmpera; não exceder ~120 °C.
+- **Maraging 300 e AISI M2**: **ASM Handbook Vol. 4A/4B/4D**, **Heat Treater's
+  Guide: Irons and Steels**, **ASM Specialty Handbook: Tool Materials**, **AMS
+  6514/6515** e **ASTM A600** — maraging: solubilização 815–845 °C por ~1 h
+  (perfil 815 °C) e envelhecimento 480–510 °C por 3–6 h (perfil 480 °C/5 h);
+  AISI M2: austenitização 1190–1220 °C com pré-aquecimentos (perfil 1190 °C, teto
+  duro de 1200 °C), têmpera em óleo/ar/sal e revenido 540–560 °C por ~2 h repetido
+  2–3× (perfil 550 °C/2 h).
 
 ## Limitações
 
@@ -181,6 +208,6 @@ Aluminum**, **AMS 2770R/2772H/2771F** e **ASTM B918/B917**.
   e planejamento; a validação final exige metalografia/ensaio, certificado do
   material, norma aplicável e comissionamento em bancada com corte físico
   independente (ver [`seguranca.md`](seguranca.md)).
-- O `catalog_version` atual é `2026.12-open.3` (35 ligas, 75 perfis, 12 processos e
+- O `catalog_version` atual é `2026.12-open.4` (42 ligas, 88 perfis, 15 processos e
   10 finalidades). Alterações futuras devem atualizar o dataset e os testes em
   `tests/test_catalog_taxonomy.py`.

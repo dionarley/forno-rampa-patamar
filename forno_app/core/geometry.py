@@ -72,6 +72,7 @@ _KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
     "AA7075": 2810.0,
     "AISID2": 7700.0,
     "AISIH13": 7800.0,
+    "AISIM2": 8160.0,
     "AISIO1": 7810.0,
     "SAE1020": 7850.0,
     "SAE1045": 7850.0,
@@ -104,6 +105,13 @@ _KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
     "HY100": 7870.0,
     "MONEL400": 8800.0,
     "MONELK500": 8440.0,
+    # Ferros fundidos, aço maraging, magnésio e zinco (perfis indicativos).
+    "FC250": 7200.0,
+    "FCD450": 7100.0,
+    "MARAGING300": 8000.0,
+    "AZ31B": 1770.0,
+    "AZ91D": 1810.0,
+    "ZAMAK3": 6600.0,
 }
 MATERIAL_DENSITIES_KG_M3: dict[str, float] = dict(_KNOWN_MATERIAL_DENSITIES_KG_M3)
 
@@ -124,7 +132,11 @@ _MATERIAL_APPLICATIONS: dict[str, str] = {
     "C17200": "cobre_berilio",
     "AISID2": "tool",
     "AISIH13": "tool",
+    "AISIM2": "tool",
     "AISIO1": "tool",
+    "MARAGING300": "special_steel",
+    "FC250": "cast_iron",
+    "FCD450": "cast_iron",
     "AA2024": "aero_aluminum",
     "AA6061": "aero_aluminum",
     "AA7075": "aero_aluminum",
@@ -146,11 +158,16 @@ _MATERIAL_APPLICATIONS: dict[str, str] = {
     "HY100": "naval",
     "MONEL400": "naval",
     "MONELK500": "naval",
+    "AZ31B": "magnesium",
+    "AZ91D": "magnesium",
+    "ZAMAK3": "zinc",
 }
 
 MATERIAL_APPLICATION_LABELS_PT: dict[str, str] = {
     "industrial": "Aços carbono e liga",
     "tool": "Aços ferramenta",
+    "special_steel": "Aços especiais (maraging)",
+    "cast_iron": "Ferros fundidos",
     "aero_aluminum": "Aeronáutica (alumínio)",
     "aluminio_geral": "Alumínio — extrusão e uso geral",
     "aero_steel": "Aeronáutica (aços PH e 300M)",
@@ -158,12 +175,16 @@ MATERIAL_APPLICATION_LABELS_PT: dict[str, str] = {
     "aero_titanium": "Aeronáutica (titânio)",
     "naval": "Naval (ligas marítimas)",
     "cobre_berilio": "Cobre-berílio (Cu-Be) — molas/contatos",
+    "magnesium": "Magnésio e ligas",
+    "zinc": "Zinco e ligas",
     "custom": "Outras ligas / personalizadas",
 }
 
 MATERIAL_APPLICATION_ORDER: tuple[str, ...] = (
     "industrial",
     "tool",
+    "special_steel",
+    "cast_iron",
     "aero_aluminum",
     "aluminio_geral",
     "aero_steel",
@@ -171,6 +192,8 @@ MATERIAL_APPLICATION_ORDER: tuple[str, ...] = (
     "aero_titanium",
     "naval",
     "cobre_berilio",
+    "magnesium",
+    "zinc",
     "custom",
 )
 

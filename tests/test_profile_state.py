@@ -448,12 +448,25 @@ class MaterialApplicationTests(unittest.TestCase):
             "SAE_4140": "industrial",
             "AISI_D2": "tool",
             "AISI H13": "tool",
+            "AISI_M2": "tool",
+            "Maraging_300": "special_steel",
+            "FC250": "cast_iron",
+            "FCD450": "cast_iron",
+            "AZ31B": "magnesium",
+            "AZ91D": "magnesium",
+            "Zamak_3": "zinc",
             "AA_2024": "aero_aluminum",
             "AA 6061": "aero_aluminum",
             "17-4PH": "aero_steel",
             "17-4 PH": "aero_steel",
             "15-5PH": "aero_steel",
             "300M": "aero_steel",
+            "Maraging_300": "special_steel",
+            "FC250": "cast_iron",
+            "FCD450": "cast_iron",
+            "AZ31B": "magnesium",
+            "AZ91D": "magnesium",
+            "Zamak_3": "zinc",
             "A286": "aero_superalloy",
             "Inconel 718": "aero_superalloy",
             "Ti-6Al-4V": "aero_titanium",
@@ -485,6 +498,13 @@ class MaterialApplicationTests(unittest.TestCase):
         self.assertEqual(material_application_label("Monel K-500"), "Naval (ligas marítimas)")
         self.assertEqual(material_application_label("AA 6063"), "Alumínio — extrusão e uso geral")
         self.assertEqual(material_application_label("C17200"), "Cobre-berílio (Cu-Be) — molas/contatos")
+        self.assertEqual(material_application_label("AISI_M2"), "Aços ferramenta")
+        self.assertEqual(material_application_label("Maraging_300"), "Aços especiais (maraging)")
+        self.assertEqual(material_application_label("FC250"), "Ferros fundidos")
+        self.assertEqual(material_application_label("FCD450"), "Ferros fundidos")
+        self.assertEqual(material_application_label("AZ31B"), "Magnésio e ligas")
+        self.assertEqual(material_application_label("AZ91D"), "Magnésio e ligas")
+        self.assertEqual(material_application_label("Zamak_3"), "Zinco e ligas")
         self.assertEqual(material_application_label("Liga_Exotica"), "Outras ligas / personalizadas")
 
         groups = group_materials_by_application([
@@ -506,6 +526,74 @@ class MaterialApplicationTests(unittest.TestCase):
         )
         self.assertEqual(group_materials_by_application([]), [])
 
+        new_groups = group_materials_by_application(
+            ["FC250", "FCD450", "AZ31B", "AZ91D", "Zamak_3", "Maraging_300", "AISI_M2"]
+        )
+        self.assertEqual(
+            [(key, label, names) for key, label, names in new_groups],
+            [
+                ("tool", "Aços ferramenta", ["AISI_M2"]),
+                ("special_steel", "Aços especiais (maraging)", ["Maraging_300"]),
+                ("cast_iron", "Ferros fundidos", ["FC250", "FCD450"]),
+                ("magnesium", "Magnésio e ligas", ["AZ31B", "AZ91D"]),
+                ("zinc", "Zinco e ligas", ["Zamak_3"]),
+            ],
+        )
+
+    def test_gap_filling_materials_profiles_and_densities_are_available(self) -> None:
+        from pathlib import Path
+
+        from forno_app.core.geometry import known_material_density_kg_m3
+
+        expected_density = {
+            "FC250": 7200.0,
+            "FCD450": 7100.0,
+            "Maraging_300": 8000.0,
+            "AZ91D": 1810.0,
+            "AZ31B": 1770.0,
+            "Zamak_3": 6600.0,
+            "AISI_M2": 8160.0,
+        }
+        for material, density in expected_density.items():
+            with self.subTest(material=material):
+                self.assertEqual(known_material_density_kg_m3(material), density)
+
+        expected_counts = {material: 2 for material in expected_density}
+        expected_counts["Zamak_3"] = 1
+        by_material: dict[str, list[Profile]] = {key: [] for key in expected_counts}
+        profiles_dir = Path(__file__).resolve().parents[1] / "profiles"
+        for path in sorted(profiles_dir.glob("*.json")):
+            profile = Profile.from_json(path.read_text(encoding="utf-8"))
+            if profile.material in by_material:
+                by_material[profile.material].append(profile)
+        for material, count in expected_counts.items():
+            with self.subTest(material=material):
+                self.assertEqual(len(by_material[material]), count)
+        self.assertEqual(
+            sorted(seg.target_c for p in by_material["FC250"] for seg in p.segments),
+            [600.0, 740.0],
+        )
+        self.assertEqual(
+            sorted(seg.target_c for p in by_material["FCD450"] for seg in p.segments),
+            [540.0, 710.0],
+        )
+        self.assertEqual(
+            sorted(seg.target_c for p in by_material["AZ31B"] for seg in p.segments),
+            [150.0, 345.0],
+        )
+        self.assertEqual(
+            sorted(seg.target_c for p in by_material["AZ91D"] for seg in p.segments),
+            [168.0, 413.0],
+        )
+        self.assertEqual(
+            sorted(seg.target_c for p in by_material["Maraging_300"] for seg in p.segments),
+            [480.0, 815.0],
+        )
+        self.assertEqual(
+            sorted(seg.target_c for p in by_material["AISI_M2"] for seg in p.segments),
+            [450.0, 550.0, 850.0, 1050.0, 1190.0],
+        )
+
     def test_all_shipped_profile_materials_are_classified(self) -> None:
         from pathlib import Path
 
@@ -525,7 +613,14 @@ class MaterialApplicationTests(unittest.TestCase):
             "C17200": "cobre_berilio",
             "AISI D2": "tool",
             "AISI H13": "tool",
+            "AISI_M2": "tool",
             "AISI O1": "tool",
+            "Maraging_300": "special_steel",
+            "FC250": "cast_iron",
+            "FCD450": "cast_iron",
+            "AZ31B": "magnesium",
+            "AZ91D": "magnesium",
+            "Zamak_3": "zinc",
             "AA 2024": "aero_aluminum",
             "AA 6061": "aero_aluminum",
             "AA 7075": "aero_aluminum",

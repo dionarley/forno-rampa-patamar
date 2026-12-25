@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "AZ31B (magnésio) — Alívio de tensões (150 °C)",
+  "description": "Alívio de tensões de magnésio trabalhado AZ31B (UNS M11311; ASTM B90/B91): 100 °C/h até 150 °C, patamar de 60 min e resfriamento ao ar até 60 °C. Faixa típica ~149 °C por 0,5–1 h (ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASM Specialty Handbook: Magnesium and Magnesium Alloys). ATENÇÃO: magnésio e aparas finas são inflamáveis; use atmosfera protetora/inerte validada, mantenha fontes de ignição e água (sobre magnésio em chamas) fora do processo e confirme o procedimento com o fabricante.",
+  "material": "AZ31B",
+  "max_temp_c": 200.0,
+  "cooling_medium": "ar",
+  "atmosphere": "protetora",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de alívio de tensões",
+      "target_c": 150.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}
