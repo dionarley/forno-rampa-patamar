@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "catalog_version": "2026.12-open.7",
-  "title": "Catálogo aberto indicativo de ligas e processos de tratamento térmico",
-  "description": "Dataset local, sem rede em tempo de execução, com ligas, processos/finalidades e mapeamento para os perfis JSON do repositório. Todos os valores são indicativos e exigem validação do usuário; não há receitas certificadas.",
+  "catalog_version": "2026.12-open.8",
+  "title": "Catálogo aberto indicativo de materiais e processos de tratamento térmico",
+  "description": "Dataset local, sem rede em tempo de execução, com materiais (ligas metálicas e vidros) classificados por família ampla (ferrosos, não ferrosos e outros/não metais), processos/finalidades e mapeamento para os perfis JSON do repositório. Todos os valores são indicativos e exigem validação do usuário; não há receitas certificadas.",
   "license": "MIT (estrutura e metadados do projeto); dados numéricos indicativos",
   "data_source_ref": "data/alloys_open/catalog.json",
   "sources": [
@@ -25,6 +25,13 @@
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
       "license": "MIT (metadados do projeto); referências de livros e normas parafraseadas para uso indicativo — normas completas são pagas e não redistribuídas; validar na norma e edição vigentes.",
       "notes": "Inclui a ABNT NBR 12315:2020 (ligas de alumínio trabalháveis — tratamento térmico — requisitos). Usado para conferir densidades nominais, classificação de séries tratáveis/não tratáveis, faixas típicas de solubilização/envelhecimento e limites de segurança do alumínio. O perfil define alvo e patamar; a forma do produto (laminado, extrudado, forjado, fundido) e a espessura determinam a receita aplicável."
+    },
+    {
+      "source_id": "livros-normas-vidros-ceramicas",
+      "source_name": "ASM Engineered Materials Handbook Vol. 4: Ceramics and Glasses (1991); ASTM C336 e ASTM C598 (pontos de recozimento/annealing e de strain de vidros); ISO 7884-4 e ISO 7884-7 (viscosidade e pontos fixos de vidros); ISO 3585 (vidro borossilicato 3.3)",
+      "standard_ref": "ASM Engineered Materials Handbook Vol. 4: Ceramics and Glasses (ASM International, 1991); ASTM C336 (Standard Test Method for Annealing Point and Strain Point of Glass by Fiber Elongation); ASTM C598 (Standard Test Method for Annealing Point and Strain Point of Glass by Beam Bending); ISO 7884-4 e ISO 7884-7; ISO 3585 (Borosilicate glass 3.3 — Properties); certificado/datasheet do fabricante. Confirmar edição vigente e propriedades do vidro específico.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "notes": "Fonte de livros/handbooks e normas para vidros (não metais) usados em alívio de tensões/recozimento (annealing). Nenhum perfil de forno foi criado para vidros: temperaturas, taxas e patamares dependem da composição, geometria e fabricante e exigem validação."
     }
   ],
   "processes": [
@@ -249,6 +256,7 @@
         "AlCu4Mg1"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -279,6 +287,7 @@
         "5083"
       ],
       "application_group": "naval",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -308,6 +317,7 @@
         "6061"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -338,6 +348,7 @@
         "7075"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -368,6 +379,7 @@
         "UNS S66286"
       ],
       "application_group": "aero_superalloy",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -396,6 +408,7 @@
         "Latão naval"
       ],
       "application_group": "naval",
+      "material_family": "nonferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -423,6 +436,7 @@
         "CN90"
       ],
       "application_group": "naval",
+      "material_family": "nonferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -450,6 +464,7 @@
         "CN70"
       ],
       "application_group": "naval",
+      "material_family": "nonferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -477,6 +492,7 @@
         "Bronze alumínio-níquel"
       ],
       "application_group": "naval",
+      "material_family": "nonferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -505,6 +521,7 @@
         "D2 tool steel"
       ],
       "application_group": "tool",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -533,6 +550,7 @@
         "UNS S32205"
       ],
       "application_group": "naval",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -561,6 +579,7 @@
         "H13 tool steel"
       ],
       "application_group": "tool",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -587,6 +606,7 @@
         "HY100"
       ],
       "application_group": "naval",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -613,6 +633,7 @@
         "HY80"
       ],
       "application_group": "naval",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -641,6 +662,7 @@
         "UNS N07718"
       ],
       "application_group": "aero_superalloy",
+      "material_family": "nonferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -668,6 +690,7 @@
         "UNS N04400"
       ],
       "application_group": "naval",
+      "material_family": "nonferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -696,6 +719,7 @@
         "UNS N05500"
       ],
       "application_group": "naval",
+      "material_family": "nonferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -724,6 +748,7 @@
         "O1 tool steel"
       ],
       "application_group": "tool",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -752,6 +777,7 @@
         "UNS S15500"
       ],
       "application_group": "aero_steel",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -780,6 +806,7 @@
         "UNS S17400"
       ],
       "application_group": "aero_steel",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -808,6 +835,7 @@
         "AISI 1020"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -837,6 +865,7 @@
         "AISI 1045"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -866,6 +895,7 @@
         "42CrMo4"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -894,6 +924,7 @@
         "AISI 4340"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -922,6 +953,7 @@
         "AISI 5160"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -951,6 +983,7 @@
         "100Cr6"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -978,6 +1011,7 @@
         "UNS S31603"
       ],
       "application_group": "naval",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -1005,6 +1039,7 @@
         "UNS K44220"
       ],
       "application_group": "aero_steel",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -1033,6 +1068,7 @@
         "UNS S32750"
       ],
       "application_group": "naval",
+      "material_family": "ferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -1061,6 +1097,7 @@
         "UNS R56400"
       ],
       "application_group": "aero_titanium",
+      "material_family": "nonferrous",
       "source_id": "repo-profiles-indicative",
       "source_name": "Perfis de tratamento térmico do repositório forno-rampa-patamar (valores típicos indicativos)",
       "standard_ref": "Sem norma única verificada no dataset — nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide e ASM Specialty Handbooks; validar na norma do produto e no certificado do material.",
@@ -1090,6 +1127,7 @@
         "AISI 8620"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Aço de cementação Ni-Cr-Mo (SAE/AISI 8620 / UNS G86200): ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASTM A29/A322 e certificado do material; SAE AMS 2759/1 conforme aplicação.",
@@ -1119,6 +1157,7 @@
         "AISI 8640"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Aço-liga Ni-Cr-Mo (SAE/AISI 8640 / UNS G86400): ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASTM A29/A322 e certificado do material; SAE AMS 2759/1 conforme aplicação.",
@@ -1146,6 +1185,7 @@
         "1.7131"
       ],
       "application_group": "industrial",
+      "material_family": "ferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Aço de cementação Cr-Mn (DIN 1.7131 / EN 10084): ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); EN 10084 e certificado do material.",
@@ -1175,6 +1215,7 @@
         "AlMgSi0.5"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1205,6 +1246,7 @@
         "1060"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1233,6 +1275,7 @@
         "1100"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1261,6 +1304,7 @@
         "1350"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1289,6 +1333,7 @@
         "2014"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1317,6 +1362,7 @@
         "2017"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1345,6 +1391,7 @@
         "2117"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1373,6 +1420,7 @@
         "2124"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1401,6 +1449,7 @@
         "2219"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1429,6 +1478,7 @@
         "2036"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1457,6 +1507,7 @@
         "2011"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1485,6 +1536,7 @@
         "2025"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1513,6 +1565,7 @@
         "2018"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1541,6 +1594,7 @@
         "2038"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1569,6 +1623,7 @@
         "2218"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1597,6 +1652,7 @@
         "2008"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1625,6 +1681,7 @@
         "2618"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1653,6 +1710,7 @@
         "2090"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1681,6 +1739,7 @@
         "2091"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1709,6 +1768,7 @@
         "3003"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1737,6 +1797,7 @@
         "3004"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1765,6 +1826,7 @@
         "3105"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1793,6 +1855,7 @@
         "5005"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1821,6 +1884,7 @@
         "5050"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1849,6 +1913,7 @@
         "5052"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1877,6 +1942,7 @@
         "5056"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1905,6 +1971,7 @@
         "5086"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1933,6 +2000,7 @@
         "5154"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1961,6 +2029,7 @@
         "5182"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -1989,6 +2058,7 @@
         "5254"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2017,6 +2087,7 @@
         "5454"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2045,6 +2116,7 @@
         "5456"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2073,6 +2145,7 @@
         "5457"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2101,6 +2174,7 @@
         "5652"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2129,6 +2203,7 @@
         "6005"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2157,6 +2232,7 @@
         "6009"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2185,6 +2261,7 @@
         "6010"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2213,6 +2290,7 @@
         "6053"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2241,6 +2319,7 @@
         "6066"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2269,6 +2348,7 @@
         "6013"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2297,6 +2377,7 @@
         "6070"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2325,6 +2406,7 @@
         "6111"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2353,6 +2435,7 @@
         "6151"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2381,6 +2464,7 @@
         "6262"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2409,6 +2493,7 @@
         "6463"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2437,6 +2522,7 @@
         "6951"
       ],
       "application_group": "aluminio_geral",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2465,6 +2551,7 @@
         "7005"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2494,6 +2581,7 @@
         "7001"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2523,6 +2611,7 @@
         "7049"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2552,6 +2641,7 @@
         "7050"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2581,6 +2671,7 @@
         "7079"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2610,6 +2701,7 @@
         "7178"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2639,6 +2731,7 @@
         "7475"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2668,6 +2761,7 @@
         "7175"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -2698,6 +2792,7 @@
         "201.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2728,6 +2823,7 @@
         "204.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2758,6 +2854,7 @@
         "206.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2788,6 +2885,7 @@
         "222.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2818,6 +2916,7 @@
         "295.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2848,6 +2947,7 @@
         "296.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2878,6 +2978,7 @@
         "328.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2908,6 +3009,7 @@
         "333.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2938,6 +3040,7 @@
         "336.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2968,6 +3071,7 @@
         "355.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -2998,6 +3102,7 @@
         "356.0"
       ],
       "application_group": "aluminio_fundido",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: ligas fundidas — Aluminum Association ANSI H35.1/H35.2 e ASTM B917/B917M; ligas trabalhadas (referência) — Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Tratamento térmico: fundidos — AMS 2771F; trabalháveis — ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H, ASTM B918/B918M/B917/B917M. Inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e norma do produto.",
@@ -3028,6 +3133,7 @@
         "Alclad7475"
       ],
       "application_group": "aero_aluminum",
+      "material_family": "nonferrous",
       "source_id": "aluminio-normas-oficiais",
       "source_name": "The Aluminum Association Teal Sheets (dez/2025); SAE AMS 2770R/2772H/2771F/2658E/2750H; ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004; ISO 209:2007 e ISO 2107:2023; EN 573-3:2026 e EN 515:2017; ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993)",
       "standard_ref": "Livros: ASM Handbook Vol. 4E (2016); Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Aluminum (Davis, 1993). Designação/composição: Teal Sheets, ISO 209, EN 573-3, ABNT NBR 6834. Têmpera: ISO 2107, EN 515. Tratamento térmico: ABNT NBR 12315:2020 (ligas trabalháveis — requisitos), AMS 2770R/2772H/2771F, ASTM B918/B918M/B917/B917M; produto conforme ASTM B209/B211/B221/B247 ou EN 485-2/755-2/586-2/1706; inspeção: AMS 2658E, ASTM B557/E18/E1004; pirometria: AMS 2750H. Confirmar edição vigente e requisitos da peça.",
@@ -3058,6 +3164,7 @@
         "CuBe"
       ],
       "application_group": "cobre_berilio",
+      "material_family": "nonferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Cobre-berílio C17200 (UNS C17200 / CuBe2): ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASTM B194/B196/B197/B953; SAE AMS 4533/4534/4535/4650/4651 conforme o produto.",
@@ -3088,6 +3195,7 @@
         "Gray iron 40"
       ],
       "application_group": "cast_iron",
+      "material_family": "ferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Ferro fundido cinza FC 250 (ASTM A48 Classe 40 / G2500 / ABNT NBR 6589): ASM Handbook Vol. 4D e ASM Specialty Handbook: Cast Irons; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASTM A48/A48M e certificado do material.",
@@ -3119,6 +3227,7 @@
         "Ductile iron 65-45-12"
       ],
       "application_group": "cast_iron",
+      "material_family": "ferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Ferro fundido nodular FCD 450 (ASTM A536 65-45-12 / GGG-45 / ABNT NBR 6916): ASM Handbook Vol. 4D e ASM Specialty Handbook: Cast Irons; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASTM A536 e certificado do material.",
@@ -3147,6 +3256,7 @@
         "M11311"
       ],
       "application_group": "magnesium",
+      "material_family": "nonferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Magnésio trabalhado AZ31B (UNS M11311; ASTM B90/B91): ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Magnesium and Magnesium Alloys; ASTM B90/B91 e certificado do material.",
@@ -3175,6 +3285,7 @@
         "M11916"
       ],
       "application_group": "magnesium",
+      "material_family": "nonferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Magnésio fundido AZ91D (UNS M11916; ASTM B93/B94): ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbook: Magnesium and Magnesium Alloys; ASTM B93/B94 e certificado do material.",
@@ -3206,6 +3317,7 @@
         "UNS Z35531"
       ],
       "application_group": "zinc",
+      "material_family": "nonferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Zinco para fundição sob pressão Zamak 3 (ZnAl4 / UNS Z35531; ASTM B86): ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996); Metals Handbook Desk Edition; ASTM B86 e certificado do material.",
@@ -3237,6 +3349,7 @@
         "X2NiCoMo18-9-5"
       ],
       "application_group": "special_steel",
+      "material_family": "ferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Aço maraging 300 (18Ni, ~300 ksi; AMS 6514/6515): ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); AMS 6514/6515 e certificado do material.",
@@ -3268,6 +3381,7 @@
         "ASTM A600"
       ],
       "application_group": "tool",
+      "material_family": "ferrous",
       "source_id": "livros-normas-metalurgia",
       "source_name": "ASM Handbook Vol. 4 (Heat Treating, 1991) e Vol. 4A–4F; Heat Treater's Guide: Practices and Procedures for Irons and Steels (Chandler, 2. ed., 1995) e for Nonferrous Alloys (Chandler, 1996); ASM Specialty Handbooks (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); Chiaverini, Aços e Ferros Fundidos (ABM); normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis",
       "standard_ref": "Aço rápido AISI M2 (HS6-5-2 / 1.3343): ASM Handbook Vol. 4A/4B/4D; Heat Treater's Guide: Irons and Steels (Chandler, 1995); ASM Specialty Handbook: Tool Materials; ASTM A600 e certificado do material.",
@@ -3284,6 +3398,71 @@
         "AISI M2 austenitiza muito perto do início de fusão (1190–1220 °C): no forno resistivo, nunca exceder 1200 °C; use forno a vácuo/atmosfera protetora ou banho de sal.",
         "Faça os pré-aquecimentos (450/850/1050 °C), retire e tempere imediatamente (óleo aquecido/ar/sal) e revenir 2–3× a 540–560 °C para evitar trinca e austenita retida.",
         "Densidade e faixas típicas indicativas; validar em certificado/norma ASTM A600 e com o fornecedor do aço."
+      ]
+    },
+    {
+      "id": "Vidro_SodaLime",
+      "canonical_name": "Vidro soda-lima (float)",
+      "aliases": [
+        "Vidro_SodaLime",
+        "Vidro soda-lima",
+        "Vidro soda-lima (float)",
+        "Vidro soda calcário",
+        "Soda-lime glass",
+        "Float glass"
+      ],
+      "application_group": "vidros",
+      "material_family": "nonmetal",
+      "source_id": "livros-normas-vidros-ceramicas",
+      "source_name": "ASM Engineered Materials Handbook Vol. 4: Ceramics and Glasses (1991); ASTM C336 e ASTM C598 (pontos de recozimento/annealing e de strain de vidros); ISO 7884-4 e ISO 7884-7 (viscosidade e pontos fixos de vidros); ISO 3585 (vidro borossilicato 3.3)",
+      "standard_ref": "Vidro soda-lima: ASTM C336 e ASTM C598 (annealing/strain point de vidros); ISO 7884-4/7884-7; ASM Engineered Materials Handbook Vol. 4: Ceramics and Glasses (1991); certificado/ficha do fabricante.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 2500.0,
+      "typical_temp_range_c": [
+        20.0,
+        560.0
+      ],
+      "notes": "Vidro soda-lima (float) para alívio de tensões/recozimento (annealing): a região típica de annealing fica por volta de 530–560 °C e a de strain por volta de 500–510 °C, dependendo da composição e do fabricante; exige patamar e resfriamento lento. Sem perfil de forno neste dataset: nenhum ciclo, taxa ou patamar foi incorporado; confirmar em ASTM C336/C598, ISO 7884-7, ASM Engineered Materials Handbook Vol. 4 e ficha do fabricante antes de criar perfil ou tratar peça real.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Material não metálico (vidro): não há perfil de forno cadastrado; confirmar o ciclo de alívio de tensões/recozimento (annealing) em norma/fabricante e validar em amostra.",
+        "Vidro é frágil e sensível a choque térmico: gradientes de temperatura podem gerar trinca; aquecer e resfriar lentamente com uniformidade validada.",
+        "Densidade, faixa típica e temperaturas de annealing/strain são indicativas; confirmar composição, certificado/ficha do fabricante e ASTM C336/C598 ou ISO 7884-7 antes do uso.",
+        "Sem perfil de forno neste dataset: os valores registrados não constituem receita certificada."
+      ]
+    },
+    {
+      "id": "Vidro_Borosilicato_3_3",
+      "canonical_name": "Vidro borossilicato 3.3",
+      "aliases": [
+        "Vidro_Borosilicato_3_3",
+        "Vidro borossilicato 3.3",
+        "Borosilicato 3.3",
+        "Borosilicate glass 3.3",
+        "Boro 3.3",
+        "Pyrex 7740",
+        "Duran"
+      ],
+      "application_group": "vidros",
+      "material_family": "nonmetal",
+      "source_id": "livros-normas-vidros-ceramicas",
+      "source_name": "ASM Engineered Materials Handbook Vol. 4: Ceramics and Glasses (1991); ASTM C336 e ASTM C598 (pontos de recozimento/annealing e de strain de vidros); ISO 7884-4 e ISO 7884-7 (viscosidade e pontos fixos de vidros); ISO 3585 (vidro borossilicato 3.3)",
+      "standard_ref": "Vidro borossilicato 3.3: ISO 3585 (propriedades do vidro borossilicato 3.3); ASTM C336 e ASTM C598 (annealing/strain point); ISO 7884-4/7884-7; ASM Engineered Materials Handbook Vol. 4: Ceramics and Glasses (1991); certificado/ficha do fabricante.",
+      "license": "Referências de livros e normas citadas para uso indicativo; dados parafraseados — não redistribuir tabelas integrais; validar na fonte/norma vigente.",
+      "nominal_density_kg_m3": 2230.0,
+      "typical_temp_range_c": [
+        20.0,
+        560.0
+      ],
+      "notes": "Vidro borossilicato 3.3 para alívio de tensões/recozimento (annealing): valores típicos indicativos de annealing ~560 °C, strain ~510 °C e amolecimento ~820 °C, dependentes do fabricante; sem perfil de forno neste dataset. Confirmar em ISO 3585, ASTM C336/C598, ISO 7884-7, ASM Engineered Materials Handbook Vol. 4 e ficha do fabricante antes de criar perfil ou tratar peça real.",
+      "is_indicative": true,
+      "requires_user_validation": true,
+      "safety_warnings": [
+        "Material não metálico (vidro): não há perfil de forno cadastrado; confirmar o ciclo de alívio de tensões/recozimento (annealing) em norma/fabricante e validar em amostra.",
+        "Vidro borossilicato é frágil e sensível a choque térmico; usar rampas e resfriamento lentos com uniformidade validada.",
+        "Densidade, faixa típica e temperaturas de annealing/strain são indicativas; confirmar no certificado/ficha do fabricante e em ASTM C336/C598, ISO 7884-7 ou ISO 3585 antes do uso.",
+        "Sem perfil de forno neste dataset: os valores registrados não constituem receita certificada."
       ]
     }
   ],

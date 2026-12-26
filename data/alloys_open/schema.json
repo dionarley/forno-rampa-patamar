@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.invalid/forno-rampa-patamar/alloys_open.schema.json",
-  "title": "Catálogo aberto indicativo de ligas e processos de tratamento térmico",
+  "title": "Catálogo aberto indicativo de materiais e processos de tratamento térmico",
   "type": "object",
   "required": [
     "schema_version",
@@ -77,6 +77,7 @@
           "canonical_name",
           "aliases",
           "application_group",
+          "material_family",
           "source_name",
           "standard_ref",
           "license",
@@ -91,6 +92,11 @@
           "canonical_name": { "type": "string", "minLength": 1 },
           "aliases": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
           "application_group": { "type": "string", "minLength": 1 },
+          "material_family": {
+            "type": "string",
+            "enum": ["ferrous", "nonferrous", "nonmetal"],
+            "description": "Família ampla: ferrosos, não ferrosos ou outros/não metais (ex.: vidros e cerâmicas)."
+          },
           "source_id": { "type": "string" },
           "source_name": { "type": "string", "minLength": 1 },
           "standard_ref": { "type": "string", "minLength": 1 },

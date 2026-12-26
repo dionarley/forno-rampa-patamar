@@ -4,12 +4,30 @@ Voltar ao [README](../README.md) · [Referências](referencias.md).
 
 Este documento lista as **famílias de materiais e os processos de tratamento
 térmico** cobertos pelas obras de referência adotadas no projeto — ASM Handbook
-Vol. 4 e 4A–4F, *Heat Treater's Guide* (Chandler, 1995/1996), ASM Specialty
-Handbooks, Chiaverini e normas ASTM/SAE AMS/ISO/EN/ABNT/ASME/AWS — e mostra o que
-já existe no catálogo aberto (`data/alloys_open/catalog.json`) e o que é apenas
-referência para trabalho futuro. A lista é **qualitativa**: não cria temperaturas,
-tempos ou taxas novas sem fonte conferida. Fontes completas em
-[`referencias.md`](referencias.md).
+Vol. 4 e 4A–4F, ASM Engineered Materials Handbook Vol. 4 (cerâmicas e vidros),
+*Heat Treater's Guide* (Chandler, 1995/1996), ASM Specialty Handbooks, Chiaverini
+e normas ASTM/SAE AMS/ISO/EN/ABNT/ASME/AWS — e mostra o que já existe no catálogo
+aberto (`data/alloys_open/catalog.json`) e o que é apenas referência para trabalho
+futuro. A lista é **qualitativa**: não cria temperaturas, tempos ou taxas novas sem
+fonte conferida. Fontes completas em [`referencias.md`](referencias.md).
+
+## 0. Famílias amplas de materiais
+
+Além do grupo de aplicação usado para organizar o combo/atalhos, cada material do
+catálogo traz a família ampla `material_family`, exibida em primeiro nível na UI
+(combo, atalhos da peça, seletor guiado e cartão **Material**):
+
+| Família ampla (`material_family`) | Definição | Exemplos no catálogo | Situação no catálogo |
+|---|---|---|---|
+| **Ferrosos** (`ferrous`) | Ligas com ferro como elemento-base: aços-carbono, liga, ferramenta, inoxidáveis, PH, maraging, ferros fundidos e superligas de base ferro (A286) | SAE 1020/4140/8640, AISI D2/H13/M2/O1, 316L, Duplex 2205, 17-4PH, Maraging 300, FC 250, FCD 450, HY-80/100, A286 | 25 materiais; a maioria com perfis indicativos |
+| **Não ferrosos** (`nonferrous`) | Ligas de base não ferrosa: alumínio, cobre, níquel/cobalto (Monel, Inconel 718), titânio, magnésio e zinco | AA 2024/5083/6061/6063/7075 e demais AA, C17200, C46400, C70600/C71500, C95800, Monel 400/K-500, Inconel 718, Ti-6Al-4V, AZ31B/AZ91D, Zamak 3 | 82 materiais; parte com perfis indicativos e 65 ligas de alumínio citadas sem perfil |
+| **Outros / não metais** (`nonmetal`) | Vidros, cerâmicas e materiais personalizados/desconhecidos | `Vidro_SodaLime` e `Vidro_Borosilicato_3_3` (aplicação `vidros`, alívio de tensões); ligas personalizadas (`custom`) | 2 vidros sem perfil; nenhum perfil de forno para não metais |
+
+Os vidros são referência para **alívio de tensões/recozimento (annealing)**: o
+catálogo registra apenas densidade e região típica de annealing/strain como
+indicativos, com avisos de fragilidade/choque térmico, e **não** traz taxas,
+patamares ou perfis. Fontes: ASM Engineered Materials Handbook Vol. 4 (1991),
+ASTM C336/C598, ISO 7884-4/7884-7 e ISO 3585.
 
 ## 1. Materiais
 
@@ -32,6 +50,7 @@ tempos ou taxas novas sem fonte conferida. Fontes completas em
 | **Metais refratários e ligas** | Tungstênio, moládênio, tântalo, nióbio, cromo, zircônio e ligas | Recozimento de recristalização, alívio de tensões, tratamento em vácuo/atmosfera inerte | ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASTM aplicável ao produto (chapas, barras, forjados) e certificado do material | Sem perfis no catálogo |
 | **Urânio e ligas** | Urânio e ligas de interesse nuclear | Tratamentos térmicos específicos descritos no Vol. 4E | ASM Handbook Vol. 4E | Fora do escopo operacional do forno resistivo |
 | **Materiais sinterizados, PIM e compósitos de matriz metálica** | Aços e ferramentas sinterizados, PIM de aço/inox/ferramenta, carbonetos sinterizados (WC-Co) e MMC de matriz leve | Sinterização, homogeneização, têmpera e revenido, cementação, nitretação, solubilização e envelhecimento de MMC | ASM Handbook Vol. 4D/4E; Heat Treater's Guide: Irons and Steels / Nonferrous Alloys; ASM Specialty Handbook: Tool Materials | Sem perfis no catálogo |
+| **Vidros e não metais** | Vidro soda-lima (float) e vidro borossilicato 3.3; cerâmicas técnicas e vitrocerâmicas como referência futura | Alívio de tensões/recozimento (annealing) e controle de choque térmico; não há têmpera nem revenido de aço | ASM Engineered Materials Handbook Vol. 4: Ceramics and Glasses (1991); ASTM C336/C598; ISO 7884-4/7884-7; ISO 3585 | 2 vidros cadastrados sem perfil, com densidade e região típica indicativas; cerâmicas e demais vidros sem perfis |
 
 ## 2. Processos
 
@@ -53,8 +72,9 @@ tempos ou taxas novas sem fonte conferida. Fontes completas em
 
 ## 3. Cobertura atual e lacunas
 
-O catálogo `2026.12-open.7` contém **107 ligas, 88 perfis, 15 processos e 10
-finalidades**. Os processos com perfis no dataset são: recozimento,
+O catálogo `2026.12-open.8` contém **109 materiais** (25 ferrosos, 82 não
+ferrosos e 2 vidros/não metais; 107 ligas metálicas, das quais 65 sem perfil
+próprio), **88 perfis, 15 processos e 10 finalidades**. Os processos com perfis no dataset são: recozimento,
 normalização, têmpera e revenimento, envelhecimento/solubilização, alívio de
 tensões, cementação em caixa, nitretação e alívio de tensões pós-solda. Os
 processos declarados sem perfil são austêmpera, carbonitretação, boretação,
@@ -84,6 +104,16 @@ seletor guiado nem na árvore de perfis.
   **4XXX** e **5XXX** são não tratáveis e endurecem por encruamento. Os perfis
   atuais cobrem representantes das séries 2XXX (2024), 6XXX (6061, 6063) e 7XXX
   (7075), além de recozimento da 5XXX (5083).
+- **Vidros e outros não metais (fonte `livros-normas-vidros-ceramicas`):**
+  `Vidro_SodaLime` (soda-lima/float, densidade nominal indicativa 2500 kg/m³;
+  região típica de annealing ~530–560 °C e strain ~500–510 °C) e
+  `Vidro_Borosilicato_3_3` (densidade indicativa 2230 kg/m³; annealing ~560 °C,
+  strain ~510 °C e amolecimento ~820 °C). Ambos são `nonmetal`, aplicação
+  `vidros`, trazem avisos explícitos de fragilidade/choque térmico e **não têm
+  perfil de forno** neste dataset; os valores são indicativos e exigem validação
+  em ASM Engineered Materials Handbook Vol. 4, ASTM C336/C598, ISO 7884-7, ISO
+  3585 e ficha do fabricante. Cerâmicas técnicas e outros vidros ficam como
+  lacuna qualitativa.
 - **Alumínio — 65 ligas citadas sem perfil:** cadastro nominal das ligas citadas
   em material técnico de contexto (página da Infomet), sem criar receitas:
   1XXX (1060, 1100, 1350), 2XXX (2014, 2017, 2117, 2124, 2219, 2036, 2011, 2025,
@@ -102,7 +132,9 @@ aços especiais ao boro e aços de engrenagem/rolamento sem perfil próprio; aç
 ferramenta além de D2, H13, O1 e M2 (séries W, A, P, S e demais H/M/T); perfis de
 alumínio para as 65 ligas cadastradas sem perfil (incluindo 2014/2219, 7050,
 7475, fundidos e Al-Li) e compósitos de matriz de alumínio; compósitos de matriz
-metálica e materiais sinterizados ou PIM. **Lacunas de processos:**
+metálica e materiais sinterizados ou PIM; perfis de forno para vidros e cerâmicas
+(os dois vidros cadastrados são apenas referência, sem receita de annealing
+conferida). **Lacunas de processos:**
 tratamentos de difusão e revestimentos de difusão, inspeção metalográfica
 automatizada e execução automatizada de processos que exigem banho de sal ou
 câmara criogênica.

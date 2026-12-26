@@ -266,6 +266,15 @@ berílio. Riscos específicos:
   peça antes do ciclo, confirme os limites de exposição e o procedimento com o
   fabricante/certificado. A solubilização a 785 °C exige retirada e resfriamento em
   água com EPI.
+- **Vidros e não metais (`Vidro_SodaLime`, `Vidro_Borosilicato_3_3`)**:
+  **não há perfil de forno cadastrado** para esses materiais — densidade e região
+  típica de annealing/strain são apenas referência indicativa. Vidro é frágil e
+  sensível a choque térmico: gradientes, carregamento desigual ou resfriamento
+  rápido podem trincar a peça. Só trate vidro após confirmar composição, geometria,
+  ciclo de alívio de tensões e taxa de resfriamento em norma/fabricante (ASM
+  Engineered Materials Handbook Vol. 4, ASTM C336/C598, ISO 7884-7, ISO 3585 e
+  ficha do fabricante) e validar em amostra com uniformidade térmica medida; nunca
+  reutilize um perfil metálico como receita de vidro.
 - **Aços de cementação (SAE 1020, SAE 8620, 16MnCr5)**: não são aços de têmpera
   direta de núcleo; siga cementação + têmpera (óleo; água só para seções muito finas
   ou peças cementadas) + revenido 150–200 °C. O perfil `sae1020_tempera_agua` é uma

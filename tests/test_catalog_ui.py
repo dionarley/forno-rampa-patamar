@@ -48,6 +48,9 @@ class CatalogUiTests(unittest.TestCase):
         from PySide6.QtCore import QSettings
 
         cls._settings_dir = tempfile.TemporaryDirectory()
+        # Isola preferências (QSettings e ~/.local/share via XDG_DATA_HOME).
+        cls._old_xdg_data_home = os.environ.get("XDG_DATA_HOME")
+        os.environ["XDG_DATA_HOME"] = cls._settings_dir.name
         QSettings.setPath(
             QSettings.Format.NativeFormat,
             QSettings.Scope.UserScope,
@@ -60,6 +63,10 @@ class CatalogUiTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
+        if cls._old_xdg_data_home is None:
+            os.environ.pop("XDG_DATA_HOME", None)
+        else:
+            os.environ["XDG_DATA_HOME"] = cls._old_xdg_data_home
         cls._settings_dir.cleanup()
 
     def setUp(self) -> None:
@@ -132,6 +139,8 @@ class CatalogUiTests(unittest.TestCase):
         self.app.processEvents()
         materials = [g.material_combo.itemData(i) for i in range(g.material_combo.count())]
         self.assertIn("SAE_4140", materials)
+        material_texts = [g.material_combo.itemText(i) for i in range(g.material_combo.count())]
+        self.assertIn("— Ferrosos —", material_texts)
 
         idx_material = g.material_combo.findData("SAE_4140")
         self.assertGreaterEqual(idx_material, 0)
@@ -173,7 +182,7 @@ class CatalogUiTests(unittest.TestCase):
         self.assertEqual(tree.visible_leaf_count(), 88)
         self.assertEqual(tree.tree.columnCount(), 2)
         self.assertIn("88 perfil(is)", tree.status_label.text())
-        self.assertIn("2026.12-open.7", tree.status_label.text())
+        self.assertIn("2026.12-open.8", tree.status_label.text())
         first_process = tree.tree.topLevelItem(0)
         self.assertGreaterEqual(first_process.childCount(), 1)
         self.assertGreaterEqual(first_process.child(0).childCount(), 1)
@@ -246,13 +255,16 @@ class CatalogUiTests(unittest.TestCase):
     def test_overview_provenance_badge_and_safety_warnings(self) -> None:
         w = self.window
         badge = w.overview_provenance_badge.text()
-        self.assertIn("2026.12-open.7", badge)
+        self.assertIn("2026.12-open.8", badge)
         self.assertIn("MIT", badge)
         self.assertIn("AA 2024", badge)
         self.assertIn("indicativo", badge)
         self.assertTrue(w.overview_provenance_badge.toolTip().strip())
         self.assertIn("Fonte:", w.overview_provenance_badge.toolTip())
         self.assertIn("Registro:", w.overview_provenance_badge.toolTip())
+        self.assertIn("Família: Não ferrosos", w.overview_provenance_badge.toolTip())
+        self.assertIn("Família:", w.overview_material_label.text())
+        self.assertIn("Não ferrosos", w.overview_material_label.text())
         self.assertTrue(w.overview_safety_label.isVisible())
         safety = w.overview_safety_label.text()
         self.assertIn("Segurança / validação", safety)
@@ -356,7 +368,7 @@ class CatalogUiTests(unittest.TestCase):
         )
         metadata = {
             "taxonomy_path": "Têmpera e revenimento > Resistência ao desgaste / eixos > SAE 4140 (SAE_4140)",
-            "catalog_version": "2026.12-open.7",
+            "catalog_version": "2026.12-open.8",
             "data_source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
             "cooling_medium": "oleo",
             "atmosphere": "ar",
@@ -431,7 +443,7 @@ class CatalogUiTests(unittest.TestCase):
         )
         self.assertEqual(meta["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(meta["source_ref"], expected_ref)
-        self.assertEqual(meta["catalog_version"], "2026.12-open.7")
+        self.assertEqual(meta["catalog_version"], "2026.12-open.8")
         cycle = meta["cycles"][0]
         self.assertEqual(cycle["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(cycle["source_ref"], expected_ref)

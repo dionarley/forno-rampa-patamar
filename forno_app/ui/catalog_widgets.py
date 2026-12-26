@@ -8,7 +8,7 @@ esconder ou bloquear perfis (os filtros cruzados são informativos).
 from __future__ import annotations
 
 import unicodedata
-from typing import Any, Mapping
+from typing import Any, Collection, Mapping
 
 from PySide6.QtCore import QPoint, Qt, Signal, Slot
 from PySide6.QtGui import QBrush, QColor
@@ -27,7 +27,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core.catalog import CatalogEntry, OpenCatalog
+from ..core.catalog import (
+    MATERIAL_FAMILY_LABELS_PT,
+    MATERIAL_FAMILY_ORDER,
+    CatalogEntry,
+    OpenCatalog,
+)
 from ..core.profile import Profile
 from ..core.taxonomy import (
     Compatibility,
@@ -82,6 +87,7 @@ class GuidedProfileSelector(QWidget):
     """Seletor em 4 etapas: Finalidade → Processo → Liga → Perfil recomendado."""
 
     applyRequested = Signal(str, str)  # profile_file, profile_name
+    manageProfilesRequested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -89,6 +95,8 @@ class GuidedProfileSelector(QWidget):
         self._profiles: dict[str, Profile] = {}
         self._piece = PieceState()
         self._rebuilding = False
+        self._excluded_profile_files: set[str] = set()
+        self._hidden_count = 0
 
         self.setObjectName("guidedProfileSelector")
         layout = QGridLayout(self)
@@ -154,6 +162,15 @@ class GuidedProfileSelector(QWidget):
         self.provenance_label.setStyleSheet("color: #4fd1c5; font-size: 11px;")
         layout.addWidget(self.provenance_label, 6, 0, 1, 2)
 
+        self.manage_btn = QPushButton("Gerenciar perfis…")
+        self.manage_btn.setToolTip(
+            "Todos os perfis estão ocultos na lista principal — reexiba os perfis "
+            "desejados sem apagar arquivos."
+        )
+        self.manage_btn.setVisible(False)
+        self.manage_btn.clicked.connect(self.manageProfilesRequested.emit)
+        layout.addWidget(self.manage_btn, 7, 0, 1, 2)
+
         self.purpose_combo.currentIndexChanged.connect(self._on_purpose_changed)
         self.process_combo.currentIndexChanged.connect(self._on_process_changed)
         self.material_combo.currentIndexChanged.connect(self._on_material_changed)
@@ -167,9 +184,17 @@ class GuidedProfileSelector(QWidget):
         piece: PieceState | None = None,
         *,
         selected_profile_file: str | None = None,
+        exclude_profile_files: Collection[str] | None = None,
+        hidden_count: int = 0,
     ) -> None:
         self._catalog = catalog
         self._profiles = dict(profiles or {})
+        self._excluded_profile_files = {
+            str(name).strip()
+            for name in (exclude_profile_files or ())
+            if str(name).strip()
+        }
+        self._hidden_count = int(hidden_count or 0)
         if piece is not None:
             self._piece = piece
         if catalog is None:
@@ -187,6 +212,7 @@ class GuidedProfileSelector(QWidget):
             self.apply_btn.setEnabled(False)
             self.info_label.setText("Catálogo aberto indisponível (dataset local ausente/inválido).")
             self.provenance_label.setText("")
+            self.manage_btn.setVisible(False)
             return
 
         previous = self._selected_meta()
@@ -210,7 +236,10 @@ class GuidedProfileSelector(QWidget):
             self.material_combo.blockSignals(True)
             self.profile_combo.blockSignals(True)
             self.purpose_combo.clear()
-            for purpose in catalog.purposes:
+            purpose_options = guided_options(
+                catalog, exclude_profile_files=self._excluded_profile_files
+            )
+            for purpose in purpose_options.purposes:
                 self.purpose_combo.addItem(purpose.name, purpose.id)
             pref_purpose = previous.get("purpose_id")
             if pref_purpose:
@@ -230,6 +259,22 @@ class GuidedProfileSelector(QWidget):
                 combo.blockSignals(False)
             self._rebuilding = False
         self._update_info()
+        self._update_manage_button()
+
+    def set_manage_enabled(self, enabled: bool) -> None:
+        self.manage_btn.setEnabled(bool(enabled))
+
+    def _update_manage_button(self) -> None:
+        show = bool(
+            self._catalog is not None
+            and self.purpose_combo.count() == 0
+            and self._hidden_count > 0
+        )
+        self.manage_btn.setVisible(show)
+        if show:
+            self.manage_btn.setText(
+                f"Gerenciar perfis… ({self._hidden_count} oculto(s) na lista principal)"
+            )
 
     def update_piece(
         self,
@@ -267,7 +312,11 @@ class GuidedProfileSelector(QWidget):
         if catalog is None:
             return
         purpose_id = self.purpose_combo.currentData()
-        options = guided_options(catalog, purpose_id=purpose_id)
+        options = guided_options(
+            catalog,
+            purpose_id=purpose_id,
+            exclude_profile_files=self._excluded_profile_files,
+        )
         self.process_combo.clear()
         for process in options.processes:
             self.process_combo.addItem(process.name, process.id)
@@ -285,14 +334,45 @@ class GuidedProfileSelector(QWidget):
             return
         purpose_id = self.purpose_combo.currentData()
         process_id = self.process_combo.currentData()
-        options = guided_options(catalog, purpose_id=purpose_id, process_id=process_id)
+        options = guided_options(
+            catalog,
+            purpose_id=purpose_id,
+            process_id=process_id,
+            exclude_profile_files=self._excluded_profile_files,
+        )
         self.material_combo.clear()
+        by_family: dict[str, list] = {}
         for material in options.materials:
-            self.material_combo.addItem(material.id, material.id)
+            by_family.setdefault(material.material_family, []).append(material)
+        model = self.material_combo.model()
+        for family_key in MATERIAL_FAMILY_ORDER:
+            materials = by_family.get(family_key) or []
+            if not materials:
+                continue
+            self.material_combo.addItem(
+                f"— {MATERIAL_FAMILY_LABELS_PT.get(family_key, family_key)} —", None
+            )
+            header_idx = self.material_combo.count() - 1
+            item = model.item(header_idx) if model is not None and hasattr(model, "item") else None
+            if item is not None:
+                item.setEnabled(False)
+                item.setSelectable(False)
+            for material in materials:
+                self.material_combo.addItem(material.id, material.id)
+                self.material_combo.setItemData(
+                    self.material_combo.count() - 1,
+                    f"{material.canonical_name}\n"
+                    f"Família: {material.material_family_label_pt}\n"
+                    f"Aplicação: {material.application_group}",
+                    Qt.ItemDataRole.ToolTipRole,
+                )
         if previous:
             self._select_data(self.material_combo, previous.get("material_id"))
-        if self.material_combo.currentIndex() < 0 and self.material_combo.count():
-            self.material_combo.setCurrentIndex(0)
+        if self.material_combo.currentData() is None:
+            for idx in range(self.material_combo.count()):
+                if self.material_combo.itemData(idx) is not None:
+                    self.material_combo.setCurrentIndex(idx)
+                    break
         self._populate_profiles(previous)
 
     def _populate_profiles(self, previous: dict[str, Any] | None = None) -> None:
@@ -307,6 +387,7 @@ class GuidedProfileSelector(QWidget):
             purpose_id=purpose_id,
             process_id=process_id,
             material_id=material_id,
+            exclude_profile_files=self._excluded_profile_files,
         )
         self.profile_combo.clear()
         for entry in options.entries:
@@ -435,8 +516,19 @@ class GuidedProfileSelector(QWidget):
         info = self.current_compatibility()
         self.apply_btn.setEnabled(bool(catalog is not None and self.profile_combo.count() > 0))
         if not data:
-            self.info_label.setText("Nenhum perfil para a combinação escolhida.")
-            self.info_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
+            if self._hidden_count:
+                self.info_label.setText(
+                    f"Nenhum perfil visível para a combinação escolhida "
+                    f"({self._hidden_count} oculto(s) na lista principal) — "
+                    "abra Gerenciar perfis…"
+                )
+            else:
+                self.info_label.setText("Nenhum perfil para a combinação escolhida.")
+            self.info_label.setStyleSheet(
+                "color: #ffd43b; font-size: 11px;"
+                if self._hidden_count
+                else "color: #8ea1b5; font-size: 11px;"
+            )
             self.provenance_label.setText("")
             return
         entry = catalog.entry_for_profile_file(data.get("profile_file", "")) if catalog else None
@@ -445,12 +537,14 @@ class GuidedProfileSelector(QWidget):
         if entry is not None and material is not None:
             provenance = (
                 f"Origem: catálogo {entry.catalog_version} · "
-                f"{material.canonical_name} ({material.id})"
+                f"{material.canonical_name} ({material.id}) · "
+                f"Família: {material.material_family_label_pt}"
             )
             if material.is_indicative or material.requires_user_validation:
                 provenance += " · indicativo — requer validação do usuário"
             self.provenance_label.setText(provenance)
             self.provenance_label.setToolTip(
+                f"Família: {material.material_family_label_pt}\n"
                 f"Fonte: {material.source_name}\n"
                 f"Referência: {material.standard_ref}\n"
                 f"Licença: {material.license}\n"
@@ -504,6 +598,7 @@ class CatalogTreeWidget(QWidget):
     applyRequested = Signal(str, str)         # profile_file, profile_name (aplicar + escalar)
     openInEditorRequested = Signal(str, str)   # profile_file, profile_name
     materialActivated = Signal(str)            # material_id (atalho de liga)
+    manageProfilesRequested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -512,6 +607,7 @@ class CatalogTreeWidget(QWidget):
         self._leaf_info: dict[str, ProfileLeaf] = {}
         self._node_items: list[QTreeWidgetItem] = []
         self._total_leaves = 0
+        self._hidden_count = 0
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -573,6 +669,15 @@ class CatalogTreeWidget(QWidget):
         self.detail_label.setStyleSheet("color: #4fd1c5; font-size: 11px;")
         layout.addWidget(self.detail_label)
 
+        self.manage_btn = QPushButton("Gerenciar perfis…")
+        self.manage_btn.setToolTip(
+            "Todos os perfis estão ocultos na lista principal — reexiba os perfis "
+            "desejados sem apagar arquivos."
+        )
+        self.manage_btn.setVisible(False)
+        self.manage_btn.clicked.connect(self.manageProfilesRequested.emit)
+        layout.addWidget(self.manage_btn)
+
         self._process_expanded = True
         self._filter_visible_count = 0
 
@@ -583,7 +688,9 @@ class CatalogTreeWidget(QWidget):
         *,
         profiles: Mapping[str, Profile] | None = None,
         selected_profile_file: str | None = None,
+        hidden_count: int = 0,
     ) -> None:
+        self._hidden_count = int(hidden_count or 0)
         self._leaf_items.clear()
         self._leaf_info.clear()
         self._node_items.clear()
@@ -594,11 +701,15 @@ class CatalogTreeWidget(QWidget):
             self.tree.blockSignals(False)
         if tree is None:
             self._total_leaves = 0
+            self._hidden_count = 0
             self.status_label.setText("Catálogo aberto indisponível (dataset local ausente/inválido).")
             self.detail_label.setText("")
+            self.manage_btn.setVisible(False)
             return
 
         self._total_leaves = tree.total_leaves
+        self._catalog_version = tree.catalog_version
+        self._catalog_license = tree.catalog_license
         process_items: list[QTreeWidgetItem] = []
         for process in tree.nodes:
             p_item = QTreeWidgetItem()
@@ -659,11 +770,41 @@ class CatalogTreeWidget(QWidget):
         if selected_profile_file:
             self.select_profile_file(selected_profile_file)
         if not self.search_edit.text().strip():
-            self.status_label.setText(
-                f"{self._total_leaves} perfil(is) em {len(process_items)} processo(s) · "
-                f"catálogo aberto {tree.catalog_version} · {tree.catalog_license}. "
-                "Duplo clique carrega o perfil; botão direito abre atalhos (liga/editor)."
+            self._set_idle_status(tree, len(process_items))
+        self._update_manage_button()
+
+    def set_manage_enabled(self, enabled: bool) -> None:
+        self.manage_btn.setEnabled(bool(enabled))
+
+    def _update_manage_button(self) -> None:
+        show = bool(self._total_leaves == 0 and self._hidden_count > 0)
+        self.manage_btn.setVisible(show)
+        if show:
+            self.manage_btn.setText(
+                f"Gerenciar perfis… ({self._hidden_count} oculto(s) na lista principal)"
             )
+
+    def _set_idle_status(self, tree: TaxonomyTree | None = None, process_count: int | None = None) -> None:
+        if self._total_leaves == 0 and self._hidden_count:
+            self.status_label.setText(
+                f"Nenhum perfil visível ({self._hidden_count} oculto(s) na lista principal) — "
+                "abra Gerenciar perfis…"
+            )
+            return
+        processes = process_count if process_count is not None else self.tree.topLevelItemCount()
+        version = tree.catalog_version if tree is not None else getattr(self, "_catalog_version", "")
+        license_text = tree.catalog_license if tree is not None else getattr(self, "_catalog_license", "")
+        hidden_note = (
+            f" · {self._hidden_count} oculto(s) na lista principal"
+            if self._hidden_count
+            else ""
+        )
+        self.status_label.setText(
+            f"{self._total_leaves} perfil(is) em {processes} processo(s) · "
+            f"catálogo aberto {version} · {license_text}. "
+            "Duplo clique carrega o perfil; botão direito abre atalhos (liga/editor)."
+            + hidden_note
+        )
 
     @staticmethod
     def _leaf_haystack(leaf: ProfileLeaf, process_name: str, purpose_name: str) -> str:
@@ -680,6 +821,7 @@ class CatalogTreeWidget(QWidget):
         ]
         if leaf.material is not None:
             parts.extend(leaf.material.aliases)
+            parts.append(leaf.material.material_family_label_pt)
         return _fold(" ".join(parts))
 
     @staticmethod
@@ -695,6 +837,7 @@ class CatalogTreeWidget(QWidget):
         if leaf.data_source_ref:
             lines.append(f"Fonte: {leaf.data_source_ref}")
         if leaf.material is not None:
+            lines.append(f"Família: {leaf.material.material_family_label_pt}")
             lines.append(
                 f"Densidade nominal: {leaf.material.nominal_density_kg_m3:g} kg/m³ · "
                 f"faixa típica {leaf.material.temp_min_c:g}–{leaf.material.temp_max_c:g} °C"
@@ -755,10 +898,18 @@ class CatalogTreeWidget(QWidget):
 
         self._filter_visible_count = visible_count
         if not tokens:
-            self.status_label.setText(
-                f"{self._total_leaves} perfil(is) no catálogo · duplo clique carrega o perfil; "
-                "botão direito abre atalhos de liga/editor."
-            )
+            if self._total_leaves == 0 and self._hidden_count:
+                self._set_idle_status()
+            else:
+                hidden_note = (
+                    f" · {self._hidden_count} oculto(s) na lista principal"
+                    if self._hidden_count
+                    else ""
+                )
+                self.status_label.setText(
+                    f"{self._total_leaves} perfil(is) no catálogo · duplo clique carrega o perfil; "
+                    "botão direito abre atalhos de liga/editor." + hidden_note
+                )
         elif visible_count:
             self.status_label.setText(
                 f"Busca: {visible_count} de {self._total_leaves} perfil(is) correspondem a '{text.strip()}'."
@@ -886,8 +1037,14 @@ class CatalogTreeWidget(QWidget):
             self.detail_label.setText(str(data.get("provenance_badge") or ""))
             return
         warnings = leaf.material.safety_warnings if leaf.material is not None else ()
+        family_text = (
+            f"Família: {leaf.material.material_family_label_pt}\n"
+            if leaf.material is not None
+            else ""
+        )
         text = (
             f"{leaf.taxonomy_path}\n"
+            f"{family_text}"
             f"{leaf.provenance_badge}\n"
             f"Compatibilidade da peça: {leaf.compatibility.summary_pt()}"
         )

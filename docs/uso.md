@@ -36,6 +36,33 @@ norma de referência, licença e versão do catálogo; o aviso em amarelo indica
 incompatibilidades (aqui, seção crítica que pede óleo aquecido/agitado) sem bloquear a
 operação. Dados do catálogo são **indicativos** e exigem validação do usuário.
 
+Use **Gerenciar perfis…** (na lateral, na Visão geral ou no aviso de perfis
+ocultos) para escolher quais perfis aparecem no combo principal, no seletor guiado
+e no catálogo em árvore. A janela agrupa os perfis por família e aplicação e oferece
+busca e filtros **Todos / Visíveis / Ocultos / Favoritos**; marque **★ Favorito**
+para fixar um perfil na seção **— ★ Favoritos —** no topo do combo. Desmarcar a
+visibilidade apenas **oculta** o perfil da interface: nenhum arquivo é apagado,
+a janela não tem botão de exclusão e o editor continua podendo carregá-lo. Favoritar
+um perfil oculto o torna visível; ocultar um favorito remove a estrela. Os 67
+materiais do catálogo sem perfil de forno (65 ligas de alumínio e 2 vidros) também
+aparecem nessa janela, em **Ocultos** por padrão; marcar **Na lista principal** os
+exibe no combo **Liga** e nos atalhos da peça, e desmarcar os devolve a **Ocultos**.
+As escolhas ficam em `~/.local/share/forno-rampa-patamar/profile_list.json` (fora do
+repositório), e **Restaurar padrão** volta a mostrar todos os perfis sem favoritos,
+mantendo os materiais sem perfil em **Ocultos**. Perfis novos salvos pelo editor
+entram visíveis e sem favorito.
+
+Na **Peça e escalonamento**, o combo **Liga** e os atalhos listam por padrão os
+materiais do catálogo que têm perfil de forno (42 materiais) mais ligas
+personalizadas. Os 67 materiais sem perfil (as 65 ligas de alumínio e os 2 vidros)
+só entram no combo/atalhos quando são exibidos em **Gerenciar perfis…** (de **Ocultos**
+para **Na lista principal**). Ao exibir e escolher um material sem perfil, o cartão
+**Material** mostra família, aplicação, densidade nominal, proveniência e avisos de
+segurança, com **Nenhum perfil cadastrado**; o tooltip do atalho também indica
+**Sem perfil cadastrado**. Para criar uma receita local para essa liga use **Criar novo
+perfil para o material** (Visão geral) ou o editor de perfis — nada é inventado nem
+gravado em `catalog.json`.
+
 ### 3. Catálogo em árvore e busca
 
 ![Catálogo em árvore filtrado por 'Têmpera 4140', com ramo expandido e detalhe do perfil](img/08-catalogo-arvore.png)
@@ -82,6 +109,21 @@ taxas e segmentos (alvo, rampa, patamar, resfriamento, ajuste e atraso). Os bot�
 permitem adicionar/remover/reordenar segmentos, validar, abrir a prévia da curva,
 salvar no repositório e importar/exportar JSON.
 
+O campo **Material** é um combo editável com os **109 materiais** do catálogo aberto,
+agrupados por família (Ferrosos, Não ferrosos, Outros / não metais) e aplicação; também
+aceita um nome personalizado. Ao escolher um material, o bloco **Material do catálogo
+aberto** mostra família, aplicação, densidade nominal, faixa típica, proveniência
+(origem, licença, fonte e referência em tooltip) e avisos de segurança/validação. Para
+materiais com perfis cadastrados, selecione o perfil em **Perfis existentes** e use
+**Carregar perfil existente** (inclusive perfis ocultos). Para materiais sem perfil
+(65 ligas de alumínio e os 2 vidros) ou para criar outra receita, use **Criar novo
+perfil para este material**: o editor abre em branco, apenas com a identidade do
+material, sem sugerir temperaturas, taxas ou patamares — em especial para vidros, o
+catálogo não define perfil. Ao salvar, o perfil vira um arquivo local em `profiles/`
+(ex.: junto da instalação local em `~/Documentos/forno-rampa-patamar/profiles/`) e
+aparece visível e sem favorito; `catalog.json` não é alterado. **Criar novo perfil para
+o material** na Visão geral abre o mesmo editor em branco com a liga selecionada.
+
 ### 8. Configuração de bancada
 
 ![Aba Configuração com conexão/hardware, PID e SSR, override manual e log CSV](img/03-configuracao.png)
@@ -106,10 +148,10 @@ corte físico independente nem sirene/baliza certificadas.
 forno-rampa-patamar/
 ├── forno_app/
 │   ├── core/                  # sem Qt: regras de controle e segurança
-│   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, massa térmica relativa
+│   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, famílias amplas e densidades
 │   │   ├── signaling.py       # LEDs/baliza/buzzer por prioridade (puro, sem Qt/hardware)
 │   │   ├── profile.py         # Profile/Segment, validação, JSON (v2 + legado v1), preview_curve
-│   │   ├── catalog.py         # catálogo aberto versionado, proveniência, aliases e validação
+│   │   ├── catalog.py         # catálogo aberto versionado, proveniência, famílias, aliases e validação
 │   │   ├── taxonomy.py        # árvore de 3 níveis, opções guiadas e compatibilidade da peça
 │   │   ├── carburizing.py     # cementação em caixa: supervisor multiponto, estratégias de patamar, camada e checklist
 │   │   ├── profile_scaler.py  # ScalingPolicy, scale_profile, diffs, alerta de têmpera
@@ -134,11 +176,13 @@ forno-rampa-patamar/
 │   │   ├── csv_logger.py      # CSV append-only (8 colunas) + metadados laterais .meta.json
 │   │   ├── report_store.py    # leitura CSV+rotações+sidecar, escrita atômica de ficha/relatório
 │   │   ├── profile_store.py   # repositório de perfis JSON (atômico)
+│   │   ├── profile_list.py    # preferências de visibilidade/favoritos (fora do repo)
 │   │   └── state_store.py     # snapshot de sessão + detecção de interrupção
 │   └── ui/                    # PySide6
 │       ├── app.py             # main() / ponto de entrada
 │       ├── main_window.py     # janela principal, telemetria, controles
 │       ├── profile_editor.py  # editor de perfis + prévia da curva
+│       ├── profile_manager.py # janela de favoritos/visibilidade (sem exclusão)
 │       ├── catalog_widgets.py # seletor guiado (4 etapas) e árvore navegável do catálogo
 │       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
 │       ├── cad_preview.py     # prévia 2D de contornos CAD em QPainter
@@ -263,9 +307,14 @@ Fluxo típico:
    calcular volume, área superficial, bbox, S/V, massa e seção crítica (unidade de
    entrada, extrusão 2D e demais opções no subgrupo recolhível **Opções CAD**; o
    indicador mostra **calculado via CAD** ou **override manual**; use **Remover CAD**
-   para desfazer uma importação). A liga pode ser escolhida no combo (com as ligas
-   separadas por aplicação) ou nos atalhos agrupados por aplicação; paredes, volume,
-   densidade, massa e parâmetros de patamar ficam em **Parâmetros avançados**. Ative o escalonamento e
+   para desfazer uma importação). O material pode ser escolhido no combo ou nos
+   atalhos, ambos agrupados primeiro por família ampla (**Ferrosos**, **Não
+   ferrosos**, **Outros / não metais**) e depois por aplicação; paredes, volume,
+   densidade, massa e parâmetros de patamar ficam em **Parâmetros avançados**. O
+   cartão **Material** mostra a família e os avisos do catálogo; os dois vidros
+   cadastrados aparecem em **Outros / não metais** com densidade nominal indicativa
+   e avisos de fragilidade/choque térmico, mas **sem perfil de forno** (não são
+   receitas de annealing). Ative o escalonamento e
    confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
    Para escolher pelo catálogo aberto, use o **seletor guiado** em **Escolher perfil
    e preparação** (`Finalidade → Processo → Liga → Perfil recomendado`) e o botão
@@ -398,9 +447,11 @@ banda/`HOLD`/desvio, falhas agrupadas, status `ok`/`atencao`/`falha`/`incompleto
 múltiplos ciclos e `cycle_index`, metadados laterais), a leitura de CSV com rotações e
 sidecar, a escrita atômica e a geração opcional na UI (seção recolhida, log ativo,
 cancelamento e erros sem gravar nem abrir diálogo modal). `tests/test_catalog_taxonomy.py`
-e `tests/test_catalog_ui.py` cobrem o catálogo aberto, a taxonomia em três níveis, o
-seletor guiado, os metadados opcionais de processo, a compatibilidade por
-`max_target_c`/`revenido_fragilizacao` e a seleção guiada/tree na UI.
+e `tests/test_catalog_ui.py` cobrem o catálogo aberto, a classificação por família
+ampla (ferrosos, não ferrosos e não metais), os vidros sem perfil e seu
+comportamento na UI, a taxonomia em três níveis, o seletor guiado, os metadados
+opcionais de processo, a compatibilidade por `max_target_c`/`revenido_fragilizacao`
+e a seleção guiada/tree na UI.
 
 
 ---

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
+    QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QFrame,
@@ -44,7 +45,12 @@ from ..core.carburizing import (
     DEFAULT_PREFLIGHT_ITEMS,
     estimate_profile_case_depth_mm,
 )
-from ..core.catalog import CatalogError, OpenCatalog, default_catalog
+from ..core.catalog import (
+    MATERIAL_FAMILY_ORDER,
+    CatalogError,
+    OpenCatalog,
+    default_catalog,
+)
 from ..core.engine import EngineConfig, TelemetrySample
 from ..core.geometry import (
     CAD_SOURCE_LABELS_PT,
@@ -52,11 +58,16 @@ from ..core.geometry import (
     DEFAULT_SHAPE_FACTOR,
     GEOMETRY_LABELS_PT,
     GEOMETRY_TYPES,
+    MATERIAL_APPLICATION_ORDER,
     UNIT_LABELS_PT,
     WorkpieceSpec,
     group_materials_by_application,
+    group_materials_by_family_and_application,
     known_material_density_kg_m3,
+    material_application_key,
     material_application_label,
+    material_family_key,
+    material_family_label,
     normalize_material_key,
 )
 from ..core.load_profiles import resolve_load_tuning
@@ -92,6 +103,11 @@ from ..io.drivers import (
     load_profiles as load_driver_profiles,
 )
 from ..storage.csv_logger import CsvLogger
+from ..storage.profile_list import (
+    ProfileListPreferences,
+    material_list_key,
+    profile_list_key,
+)
 from ..storage.profile_store import ProfileStore
 from ..storage.report_store import (
     FORMAT_FILE_FILTERS,
@@ -114,6 +130,7 @@ from .collapsible import CollapsibleSection
 from .icon import app_icon
 from .plot import FurnacePlot, format_clock
 from .profile_editor import PreviewPlot, ProfileEditorWidget
+from .profile_manager import ProfileManagerDialog, ProfileManagerEntry
 from .theme import apply_theme, set_widget_variant
 from .worker import EngineWorker
 
@@ -183,6 +200,8 @@ class MainWindow(QMainWindow):
         self.state_path = data_dir() / "session_state.json"
         self.profile_store = ProfileStore(self.profiles_dir)
         self.state_store = StateStore(self.state_path)
+        self.profile_list_prefs_path = data_dir() / "profile_list.json"
+        self.profile_list_prefs = ProfileListPreferences.load(self.profile_list_prefs_path)
         self._settings = QSettings("forno-rampa-patamar", "forno-app")
         self.audio_alerts = AudioAlertPlayer(self)
 
@@ -209,8 +228,12 @@ class MainWindow(QMainWindow):
         self._material_profiles: dict[str, list[str]] = {}
         self._extra_materials: set[str] = set()
         self._material_groups: list[tuple[str, str, list[str]]] = []
+        self._material_family_groups: list[
+            tuple[str, str, list[tuple[str, str, list[str]]]]
+        ] = []
         self._material_buttons: list[QPushButton] = []
         self._material_group_labels: list[QLabel] = []
+        self._material_family_labels: list[QLabel] = []
         # Catálogo completo de perfis (para filtrar por material / material+peça).
         self._profile_catalog: list[dict[str, Any]] = []
         self._populating_profiles = False
@@ -513,7 +536,19 @@ class MainWindow(QMainWindow):
         self.profile_reload_btn.clicked.connect(lambda: self._load_profiles())
         self.profile_edit_btn = QPushButton("Editar no editor")
         self.profile_edit_btn.clicked.connect(self._on_edit_selected_profile)
+        self.profile_manage_btn = QPushButton("Gerenciar perfis…")
+        self.profile_manage_btn.setToolTip(
+            "Escolha quais perfis aparecem na lista principal, no seletor guiado e "
+            "no catálogo em árvore; marque favoritos. Nenhum arquivo é excluído."
+        )
+        self.profile_manage_btn.clicked.connect(self._open_profile_manager)
+        self.profile_hidden_label = QLabel("")
+        self.profile_hidden_label.setWordWrap(True)
+        self.profile_hidden_label.setStyleSheet("color: #ffd43b; font-size: 10px;")
+        self.profile_hidden_label.setVisible(False)
         profile_layout.addWidget(self.profile_combo, 0, 0, 1, 2)
+        profile_layout.addWidget(self.profile_manage_btn, 1, 0, 1, 2)
+        profile_layout.addWidget(self.profile_hidden_label, 2, 0, 1, 2)
         left_layout.addWidget(profile_box)
 
         # ---- Grupo: peça / geometria e massa ----------------------------------
@@ -1230,13 +1265,39 @@ class MainWindow(QMainWindow):
         profile_tools_buttons.setSpacing(6)
         self.profile_reload_btn.setProperty("variant", "subtle")
         self.profile_edit_btn.setProperty("variant", "subtle")
+        self.profile_manage_overview_btn = QPushButton("Gerenciar perfis…")
+        self.profile_manage_overview_btn.setProperty("variant", "subtle")
+        self.profile_manage_overview_btn.setToolTip(
+            "Escolha quais perfis aparecem na lista principal, no seletor guiado e "
+            "no catálogo em árvore; marque favoritos sem apagar arquivos."
+        )
+        self.profile_manage_overview_btn.clicked.connect(self._open_profile_manager)
+        self.profile_new_material_btn = QPushButton("Criar novo perfil para o material")
+        self.profile_new_material_btn.setProperty("variant", "subtle")
+        self.profile_new_material_btn.setToolTip(
+            "Abre o editor em branco com o material escolhido no painel Peça "
+            "(inclusive ligas sem perfil e vidros), sem inventar temperaturas ou taxas."
+        )
+        self.profile_new_material_btn.clicked.connect(self._on_new_profile_for_material)
         profile_tools_buttons.addWidget(self.profile_reload_btn)
         profile_tools_buttons.addWidget(self.profile_edit_btn)
+        profile_tools_buttons.addWidget(self.profile_manage_overview_btn)
         profile_tools_buttons.addStretch(1)
         profile_tools_layout.addLayout(profile_tools_buttons, 2, 0, 1, 2)
+        profile_tools_row2 = QHBoxLayout()
+        profile_tools_row2.setContentsMargins(0, 0, 0, 0)
+        profile_tools_row2.setSpacing(6)
+        profile_tools_row2.addWidget(self.profile_new_material_btn)
+        profile_tools_row2.addStretch(1)
+        profile_tools_layout.addLayout(profile_tools_row2, 3, 0, 1, 2)
+        self.profile_visibility_label = QLabel("")
+        self.profile_visibility_label.setObjectName("hintLabel")
+        self.profile_visibility_label.setWordWrap(True)
+        profile_tools_layout.addWidget(self.profile_visibility_label, 4, 0, 1, 2)
         self.guided_profile_selector = GuidedProfileSelector()
         self.guided_profile_selector.applyRequested.connect(self._on_guided_apply_requested)
-        profile_tools_layout.addWidget(self.guided_profile_selector, 3, 0, 1, 2)
+        self.guided_profile_selector.manageProfilesRequested.connect(self._open_profile_manager)
+        profile_tools_layout.addWidget(self.guided_profile_selector, 5, 0, 1, 2)
         overview_layout.addWidget(self.section_profile_selection)
 
         # Catálogo em árvore: Processo → Finalidade → Liga/Perfil (busca e duplo clique).
@@ -1246,6 +1307,7 @@ class MainWindow(QMainWindow):
         self.catalog_tree.applyRequested.connect(self._on_tree_apply_requested)
         self.catalog_tree.openInEditorRequested.connect(self._on_tree_open_editor_requested)
         self.catalog_tree.materialActivated.connect(self._on_tree_material_activated)
+        self.catalog_tree.manageProfilesRequested.connect(self._open_profile_manager)
         catalog_tree_layout.addWidget(self.catalog_tree)
         self.section_catalog_tree = CollapsibleSection(
             "Catálogo em árvore (processo → finalidade → liga/perfil)",
@@ -1696,8 +1758,23 @@ class MainWindow(QMainWindow):
         for item in getattr(self, "_profile_catalog", []):
             filename = str(item.get("filename") or "")
             profile = item.get("profile")
-            if filename and isinstance(profile, Profile):
-                result[filename] = profile
+            if not filename or not isinstance(profile, Profile):
+                continue
+            if not self._profile_entry_is_visible(item):
+                continue
+            result[filename] = profile
+        return result
+
+    def _all_profile_map(self) -> dict[str, Profile]:
+        """Todos os perfis carregados (o editor não depende da visibilidade)."""
+        result: dict[str, Profile] = {}
+        for item in getattr(self, "_profile_catalog", []):
+            profile = item.get("profile")
+            if not isinstance(profile, Profile):
+                continue
+            filename = str(item.get("filename") or "")
+            key = filename or f"restored:{item.get('name') or profile.name}"
+            result[key] = profile
         return result
 
     def _current_profile_file(self) -> str | None:
@@ -1747,6 +1824,8 @@ class MainWindow(QMainWindow):
             self._catalog_profile_map(),
             self._current_piece_state(),
             selected_profile_file=profile_file,
+            exclude_profile_files=self._hidden_profile_keys(),
+            hidden_count=self._hidden_profile_count(),
         )
 
     def _refresh_catalog_ui(self, *, rebuild: bool = True) -> None:
@@ -1755,6 +1834,8 @@ class MainWindow(QMainWindow):
         profiles = self._catalog_profile_map()
         piece = self._current_piece_state()
         selected_file = self._current_profile_file()
+        hidden_keys = self._hidden_profile_keys()
+        hidden_count = len(hidden_keys)
         if hasattr(self, "guided_profile_selector"):
             if rebuild:
                 self.guided_profile_selector.set_catalog(
@@ -1762,6 +1843,8 @@ class MainWindow(QMainWindow):
                     profiles,
                     piece,
                     selected_profile_file=selected_file,
+                    exclude_profile_files=hidden_keys,
+                    hidden_count=hidden_count,
                 )
             else:
                 self.guided_profile_selector.update_piece(profiles, piece)
@@ -1773,6 +1856,8 @@ class MainWindow(QMainWindow):
                         profiles,
                         piece=piece,
                         selected_profile_file=selected_file,
+                        exclude_profile_files=hidden_keys,
+                        include_empty=(hidden_count == 0),
                     )
                     if catalog is not None
                     else None
@@ -1781,6 +1866,7 @@ class MainWindow(QMainWindow):
                     tree,
                     profiles=profiles,
                     selected_profile_file=selected_file,
+                    hidden_count=hidden_count,
                 )
             else:
                 self.catalog_tree.update_compatibility(profiles, piece)
@@ -1833,6 +1919,12 @@ class MainWindow(QMainWindow):
         if item is None or not isinstance(item.get("profile"), Profile):
             self.statusBar().showMessage(
                 f"Perfil do catálogo não encontrado: {profile_file or profile_name}", 6000
+            )
+            return False
+        if not self._profile_entry_is_visible(item):
+            self.statusBar().showMessage(
+                "Perfil oculto na lista principal — use Gerenciar perfis… para exibi-lo.",
+                6000,
             )
             return False
         catalog = self._get_open_catalog()
@@ -1941,6 +2033,201 @@ class MainWindow(QMainWindow):
                 f"Liga do catálogo: {material.id} — {material.provenance_badge_pt}", 5000
             )
 
+    # ---- visibilidade/favoritos da lista principal ---------------------------
+    @staticmethod
+    def _profile_list_key(item: dict[str, Any]) -> str:
+        return profile_list_key(
+            str(item.get("filename") or ""),
+            str(item.get("name") or ""),
+        )
+
+    def _profile_entry_is_visible(self, item: dict[str, Any]) -> bool:
+        return self.profile_list_prefs.is_visible(self._profile_list_key(item))
+
+    @staticmethod
+    def _material_list_key(material_id: str) -> str:
+        return material_list_key(material_id)
+
+    def _material_has_profile(self, material_id: str) -> bool:
+        """Indica se o material do catálogo já tem algum perfil carregado."""
+        wanted = normalize_material_key(material_id)
+        if not wanted:
+            return False
+        for key in self._material_profiles:
+            if normalize_material_key(key) == wanted:
+                return True
+        catalog = self._get_open_catalog()
+        return bool(catalog is not None and catalog.entries_for(material_id=material_id))
+
+    def _material_entry_is_visible(self, material_id: str) -> bool:
+        """Materiais sem perfil ficam ocultos por padrão até serem marcados."""
+        return self.profile_list_prefs.is_visible(
+            self._material_list_key(material_id),
+            default_hidden=True,
+        )
+
+    def _hidden_profile_keys(self) -> set[str]:
+        return {
+            self._profile_list_key(item)
+            for item in getattr(self, "_profile_catalog", [])
+            if not self._profile_entry_is_visible(item)
+        }
+
+    def _hidden_profile_count(self) -> int:
+        return sum(
+            1 for item in getattr(self, "_profile_catalog", [])
+            if not self._profile_entry_is_visible(item)
+        )
+
+    def _persist_profile_list_preferences(self) -> bool:
+        try:
+            self.profile_list_prefs.save(self.profile_list_prefs_path)
+            return True
+        except OSError as exc:
+            self.statusBar().showMessage(f"Não foi possível salvar preferências de perfis: {exc}", 8000)
+            return False
+
+    def _update_profile_visibility_ui(self) -> None:
+        total = len(getattr(self, "_profile_catalog", []))
+        hidden = self._hidden_profile_count()
+        if hasattr(self, "profile_hidden_label"):
+            self.profile_hidden_label.setText(
+                f"{hidden} perfil(is) oculto(s) — Gerenciar perfis…" if hidden else ""
+            )
+            self.profile_hidden_label.setVisible(bool(hidden))
+            self.profile_hidden_label.setToolTip(
+                "Perfis ocultos continuam salvos em profiles/ e no catálogo; "
+                "use Gerenciar perfis… para exibi-los novamente."
+                if hidden else ""
+            )
+        if hasattr(self, "profile_visibility_label"):
+            if total:
+                text = f"{total - hidden} de {total} perfil(is) visível(is) na lista principal"
+                if hidden:
+                    text += f" · {hidden} oculto(s) — use Gerenciar perfis…"
+                self.profile_visibility_label.setText(text + ".")
+            else:
+                self.profile_visibility_label.setText("")
+
+    def _profile_manager_entries(self) -> list[ProfileManagerEntry]:
+        catalog = self._get_open_catalog()
+        family_order = {key: idx for idx, key in enumerate(MATERIAL_FAMILY_ORDER)}
+        app_order = {key: idx for idx, key in enumerate(MATERIAL_APPLICATION_ORDER)}
+        entries: list[ProfileManagerEntry] = []
+        for item in getattr(self, "_profile_catalog", []):
+            profile = item.get("profile")
+            if not isinstance(profile, Profile):
+                continue
+            filename = str(item.get("filename") or "")
+            material_text = ""
+            if getattr(profile, "workpiece", None) is not None:
+                material_text = str(profile.workpiece.material_liga or "").strip()
+            if not material_text:
+                material_text = str(profile.material or "").strip()
+            material = catalog.resolve_material(material_text) if (catalog and material_text) else None
+            if material is not None:
+                family_key = material.material_family
+                family_label = material.material_family_label_pt
+                app_key = material_application_key(material.id)
+                app_label = material_application_label(material.id)
+                display_material = material.canonical_name
+            else:
+                family_key = material_family_key(material_text)
+                family_label = material_family_label(material_text)
+                app_key = material_application_key(material_text)
+                app_label = material_application_label(material_text)
+                display_material = material_text or "—"
+            source = "Local / repositório"
+            if not filename:
+                source = "Restaurado (memória)"
+            elif catalog is not None:
+                entry = catalog.entry_for_profile_file(filename) or catalog.entry_for_profile_name(profile.name)
+                if entry is not None:
+                    source = f"Catálogo aberto {entry.catalog_version}"
+            entries.append(
+                ProfileManagerEntry(
+                    key=self._profile_list_key(item),
+                    name=str(item.get("name") or profile.name),
+                    material=display_material,
+                    family=family_label,
+                    application=app_label,
+                    source=source,
+                    filename=filename,
+                    family_order=family_order.get(family_key, 99),
+                    application_order=app_order.get(app_key, 99),
+                )
+            )
+        if catalog is not None:
+            for material in catalog.materials:
+                if self._material_has_profile(material.id):
+                    continue
+                app_key = material_application_key(material.id)
+                entries.append(
+                    ProfileManagerEntry(
+                        key=self._material_list_key(material.id),
+                        name=material.canonical_name,
+                        material=material.canonical_name,
+                        family=material.material_family_label_pt,
+                        application=material_application_label(material.id),
+                        source=(
+                            f"Catálogo aberto {catalog.catalog_version} · sem perfil de forno"
+                        ),
+                        filename="",
+                        family_order=family_order.get(material.material_family, 99),
+                        application_order=app_order.get(app_key, 99),
+                        default_hidden=True,
+                    )
+                )
+        return entries
+
+    def _create_profile_manager_dialog(self) -> ProfileManagerDialog:
+        return ProfileManagerDialog(
+            self._profile_manager_entries(),
+            self.profile_list_prefs,
+            self,
+        )
+
+    def _apply_profile_manager_dialog(self, dialog: ProfileManagerDialog) -> None:
+        self.profile_list_prefs = dialog.preferences()
+        self._persist_profile_list_preferences()
+        self._refresh_profile_visibility()
+
+    @Slot()
+    def _open_profile_manager(self) -> None:
+        if self._current_state not in (FurnaceState.IDLE.value, FurnaceState.DONE.value):
+            self.statusBar().showMessage(
+                "Gerencie os perfis somente com o forno ocioso ou após o ciclo.", 6000
+            )
+            return
+        dialog = self._create_profile_manager_dialog()
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._apply_profile_manager_dialog(dialog)
+
+    def _refresh_profile_visibility(self, *, select_name: str | None = None) -> None:
+        self._update_profile_visibility_ui()
+        self._update_material_options(self._material_profiles)
+        self._populate_profile_combo(
+            select_name=select_name,
+            keep_current=select_name is None,
+        )
+        self._on_profile_selected(self.profile_combo.currentIndex())
+        self._refresh_catalog_ui(rebuild=True)
+
+    @Slot()
+    def _on_new_profile_for_material(self) -> None:
+        if self._current_state not in (FurnaceState.IDLE.value, FurnaceState.DONE.value):
+            self.statusBar().showMessage(
+                "Crie ou edite perfis somente com o forno ocioso ou após o ciclo.", 6000
+            )
+            return
+        material = self._current_material() if hasattr(self, "geom_material_combo") else "SAE 4140"
+        self.editor.new_profile_for_material(material)
+        self._show_view("editor")
+        self.statusBar().showMessage(
+            f"Novo perfil em branco para o material {material} — adicione os segmentos e valide.",
+            6000,
+        )
+
     # ---- manipulação de perfis -------------------------------------------------
     def _load_profiles(self, select_name: str | None = None) -> None:
         if not isinstance(select_name, str):
@@ -1985,7 +2272,10 @@ class MainWindow(QMainWindow):
                     })
                 self._collect_profile_materials(restored, material_map)
             self._profile_catalog = catalog
+            if hasattr(self, "editor"):
+                self.editor.set_catalog(self._get_open_catalog(), self._all_profile_map())
             self._update_material_options(material_map)
+            self._update_profile_visibility_ui()
             self._populate_profile_combo(select_name=select_name)
         finally:
             self._just_loaded = False
@@ -2069,14 +2359,21 @@ class MainWindow(QMainWindow):
         *,
         keep_current: bool = True,
     ) -> None:
-        """Reconstrói o combo de perfis conforme o método de seleção ativo."""
+        """Reconstrói o combo de perfis conforme visibilidade e método ativo."""
         if not hasattr(self, "profile_combo"):
             return
         method = self._profile_selection_method()
-        entries = list(self._profile_catalog)
-        if method in ("material", "material_size"):
-            material = self._current_material() if hasattr(self, "geom_material_combo") else "SAE_4140"
-            entries = [e for e in entries if self._profile_matches_material(e["profile"], material)]
+        material = self._current_material() if hasattr(self, "geom_material_combo") else "SAE_4140"
+        all_entries = list(self._profile_catalog)
+        visible_entries = [e for e in all_entries if self._profile_entry_is_visible(e)]
+
+        def eligible(entry: dict[str, Any]) -> bool:
+            if method not in ("material", "material_size"):
+                return True
+            return self._profile_matches_material(entry["profile"], material)
+
+        eligible_all = [e for e in all_entries if eligible(e)]
+        entries = [e for e in visible_entries if eligible(e)]
         if method == "material_size":
             entries.sort(key=lambda e: (-self._profile_size_score(e["profile"])[0],
                                      -self._profile_size_score(e["profile"])[1],
@@ -2084,25 +2381,71 @@ class MainWindow(QMainWindow):
                                      str(e["name"]).lower()))
         current_name = None
         if keep_current:
-            current = self.current_profile() if keep_current and hasattr(self, "profile_combo") else None
+            current = self.current_profile() if hasattr(self, "profile_combo") else None
             if current is not None:
                 current_name = current.name
         wanted = select_name or current_name
+
+        favorites = [
+            e for e in entries
+            if self.profile_list_prefs.is_favorite(self._profile_list_key(e))
+        ]
+        regular = [
+            e for e in entries
+            if not self.profile_list_prefs.is_favorite(self._profile_list_key(e))
+        ]
+
         self._populating_profiles = True
         self.profile_combo.blockSignals(True)
         try:
             self.profile_combo.clear()
-            selected_index = 0
+            model = self.profile_combo.model()
+
+            def add_header(text: str) -> None:
+                self.profile_combo.addItem(text)
+                idx = self.profile_combo.count() - 1
+                item = model.item(idx) if model is not None and hasattr(model, "item") else None
+                if item is not None:
+                    item.setEnabled(False)
+                    item.setSelectable(False)
+
+            selected_index = -1
+            first_entry_row = -1
+
+            def add_entry(entry: dict[str, Any]) -> None:
+                nonlocal selected_index, first_entry_row
+                row = self.profile_combo.count()
+                self.profile_combo.addItem(
+                    self._profile_selector_label(entry, method), entry["data"]
+                )
+                if first_entry_row < 0:
+                    first_entry_row = row
+                if wanted and str(entry["name"]) == str(wanted):
+                    selected_index = row
+
             if not entries:
-                material = self._current_material() if hasattr(self, "geom_material_combo") else ""
-                self.profile_combo.addItem(f"(nenhum perfil para a liga {material or '—'})", None)
-                self.profile_combo.model().item(0).setEnabled(False) if self.profile_combo.model() is not None else None
-                selected_index = -1
+                if all_entries and not visible_entries:
+                    text = "Nenhum perfil visível — abra Gerenciar perfis…"
+                elif eligible_all:
+                    text = f"(nenhum perfil visível para a liga {material or '—'})"
+                else:
+                    text = f"(nenhum perfil para a liga {material or '—'})"
+                self.profile_combo.addItem(text, None)
+                if model is not None and hasattr(model, "item") and model.item(0) is not None:
+                    model.item(0).setEnabled(False)
+                    model.item(0).setSelectable(False)
+                self.profile_combo.setCurrentIndex(-1)
             else:
-                for idx, entry in enumerate(entries):
-                    self.profile_combo.addItem(self._profile_selector_label(entry, method), entry["data"])
-                    if wanted and str(entry["name"]) == str(wanted):
-                        selected_index = idx
+                if favorites:
+                    add_header("— ★ Favoritos —")
+                    for entry in favorites:
+                        add_entry(entry)
+                    if regular:
+                        add_header("— Demais perfis —")
+                for entry in (regular if favorites else entries):
+                    add_entry(entry)
+                if selected_index < 0:
+                    selected_index = first_entry_row if first_entry_row >= 0 else 0
                 self.profile_combo.setCurrentIndex(selected_index)
         finally:
             self.profile_combo.blockSignals(False)
@@ -2117,10 +2460,17 @@ class MainWindow(QMainWindow):
             count = sum(
                 1 for item in self._profile_catalog
                 if self._profile_matches_material(item["profile"], material)
+                and self._profile_entry_is_visible(item)
             )
+            hidden = sum(
+                1 for item in self._profile_catalog
+                if self._profile_matches_material(item["profile"], material)
+                and not self._profile_entry_is_visible(item)
+            )
+            note = f" ({hidden} oculto(s) na lista principal)" if hidden else ""
             return (
                 f"<span style='color:#7dd3fc;'>Seleção por material <b>{material}</b>: "
-                f"{count} perfil(is) compatível(is).</span>"
+                f"{count} perfil(is) compatível(is){note}.</span>"
             )
         size_txt = self._piece_size_short_text()
         mark = "<b>escalonamento ativo</b>" if self.geom_scale_check.isChecked() else "escalonamento desligado"
@@ -2201,8 +2551,28 @@ class MainWindow(QMainWindow):
     def _material_option_names(self) -> list[str]:
         current = self._current_material() if hasattr(self, "geom_material_combo") else ""
         names = set(self._material_profiles) | set(self._extra_materials) | {"SAE_4140"}
+        # Materiais com perfil aparecem normalmente. Materiais do catálogo sem
+        # perfil (65 ligas de alumínio e 2 vidros) ficam em "Ocultos" por padrão
+        # e só entram no combo/atalhos quando o usuário os exibe em Gerenciar
+        # perfis… — densidade/massa e avisos continuam vindo do catálogo.
+        catalog = self._get_open_catalog()
+        if catalog is not None:
+            for material in catalog.materials:
+                if (
+                    self._material_has_profile(material.id)
+                    or self._material_entry_is_visible(material.id)
+                ):
+                    names.add(material.id)
         if current:
-            names.add(current)
+            catalog_material = (
+                catalog.resolve_material(current) if catalog is not None else None
+            )
+            if (
+                catalog_material is None
+                or self._material_has_profile(catalog_material.id)
+                or self._material_entry_is_visible(catalog_material.id)
+            ):
+                names.add(current)
         return sorted(names)
 
     def _find_material_index(self, material: str) -> int:
@@ -2217,27 +2587,25 @@ class MainWindow(QMainWindow):
         return -1
 
     def _rebuild_material_options(self, current: str | None = None) -> None:
-        """Reconstrói combo e atalhos com as ligas separadas por aplicação."""
+        """Reconstrói combo e atalhos agrupados por família ampla e aplicação."""
         if not hasattr(self, "geom_material_combo"):
             return
         text = (current if current is not None else self._current_material()).strip() or "SAE_4140"
         ordered = self._material_option_names()
+        self._material_family_groups = group_materials_by_family_and_application(ordered)
         self._material_groups = group_materials_by_application(ordered)
         self.geom_material_combo.blockSignals(True)
         try:
             self.geom_material_combo.clear()
             model = self.geom_material_combo.model()
-            for _key, label, names in self._material_groups:
-                # Cabeçalho desabilitado separa os grupos no dropdown sem poder
-                # ser escolhido como se fosse uma liga.
-                self.geom_material_combo.addItem(f"— {label} —")
-                idx = self.geom_material_combo.count() - 1
-                item = model.item(idx) if model is not None and hasattr(model, "item") else None
-                if item is not None:
-                    item.setEnabled(False)
-                    item.setSelectable(False)
-                for material in names:
-                    self.geom_material_combo.addItem(material)
+            for _family_key, family_label, app_groups in self._material_family_groups:
+                self._add_disabled_combo_header(f"— {family_label} —", model)
+                for _key, label, names in app_groups:
+                    # Cabeçalho desabilitado separa os grupos no dropdown sem poder
+                    # ser escolhido como se fosse um material.
+                    self._add_disabled_combo_header(f"— {label} —", model)
+                    for material in names:
+                        self.geom_material_combo.addItem(material)
             idx = self._find_material_index(text)
             if idx >= 0:
                 self.geom_material_combo.setCurrentIndex(idx)
@@ -2246,6 +2614,15 @@ class MainWindow(QMainWindow):
         finally:
             self.geom_material_combo.blockSignals(False)
         self._rebuild_material_buttons(ordered)
+
+    def _add_disabled_combo_header(self, text: str, model: Any) -> None:
+        combo = self.geom_material_combo
+        combo.addItem(text)
+        idx = combo.count() - 1
+        item = model.item(idx) if model is not None and hasattr(model, "item") else None
+        if item is not None:
+            item.setEnabled(False)
+            item.setSelectable(False)
 
     def _update_material_options(self, material_map: dict[str, list[str]]) -> None:
         """Recarrega as opções de liga e os botões atalho a partir dos perfis."""
@@ -2266,35 +2643,57 @@ class MainWindow(QMainWindow):
                 widget.deleteLater()
         self._material_buttons = []
         self._material_group_labels = []
+        self._material_family_labels = []
         columns = 3
         row = 0
-        for _app_key, app_label, group_materials in group_materials_by_application(materials):
-            header = QLabel(app_label)
-            header.setStyleSheet(
-                "color: #7f96ad; font-size: 11px; font-weight: 700; padding-top: 4px;"
+        if not self._material_family_groups:
+            self._material_family_groups = group_materials_by_family_and_application(materials)
+        for _family_key, family_label, app_groups in self._material_family_groups:
+            family_header = QLabel(family_label)
+            family_header.setStyleSheet(
+                "color: #7dd3fc; font-size: 11px; font-weight: 800; padding-top: 6px;"
             )
-            header.setToolTip(f"Aplicação: {app_label}")
-            layout.addWidget(header, row, 0, 1, columns)
-            self._material_group_labels.append(header)
+            family_header.setToolTip(f"Família ampla: {family_label}")
+            layout.addWidget(family_header, row, 0, 1, columns)
+            self._material_family_labels.append(family_header)
             row += 1
-            for index, material in enumerate(group_materials):
-                btn = QPushButton(material)
-                btn.setCheckable(True)
-                btn.setMinimumWidth(0)
-                btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-                btn.setObjectName("materialShortcut")
-                profile_names = self._material_profiles.get(material) or []
-                tip = f"Selecionar a liga {material}\nAplicação: {app_label}"
-                if profile_names:
-                    tip += "\nPerfis: " + ", ".join(profile_names[:8])
-                    if len(profile_names) > 8:
-                        tip += f" (+{len(profile_names) - 8})"
-                btn.setToolTip(tip)
-                btn.clicked.connect(lambda _checked=False, m=material: self._on_material_shortcut(m))
-                layout.addWidget(btn, row + index // columns, index % columns)
-                self._material_buttons.append(btn)
-            if group_materials:
-                row += (len(group_materials) + columns - 1) // columns
+            for _app_key, app_label, group_materials in app_groups:
+                header = QLabel(app_label)
+                header.setStyleSheet(
+                    "color: #7f96ad; font-size: 11px; font-weight: 700; padding-top: 4px;"
+                )
+                header.setToolTip(f"Aplicação: {app_label}")
+                layout.addWidget(header, row, 0, 1, columns)
+                self._material_group_labels.append(header)
+                row += 1
+                for index, material in enumerate(group_materials):
+                    btn = QPushButton(material)
+                    btn.setCheckable(True)
+                    btn.setMinimumWidth(0)
+                    btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                    btn.setObjectName("materialShortcut")
+                    profile_names = self._material_profiles.get(material) or []
+                    tip = (
+                        f"Selecionar o material {material}\n"
+                        f"Família: {family_label}\nAplicação: {app_label}"
+                    )
+                    if profile_names:
+                        tip += "\nPerfis: " + ", ".join(profile_names[:8])
+                        if len(profile_names) > 8:
+                            tip += f" (+{len(profile_names) - 8})"
+                    else:
+                        tip += (
+                            "\nSem perfil cadastrado — use “Criar novo perfil para o material” "
+                            "ou o editor para criar um perfil local."
+                        )
+                    btn.setToolTip(tip)
+                    btn.clicked.connect(
+                        lambda _checked=False, m=material: self._on_material_shortcut(m)
+                    )
+                    layout.addWidget(btn, row + index // columns, index % columns)
+                    self._material_buttons.append(btn)
+                if group_materials:
+                    row += (len(group_materials) + columns - 1) // columns
         for col in range(columns):
             layout.setColumnStretch(col, 1)
         idle_like = self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
@@ -3304,10 +3703,13 @@ class MainWindow(QMainWindow):
             profile = self.current_profile()
         material = self._current_material()
         app_label = material_application_label(material)
+        family_label = material_family_label(material)
         nominal = known_material_density_kg_m3(material)
         used = float(self.geom_density_spin.value())
         catalog = self._get_open_catalog()
         catalog_material = catalog.resolve_material(material) if catalog is not None else None
+        if catalog_material is not None:
+            family_label = catalog_material.material_family_label_pt
         display_material = html_escape(material)
         if catalog_material is not None and catalog_material.canonical_name:
             canonical = catalog_material.canonical_name.strip()
@@ -3321,6 +3723,9 @@ class MainWindow(QMainWindow):
             f"<span style='font-size:15px; font-weight:700; color:#f1f5f9;'>{display_material}</span>"
             f" <span style='color:#9fb3c8;'>·</span> "
             f"<span style='color:#7dd3fc; font-weight:600;'>{html_escape(app_label)}</span>"
+            f" <span style='color:#9fb3c8;'>·</span> "
+            f"<span style='color:#94a3b8;'>Família:</span> "
+            f"<span style='color:#cbd5e1; font-weight:600;'>{html_escape(family_label)}</span>"
         ]
         if nominal is None:
             lines.append(
@@ -3361,6 +3766,7 @@ class MainWindow(QMainWindow):
             )
             self.overview_provenance_badge.setText(badge)
             self.overview_provenance_badge.setToolTip(
+                f"Família: {catalog_material.material_family_label_pt}\n"
                 f"Fonte: {catalog_material.source_name}\n"
                 f"Referência: {catalog_material.standard_ref}\n"
                 f"Licença: {catalog_material.license}\n"
@@ -3533,6 +3939,23 @@ class MainWindow(QMainWindow):
 
     @Slot(object)
     def _on_profile_saved(self, profile: Profile) -> None:
+        saved_filename = ""
+        saved_path = getattr(self.editor, "last_saved_path", None)
+        if saved_path is not None:
+            saved_filename = Path(saved_path).name
+        key = profile_list_key(saved_filename, profile.name)
+        known_keys = {self._profile_list_key(item) for item in self._profile_catalog}
+        changed = False
+        if key in self.profile_list_prefs.hidden:
+            # Perfil salvo pelo editor volta a ficar visível na lista principal.
+            self.profile_list_prefs.hidden.discard(key)
+            changed = True
+        if key not in known_keys and key in self.profile_list_prefs.favorites:
+            # Novo perfil entra visível e sem favorito.
+            self.profile_list_prefs.favorites.discard(key)
+            changed = True
+        if changed:
+            self._persist_profile_list_preferences()
         self._load_profiles(select_name=profile.name)
         self.statusBar().showMessage(f"Perfil salvo: {profile.name}", 5000)
 
@@ -4641,6 +5064,16 @@ class MainWindow(QMainWindow):
         self.profile_combo.setEnabled(idle_like)
         self.profile_reload_btn.setEnabled(idle_like)
         self.profile_edit_btn.setEnabled(idle_like)
+        if hasattr(self, "profile_manage_btn"):
+            self.profile_manage_btn.setEnabled(idle_like)
+        if hasattr(self, "profile_manage_overview_btn"):
+            self.profile_manage_overview_btn.setEnabled(idle_like)
+        if hasattr(self, "profile_new_material_btn"):
+            self.profile_new_material_btn.setEnabled(idle_like)
+        if hasattr(self, "guided_profile_selector"):
+            self.guided_profile_selector.set_manage_enabled(idle_like)
+        if hasattr(self, "catalog_tree"):
+            self.catalog_tree.set_manage_enabled(idle_like)
         for radio in getattr(self, "_profile_method_radios", []):
             radio.setEnabled(idle_like)
         for widget in getattr(self, "_geom_widgets", []):

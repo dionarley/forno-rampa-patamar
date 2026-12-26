@@ -35,9 +35,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 | Módulo | Responsabilidade |
 |---|---|
-| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais e a classificação das ligas por aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) usada para agrupar combo e atalhos da UI. |
+| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais (incluindo vidros), o grupo de aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) e a família ampla (`material_family_key`, `material_family_label`, `group_materials_by_family`, `group_materials_by_family_and_application`: ferrosos, não ferrosos, outros/não metais; custom cai em não metais), usados para agrupar combo e atalhos da UI. |
 | `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()`, `max_target_c` (maior `target_c` dos segmentos, usado na compatibilidade) e metadados opcionais do catálogo/processo (`taxonomy_path`, `catalog_version`, `data_source_ref`, `cooling_medium`, `atmosphere`, `soak_rule_min_per_mm`) só serializados quando presentes. |
-| `catalog.py` | Catálogo aberto local/versionado (`data/alloys_open/catalog.json`, schema `1`, versão `2026.12-open.7`, 107 ligas — 65 delas sem perfil próprio, 88 entradas, 15 processos e 10 finalidades): `OpenCatalog`, `load_catalog()`, `default_catalog()`, proveniência explícita por liga (`source_name`, `standard_ref`, `license`, densidade nominal, faixa térmica típica, notas, `is_indicative`, `requires_user_validation`, avisos), resolução normalizada de IDs/aliases, `data_source_ref`, validação sem rede (`validate_catalog_data()`/`validate_catalog_dataset()`) e helpers de agrupamento. Todo o dataset é indicativo. |
+| `catalog.py` | Catálogo aberto local/versionado (`data/alloys_open/catalog.json`, schema `1`, versão `2026.12-open.8`, 109 materiais — 107 ligas metálicas, das quais 65 sem perfil próprio, e 2 vidros sem perfil; 25 ferrosos, 82 não ferrosos e 2 não metais; 88 entradas, 15 processos e 10 finalidades): `OpenCatalog`, `load_catalog()`, `default_catalog()`, proveniência explícita por material (`source_name`, `standard_ref`, `license`, densidade nominal, faixa térmica típica, notas, `is_indicative`, `requires_user_validation`, avisos, `application_group` e `material_family` com constantes/rótulos `MATERIAL_FAMILIES`/`MATERIAL_FAMILY_LABELS_PT`), resolução normalizada de IDs/aliases (ignorando acentos), `data_source_ref`, validação sem rede (`validate_catalog_data()`/`validate_catalog_dataset()`) e helpers de agrupamento (`materials_by_application`, `materials_by_family`). Todo o dataset é indicativo. |
 | `taxonomy.py` | `PieceState`, `Compatibility`, `check_compatibility()` (sinaliza `t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga` usando `max_target_c`, `revenido_fragilizacao` em revenido 250–350 °C no processo `tempera_revenimento`, `secao_exige_oleo`, `massa_fora_faixas_ganhos`, `massa_distante_referencia` sem bloquear), `build_taxonomy_tree()` (Processo → Finalidade → Liga/Perfil; ramos sem perfis omitidos; personalizados em `Outros / não classificados`) e `guided_options()` para as quatro etapas do seletor. |
 | `signaling.py` | Lógica pura de sinalização física: `SignalCommand(mode, buzzer, beacon)` com LEDs derivados por prioridade (`led_red`/`led_amber`/`led_green`, `bitmask()` para o registro Modbus, `to_wire()` para o comando JSON `signal`), `signal_for_alert()`, `silence_signal()` (mantém LED + baliza em perigo/aviso, desliga só o buzzer), modos silenciosos `run` (verde em `RAMP`/`SOAK`/`COOL`/`DONE` mantido) e `hold` (laranja em `HOLD` sem alarme) e `automatic_signal_for_sample()` (`FAULT:*` → danger, `GUARD:*` → warning, `DONE` com `profile_complete` → notice, execução normal → run). Sem Qt, relógio ou hardware. |
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque (regra `soak_min_per_in` ou, se `soak_min_per_mm > 0`, prioridade `soak_min_per_mm × espessura_mm`), tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e metadados do perfil e recalcula `soak_duration_s` ao escalonar. |
@@ -151,6 +151,16 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   nada.
 - `profile_store.py`: repositório de perfis com escrita atômica (`tmp` + `fsync` +
   `os.replace`), importação/exportação; preserva os metadados opcionais do catálogo.
+- `profile_list.py`: `ProfileListPreferences` com `hidden` e `favorites` para perfis
+  (chave = nome do arquivo em `profiles/` ou `restored:<nome>`) e
+  `visible_overrides` para materiais do catálogo sem perfil (chave
+  `material:<id>` via `material_list_key()`, ocultos por padrão). JSON com
+  `schema_version` 1 em `data_dir()/profile_list.json`; `load/save` atômico
+  (`tmp` + `fsync` + `os.replace`); `set_visible`/`set_favorite` aceitam
+  `default_hidden` e mantêm as invariantes (favorito implica visível; ocultar remove
+  favorito), além de `reset_defaults` e `copy`. Arquivo ausente/corrompido/versão
+  desconhecida volta ao padrão; chaves desconhecidas são preservadas sem apagar
+  arquivos.
 - `state_store.py`: snapshot atômico da sessão e `load_interrupted()` (snapshot com
   estado ativo e perfil presente).
 
@@ -170,19 +180,24 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   operacional: backend conectado, estado ativo/falha ou dados no gráfico), **Editor de
   perfis** (apenas em `IDLE`/`DONE`) e **Configuração** (sempre acessível). A Visão
   geral contém o pré-voo de cementação contextual (visível apenas para perfis de
-  cementação), os cartões do material selecionado (liga, aplicação, densidade
-  nominal/em uso, perfis, badge compacto de proveniência e avisos de segurança com
-  detalhes em tooltip) e do processo (etapas e descrição/norma recolhida), o
+  cementação), os cartões do material selecionado (liga, aplicação, família ampla,
+  densidade nominal/em uso, perfis, badge compacto de proveniência e avisos de
+  segurança com detalhes em tooltip) e do processo (etapas e descrição/norma
+  recolhida), o
   **preview da curva do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado),
   o bloco **Peça e escalonamento** com resumo integrado (massa/seção), combo de liga
-  editável, geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
+  editável (por padrão os 42 materiais do catálogo com perfil; os 67 sem perfil ficam
+  em **Ocultos** no gerenciador até serem exibidos por `visible_overrides`, e então
+  entram no combo/atalhos com o aviso **Sem perfil cadastrado** no tooltip; ligas
+  personalizadas continuam aceitas), geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
   de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão 2D,
   fator de forma e corpo STEP, preview) e **Parâmetros avançados** recolhidos com
   paredes, volume, densidade, massa e patamares, além das seções recolhidas por
   padrão **Escolher perfil e preparação** (rádios **Todos** / **Por material** /
   **Material + peça** que filtram o combo pelo material e, no último modo, priorizam
   perfis adequados à geometria/tamanho e ativam o escalonamento; recarregar, editar no
-  editor e seletor guiado), **Catálogo em árvore** e **Documentos do ciclo (opcional)**
+  editor, **Gerenciar perfis…**, **Criar novo perfil para o material** e seletor
+  guiado), **Catálogo em árvore** e **Documentos do ciclo (opcional)**
   com formato HTML/Markdown e geração sob demanda da ficha de processo e do relatório
   de rampas (diálogos de salvar/selecionar CSV; erros e cancelamentos aparecem no
   rótulo de status/barra de status, sem modal e sem gravar). A página **Telemetria**
@@ -196,21 +211,35 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   ciclo (`RAMP`/`SOAK`/`COOL`/`HOLD`) a UI troca automaticamente para a Telemetria,
   sem forçar troca de aba em `DONE`/`FAULT`; em ciclo ativo a aba **Editor de perfis**
   fica desabilitada e o viewport volta ao contexto operacional. O banner de falha
-  permanece acima do viewport em qualquer página. Em janelas estreitas a legenda do
+  permanece acima do viewport em qualquer página. A lista principal de perfis é
+  filtrada por `ProfileListPreferences` (ocultos fora do combo, seletor guiado, árvore,
+  mapa do catálogo e ativação por árvore/atalhos; favoritos no topo do combo em seção
+  própria; fallback para o primeiro visível quando o perfil atual é ocultado; combo
+  vazio informa **Nenhum perfil visível**). O editor recebe todos os perfis (inclusive
+  ocultos) via `_all_profile_map()`; ao salvar, `last_saved_path` identifica a chave
+  para manter/restaurar a visibilidade sem alterar `catalog.json`. Em ciclo ativo os
+  botões de gerenciamento/novo perfil também ficam desabilitados. Em janelas estreitas
+  a legenda do
   painel é ocultada e os cartões de material/processo empilham; ao remover o CAD, os
   campos manuais anteriores (snapshot) são restaurados; ligas conhecidas atualizam a
   densidade sugerida, sem sobrescrever valores explícitos do JSON.
 - `catalog_widgets.py`: `GuidedProfileSelector` (quatro etapas encadeadas
   `Finalidade → Processo → Liga → Perfil recomendado`, aviso de proveniência,
-  compatibilidade da peça e botão **Aplicar ao perfil e escalonamento**) e
+  compatibilidade da peça e botão **Aplicar ao perfil e escalonamento**; a lista de
+  ligas é agrupada por família ampla com cabeçalhos desabilitados) e
   `CatalogTreeWidget` (`QTreeWidget` de três níveis com busca textual sem acento,
   expansão por processo, cor/estado de compatibilidade, duplo clique para carregar e
-  menu contextual com carregar, aplicar + escalonamento, abrir no editor e usar liga);
-  tooltips e detalhe exibem o resumo dos metadados de processo (`_profile_process_metadata_text`)
-  quando o perfil os declara.
+  menu contextual com carregar, aplicar + escalonamento, abrir no editor e usar liga;
+  a busca também encontra a família); tooltips e detalhe exibem família, proveniência
+  e o resumo dos metadados de processo (`_profile_process_metadata_text`) quando o
+  perfil os declara.
   Ambos consomem apenas `core/catalog.py`/`core/taxonomy.py` locais, sem rede, e são
-  integrados à **Visão geral** de `main_window.py`; o cartão de material exibe badge
-  de origem/licença e avisos de segurança.
+  integrados à **Visão geral** de `main_window.py`; o cartão de material exibe
+  família, badge de origem/licença e avisos de segurança. Ambos aceitam
+  `exclude_profile_files`/`hidden_count` de `main_window.py` (preferências de
+  visibilidade): ramos sem perfis visíveis são podados, contagens/busca são
+  recalculadas e o estado vazio mostra **Gerenciar perfis…** (`manageProfilesRequested`)
+  e menção aos perfis ocultos.
 - `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread
   da UI; para 2D sem extrusão emite `inspected` (aguarda o campo de extrusão), senão
   `loaded` com `CadLoadResult` ou `failed` com a mensagem de erro.
@@ -254,7 +283,21 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   e todos os campos de processo/supervisão dos segmentos no roundtrip e na
   reordenação), `ProfilePreviewDialog` (mostra a curva já escalonada e diffs),
   `PreviewPlot` (reutilizado no diálogo e no preview geral do viewport; aceita perfil
-  opcional e segmentos ajustados).
+  opcional e segmentos ajustados). `set_catalog(catalog, profiles)` popula o combo
+  editável de materiais (109 materiais agrupados por família/aplicação, mantendo o
+  texto atual), metadados/proveniência/avisos e a lista de perfis existentes;
+  `new_profile_for_material(material)` abre o formulário em branco (0 segmentos, nome
+  vazio, `max_temp_spin` com texto especial `—`, linhas novas sem valores padrão) e
+  `last_saved_path` registra o arquivo salvo para `MainWindow` ajustar visibilidade.
+- `profile_manager.py`: `ProfileManagerEntry` e `ProfileManagerDialog` — janela
+  **Gerenciar perfis…** com busca, filtros Todos/Visíveis/Ocultos/Favoritos, árvore
+  Família → Aplicação → Perfil e colunas Perfil/Material/Origem/★ Favorito; checkbox
+  de visibilidade, estrela de favorito (invariantes via `ProfileListPreferences`),
+  botões Marcar todos/Desmarcar todos (sobre o filtro atual), Restaurar padrão,
+  Aplicar/Cancelar, resumo e aviso de que nada é excluído (sem botão de exclusão).
+  Inclui os 67 materiais do catálogo sem perfil como entradas `default_hidden=True`,
+  exibidas em **Ocultos** por padrão. Trabalha sobre cópia (`preferences()`) até
+  **Aplicar**.
 - `worker.py`: `EngineWorker(QThread)` com fila thread-safe, subpassos de simulação,
   retomada/checkpoint, leitura multiponto (`read_channels()`) e sinais `audioAlert`,
   `guardRaised`, `signalChanged(command, enviado, detalhe)` e

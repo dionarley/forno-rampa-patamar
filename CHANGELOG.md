@@ -1,5 +1,80 @@
 # Changelog
 
+## [0.9.2] — 2026-12-26
+
+- **Materiais sem perfil em Ocultos**: os 67 materiais do catálogo aberto sem perfil
+  de forno (**65 ligas de alumínio** e **2 vidros**) agora aparecem em **Gerenciar
+  perfis…** no filtro **Ocultos**, ocultos por padrão; marcar **Na lista principal**
+  os exibe no combo **Liga** e nos atalhos por família/aplicação da Visão geral (e
+  desmarcar os devolve a **Ocultos**). Com eles visíveis, selecionar um material sem
+  perfil atualiza densidade nominal, massa, família/aplicação, proveniência e avisos
+  no cartão **Material**, mostrando **Nenhum perfil cadastrado**; o atalho indica
+  **Sem perfil cadastrado** no tooltip e **Criar novo perfil para o material** abre o
+  editor em branco com a identidade da liga. As preferências ganham
+  `visible_overrides` (`material:<id>`) para persistir os materiais exibidos sem
+  alterar o padrão de perfis visíveis; **Restaurar padrão** mantém os materiais sem
+  perfil em **Ocultos**. Testes novos/ajustados em `tests/test_profile_visibility.py`
+  e `tests/test_ui_smoke.py` (ocultos por padrão, filtro Ocultos, exibir/ocultar e
+  persistência, fluxo AA_7050 → perfil em branco); `docs/uso.md`, `docs/recursos.md`
+  e `docs/arquitetura.md` atualizados.
+- **Gerenciar perfis…**: nova janela (`ui/profile_manager.py`) com busca, filtros
+  Todos/Visíveis/Ocultos/Favoritos, árvore Família → Aplicação → Perfil e colunas
+  Perfil/Material/Origem/★ Favorito para marcar visibilidade e favoritos, além de
+  Marcar todos, Desmarcar todos, Restaurar padrão e Aplicar/Cancelar. **Ocultar não
+  exclui**: nenhum botão de exclusão, arquivos em `profiles/` e `catalog.json`
+  permanecem intactos. Preferências (`hidden`, `favorites` e `visible_overrides` para
+  materiais sem perfil) persistem em
+  `data_dir()/profile_list.json` (fora do repositório, fora do catálogo) via
+  `storage/profile_list.py` com escrita atômica e reset seguro para JSON
+  ausente/corrompido/versão desconhecida; favorito implica visível, ocultar remove a
+  estrela e chaves desconhecidas não apagam arquivos. O combo principal ganha a seção
+  **— ★ Favoritos —** no topo (seguida de **— Demais perfis —**) e estado vazio com
+  **Nenhum perfil visível**; seletor guiado e árvore filtram perfis ocultos em
+  `taxonomy.py` (`guided_options`/`build_taxonomy_tree`) e `catalog_widgets.py`,
+  podam ramos vazios, recalculam contagens/busca e oferecem **Gerenciar perfis…** no
+  estado vazio. Ocultar o perfil atual escolhe o primeiro visível; árvore/atalhos não
+  ativam perfis ocultos; botões de gerenciamento/novo perfil só ficam habilitados em
+  `IDLE`/`DONE`.
+- **Editor de perfis ciente do catálogo aberto**: combo editável de **Material** com
+  os 109 materiais agrupados por família/aplicação (e fallback para nome
+  personalizado), bloco de família/aplicação/densidade/faixa típica, proveniência
+  (origem/licença/fonte/referência) e avisos de segurança/validação; lista de perfis
+  existentes do material (inclusive ocultos) com **Carregar perfil existente** e
+  **Criar novo perfil para este material**. Criar perfil abre o editor em branco
+  apenas com a identidade do material (0 segmentos, nome vazio, temperatura máxima
+  `—`, linhas novas sem 500/300/30); vidros/não metálicos mantêm aviso explícito de que
+  o catálogo não sugere temperaturas, taxas nem patamares. Salvar gera arquivo local
+  sem alterar `catalog.json`: chave nova fica visível e sem favorito (perfil existente
+  salvo volta a ficar visível preservando favorito). Botão **Criar novo perfil para o
+  material** na Visão geral reutiliza a liga selecionada. Testes novos em
+  `tests/test_profile_visibility.py`; `tests/test_catalog_ui.py` e
+  `tests/test_ui_smoke.py` isolam `XDG_DATA_HOME`; `docs/uso.md`,
+  `docs/recursos.md`, `docs/arquitetura.md` e este changelog atualizados.
+- Classificação ampla de materiais em **ferrosos**, **não ferrosos** e **outros /
+  não metais** (`material_family` em `data/alloys_open/catalog.json`,
+  `schema.json`, `MaterialEntry`/`OpenCatalog` e `geometry.py`), refletida em
+  primeiro nível no combo de material, nos atalhos da peça, no seletor guiado, na
+  árvore e no cartão **Material** (com a família também nos tooltips/badges). Os
+  107 materiais anteriores foram mapeados (25 ferrosos, 82 não ferrosos; A286 é
+  ferroso e Inconel 718 não ferroso) e materiais personalizados/desconhecidos
+  ficam em **Outros / não metais**.
+- Catálogo `2026.12-open.8` (109 materiais, 88 perfis, 15 processos e 10
+  finalidades): acrescenta os vidros **soda-lima (float)** e **borossilicato 3.3**
+  como referência indicativa de alívio de tensões (fonte
+  `livros-normas-vidros-ceramicas`: ASM Engineered Materials Handbook Vol. 4,
+  ASTM C336/C598, ISO 7884-4/7884-7 e ISO 3585), com densidade nominal e região
+  típica de annealing/strain apenas indicativas e avisos explícitos de
+  fragilidade/choque térmico. **Nenhum perfil de forno foi criado para vidros**:
+  eles não entram no seletor guiado/árvore, mas podem ser escolhidos como
+  material da peça no combo/atalhos para densidade e massa, com aviso de que não
+  há receita cadastrada.
+- Documentação e testes atualizados: `docs/catalogo-mestre.md`,
+  `docs/referencias.md`, `docs/recursos.md`, `docs/arquitetura.md`,
+  `docs/uso.md`, `docs/seguranca.md`, `docs/esquemas.md`, `README.md`,
+  `data/alloys_open/README.md`, `tests/test_catalog_taxonomy.py`,
+  `tests/test_profile_state.py`, `tests/test_catalog_ui.py` e
+  `tests/test_ui_smoke.py`.
+
 ## [0.9.0] — 2026-12-26
 
 - Reformulação visual e estrutural da UI com **tema escuro de IHM industrial**
@@ -117,3 +192,5 @@ Primeira versão pública do controlador de rampa/patamar.
 [0.8.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.8.0
 
 [0.9.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.0
+
+[0.9.2]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.2

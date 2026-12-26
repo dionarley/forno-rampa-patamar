@@ -12,8 +12,10 @@ from forno_app.core.catalog import (
     CATALOG_SCHEMA_VERSION,
     DEFAULT_CATALOG_PATH,
     DEFAULT_PROFILES_DIR,
+    MATERIAL_FAMILIES,
     CatalogError,
     default_catalog,
+    materials_by_family,
     load_catalog,
     normalize_key,
     validate_catalog_data,
@@ -45,8 +47,8 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertEqual(validate_catalog_dataset(), [])
         catalog = default_catalog()
         self.assertEqual(catalog.schema_version, CATALOG_SCHEMA_VERSION)
-        self.assertEqual(catalog.catalog_version, "2026.12-open.7")
-        self.assertEqual(catalog.material_count, 107)
+        self.assertEqual(catalog.catalog_version, "2026.12-open.8")
+        self.assertEqual(catalog.material_count, 109)
         self.assertEqual(catalog.entry_count, 88)
         self.assertTrue(catalog.title)
         self.assertIn("MIT", catalog.license)
@@ -69,6 +71,18 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["schema_version"]["const"], 1)
         for key in ("sources", "processes", "purposes", "materials", "entries"):
             self.assertIn(key, schema["properties"])
+        material_schema = schema["properties"]["materials"]["items"]
+        self.assertIn("material_family", material_schema["properties"])
+        self.assertIn("material_family", material_schema["required"])
+        self.assertEqual(
+            material_schema["properties"]["material_family"]["enum"],
+            list(MATERIAL_FAMILIES),
+        )
+        by_family = materials_by_family(catalog)
+        self.assertEqual(
+            {key: len(items) for key, items in by_family.items()},
+            {"ferrous": 25, "nonferrous": 82, "nonmetal": 2},
+        )
 
         for material in catalog.materials:
             self.assertTrue(material.source_name)
@@ -80,7 +94,10 @@ class CatalogDatasetTests(unittest.TestCase):
             self.assertTrue(material.is_indicative)
             self.assertTrue(material.requires_user_validation)
             self.assertTrue(material.safety_warnings)
+            self.assertIn(material.material_family, MATERIAL_FAMILIES)
+            self.assertTrue(material.material_family_label_pt)
             for key in (
+                "material_family",
                 "source_name",
                 "standard_ref",
                 "license",
@@ -105,7 +122,7 @@ class CatalogDatasetTests(unittest.TestCase):
 
     def test_new_metals_profiles_purposes_and_processes(self) -> None:
         catalog = default_catalog()
-        self.assertEqual(len(catalog.materials), 107)
+        self.assertEqual(len(catalog.materials), 109)
         self.assertEqual(len(catalog.entries), 88)
         self.assertEqual(len(catalog.processes), 15)
         self.assertEqual(len(catalog.purposes), 10)
@@ -197,6 +214,88 @@ class CatalogDatasetTests(unittest.TestCase):
         self.assertIn("nitretacao", process_ids)
         self.assertIn("alivio_tensoes_solda", process_ids)
 
+    def test_material_families_and_glasses_without_profiles(self) -> None:
+        catalog = default_catalog()
+        expected_family = {
+            "SAE_1020": "ferrous",
+            "AISI_D2": "ferrous",
+            "Maraging_300": "ferrous",
+            "FC250": "ferrous",
+            "A286": "ferrous",
+            "Duplex_2205": "ferrous",
+            "Superduplex_2507": "ferrous",
+            "316L": "ferrous",
+            "HY-80": "ferrous",
+            "HY-100": "ferrous",
+            "AA_2024": "nonferrous",
+            "AA_6063": "nonferrous",
+            "C17200": "nonferrous",
+            "C70600": "nonferrous",
+            "C71500": "nonferrous",
+            "C46400": "nonferrous",
+            "C95800": "nonferrous",
+            "Monel_400": "nonferrous",
+            "Monel_K-500": "nonferrous",
+            "Inconel_718": "nonferrous",
+            "Ti-6Al-4V": "nonferrous",
+            "AZ31B": "nonferrous",
+            "Zamak_3": "nonferrous",
+            "Vidro_SodaLime": "nonmetal",
+            "Vidro_Borosilicato_3_3": "nonmetal",
+        }
+        for material_id, family in expected_family.items():
+            with self.subTest(material=material_id):
+                material = catalog.material(material_id)
+                self.assertIsNotNone(material, material_id)
+                assert material is not None
+                self.assertEqual(material.material_family, family)
+                self.assertEqual(catalog.material_family_for(material_id), family)
+
+        source = catalog.source("livros-normas-vidros-ceramicas")
+        self.assertIsNotNone(source)
+        assert source is not None
+        self.assertIn("ASM Engineered Materials Handbook", source.source_name)
+        self.assertIn("ASTM C336", source.standard_ref)
+        self.assertIn("ASTM C598", source.standard_ref)
+        self.assertIn("ISO 7884-7", source.standard_ref)
+        self.assertIn("ISO 3585", source.standard_ref)
+
+        for material_id, density in (
+            ("Vidro_SodaLime", 2500.0),
+            ("Vidro_Borosilicato_3_3", 2230.0),
+        ):
+            with self.subTest(material=material_id):
+                material = catalog.material(material_id)
+                self.assertIsNotNone(material, material_id)
+                assert material is not None
+                self.assertEqual(material.material_family, "nonmetal")
+                self.assertEqual(material.material_family_label_pt, "Outros / não metais")
+                self.assertEqual(material.application_group, "vidros")
+                self.assertEqual(material.source_id, "livros-normas-vidros-ceramicas")
+                self.assertEqual(material.nominal_density_kg_m3, density)
+                self.assertTrue(material.is_indicative)
+                self.assertTrue(material.requires_user_validation)
+                self.assertTrue(material.safety_warnings)
+                self.assertIn("sem perfil", material.notes.lower())
+                self.assertTrue(any("sem perfil" in w.lower() for w in material.safety_warnings))
+                self.assertEqual(catalog.entries_for(material_id=material_id), [])
+
+        # Vidros não entram no seletor guiado (sem perfis) nem no mapeamento de perfis.
+        opts = guided_options(catalog)
+        self.assertEqual(
+            {m.id for m in opts.materials} & {"Vidro_SodaLime", "Vidro_Borosilicato_3_3"},
+            set(),
+        )
+
+        # Validador rejeita família desconhecida e ausência do campo.
+        raw = json.loads(DEFAULT_CATALOG_PATH.read_text(encoding="utf-8"))
+        bad = copy.deepcopy(raw)
+        bad["materials"][0]["material_family"] = "ceramica"
+        bad["materials"][1].pop("material_family", None)
+        joined = "\n".join(validate_catalog_data(bad, profiles_dir=DEFAULT_PROFILES_DIR))
+        self.assertIn("material_family inválida", joined)
+        self.assertIn("campo obrigatório ausente 'material_family'", joined)
+
     def test_cited_aluminium_alloys_without_profiles(self) -> None:
         catalog = default_catalog()
         expected = {
@@ -219,9 +318,14 @@ class CatalogDatasetTests(unittest.TestCase):
         no_profile_ids = {
             material.id
             for material in catalog.materials
-            if not catalog.entries_for(material_id=material.id)
+            if material.material_family != "nonmetal"
+            and not catalog.entries_for(material_id=material.id)
         }
         self.assertEqual(no_profile_ids, expected)
+        self.assertEqual(
+            {m.id for m in catalog.materials if m.material_family == "nonmetal"},
+            {"Vidro_SodaLime", "Vidro_Borosilicato_3_3"},
+        )
         for material_id in expected:
             with self.subTest(material=material_id):
                 material = catalog.material(material_id)
@@ -891,7 +995,7 @@ class ProfileMetadataAndSessionTests(unittest.TestCase):
         self.assertEqual(meta["profile"]["profile_id"], "sae4140_tempera_oleo")
         self.assertEqual(meta["profile"]["source_ref"], meta["source_ref"])
         self.assertIn("taxonomy_path", meta["profile"])
-        self.assertEqual(meta["catalog_version"], "2026.12-open.7")
+        self.assertEqual(meta["catalog_version"], "2026.12-open.8")
 
         custom = Profile(
             name="Perfil custom rastreável",
@@ -935,7 +1039,7 @@ class ProfileMetadataAndSessionTests(unittest.TestCase):
             self.assertEqual(meta["schema_version"], 1)
             self.assertEqual(meta["profile_id"], "sae4140_tempera_oleo")
             self.assertTrue(meta["source_ref"].startswith("data/alloys_open/catalog.json#"))
-            self.assertEqual(meta["catalog_version"], "2026.12-open.7")
+            self.assertEqual(meta["catalog_version"], "2026.12-open.8")
             self.assertEqual(meta["cycles"][0]["profile"]["profile_id"], "sae4140_tempera_oleo")
             # Cabeçalho fixo de 8 colunas do CSV não muda.
             self.assertEqual(

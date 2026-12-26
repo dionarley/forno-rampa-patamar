@@ -540,6 +540,108 @@ class MaterialApplicationTests(unittest.TestCase):
             ],
         )
 
+    def test_grouping_by_material_family_and_glass_density(self) -> None:
+        from forno_app.core.geometry import (
+            group_materials_by_family,
+            group_materials_by_family_and_application,
+            known_material_density_kg_m3,
+            material_application_label,
+            material_family_key,
+            material_family_label,
+        )
+
+        expected_key = {
+            "SAE 1020": "ferrous",
+            "AISI_D2": "ferrous",
+            "Maraging_300": "ferrous",
+            "FC250": "ferrous",
+            "A286": "ferrous",
+            "Duplex_2205": "ferrous",
+            "Superduplex_2507": "ferrous",
+            "316L": "ferrous",
+            "HY-100": "ferrous",
+            "17-4PH": "ferrous",
+            "AA_2024": "nonferrous",
+            "AA 6063": "nonferrous",
+            "Ti-6Al-4V": "nonferrous",
+            "C17200": "nonferrous",
+            "C70600": "nonferrous",
+            "Monel K-500": "nonferrous",
+            "Inconel 718": "nonferrous",
+            "AZ31B": "nonferrous",
+            "Zamak_3": "nonferrous",
+            "Vidro_SodaLime": "nonmetal",
+            "Vidro soda-lima (float)": "nonmetal",
+            "Vidro_Borosilicato_3_3": "nonmetal",
+            "Vidro borossilicato 3.3": "nonmetal",
+            "Duran": "nonmetal",
+            "Liga_Exotica": "nonmetal",
+        }
+        for name, key in expected_key.items():
+            with self.subTest(material=name):
+                self.assertEqual(material_family_key(name), key)
+        self.assertEqual(material_family_label("SAE 1020"), "Ferrosos")
+        self.assertEqual(material_family_label("Inconel 718"), "Não ferrosos")
+        self.assertEqual(material_family_label("Vidro_SodaLime"), "Outros / não metais")
+        self.assertEqual(material_family_label("Liga_Exotica"), "Outros / não metais")
+
+        self.assertEqual(known_material_density_kg_m3("Vidro_SodaLime"), 2500.0)
+        self.assertEqual(known_material_density_kg_m3("Vidro soda-lima (float)"), 2500.0)
+        self.assertEqual(known_material_density_kg_m3("Vidro_Borosilicato_3_3"), 2230.0)
+        self.assertEqual(known_material_density_kg_m3("Duran"), 2230.0)
+
+        self.assertEqual(group_materials_by_family([]), [])
+        self.assertEqual(
+            group_materials_by_family(
+                ["Vidro_SodaLime", "AA_2024", "SAE_4140", "A286", "Liga_Exotica", ""]
+            ),
+            [
+                ("ferrous", "Ferrosos", ["A286", "SAE_4140"]),
+                ("nonferrous", "Não ferrosos", ["AA_2024"]),
+                ("nonmetal", "Outros / não metais", ["Liga_Exotica", "Vidro_SodaLime"]),
+            ],
+        )
+
+        grouped = group_materials_by_family_and_application(
+            ["Vidro_Borosilicato_3_3", "Vidro_SodaLime", "AA_6061", "SAE_4140", "Liga_Exotica"]
+        )
+        self.assertEqual(
+            [
+                (
+                    family_key,
+                    family_label,
+                    [(app_key, app_label, names) for app_key, app_label, names in app_groups],
+                )
+                for family_key, family_label, app_groups in grouped
+            ],
+            [
+                (
+                    "ferrous",
+                    "Ferrosos",
+                    [("industrial", "Aços carbono e liga", ["SAE_4140"])],
+                ),
+                (
+                    "nonferrous",
+                    "Não ferrosos",
+                    [("aero_aluminum", "Aeronáutica (alumínio)", ["AA_6061"])],
+                ),
+                (
+                    "nonmetal",
+                    "Outros / não metais",
+                    [
+                        ("vidros", "Vidros — alívio de tensões", [
+                            "Vidro_Borosilicato_3_3", "Vidro_SodaLime"
+                        ]),
+                        ("custom", "Outras ligas / personalizadas", ["Liga_Exotica"]),
+                    ],
+                ),
+            ],
+        )
+        self.assertEqual(
+            material_application_label("Vidro_SodaLime"),
+            "Vidros — alívio de tensões",
+        )
+
     def test_gap_filling_materials_profiles_and_densities_are_available(self) -> None:
         from pathlib import Path
 

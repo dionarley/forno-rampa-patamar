@@ -45,20 +45,34 @@ class UiSmokeTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         from PySide6.QtCore import QSettings
 
-        # Não grava as preferências de layout no config do usuário.
         cls._settings_dir = tempfile.TemporaryDirectory()
-        QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, cls._settings_dir.name)
+        # Isola preferências (QSettings e ~/.local/share via XDG_DATA_HOME).
+        cls._old_xdg_data_home = os.environ.get("XDG_DATA_HOME")
+        os.environ["XDG_DATA_HOME"] = cls._settings_dir.name
+        QSettings.setPath(
+            QSettings.Format.NativeFormat,
+            QSettings.Scope.UserScope,
+            cls._settings_dir.name,
+        )
         cls.app = QApplication.instance() or QApplication([])
-        from forno_app.ui.main_window import MainWindow
+        from forno_app.ui.main_window import MainWindow, data_dir
 
         cls.MainWindow = MainWindow
+        cls.data_dir = staticmethod(data_dir)
 
     @classmethod
     def tearDownClass(cls) -> None:
+        if cls._old_xdg_data_home is None:
+            os.environ.pop("XDG_DATA_HOME", None)
+        else:
+            os.environ["XDG_DATA_HOME"] = cls._old_xdg_data_home
         cls._settings_dir.cleanup()
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
+        prefs_path = self.data_dir() / "profile_list.json"
+        if prefs_path.exists():
+            prefs_path.unlink()
         self.window = self.MainWindow()
         self.window._confirm = lambda *a, **k: True
         self.window.show()
@@ -552,37 +566,41 @@ class UiSmokeTests(unittest.TestCase):
             )
             for i in range(w.geom_material_combo.count())
         ]
-        expected_sequence = [
-            "— Aços carbono e liga —",
-            "16MnCr5", "SAE_1020", "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160",
-            "SAE_52100", "SAE_8620", "SAE_8640",
-            "— Aços ferramenta —",
-            "AISI_D2", "AISI_H13", "AISI_M2", "AISI_O1",
-            "— Aços especiais (maraging) —",
-            "Maraging_300",
-            "— Ferros fundidos —",
-            "FC250", "FCD450",
-            "— Aeronáutica (alumínio) —",
-            "AA_2024", "AA_6061", "AA_7075",
-            "— Alumínio — extrusão e uso geral —",
-            "AA_6063",
-            "— Aeronáutica (aços PH e 300M) —",
-            "15-5PH", "17-4PH", "300M",
-            "— Aeronáutica (superligas) —",
-            "A286", "Inconel_718",
-            "— Aeronáutica (titânio) —",
-            "Ti-6Al-4V",
-            "— Naval (ligas marítimas) —",
-            "316L", "AA_5083", "C46400", "C70600", "C71500", "C95800",
-            "Duplex_2205", "HY-100", "HY-80", "Monel_400", "Monel_K-500",
-            "Superduplex_2507",
-            "— Cobre-berílio (Cu-Be) — molas/contatos —",
-            "C17200",
-            "— Magnésio e ligas —",
-            "AZ31B", "AZ91D",
-            "— Zinco e ligas —",
-            "Zamak_3",
-        ]
+        from forno_app.core.catalog import (
+            MATERIAL_FAMILY_LABELS_PT,
+            MATERIAL_FAMILY_ORDER,
+            default_catalog,
+        )
+        from forno_app.core.geometry import (
+            MATERIAL_APPLICATION_LABELS_PT,
+            MATERIAL_APPLICATION_ORDER,
+        )
+
+        catalog = default_catalog()
+        profiled_ids = {entry.material_id for entry in catalog.entries}
+        expected_sequence: list[str] = []
+        for family in MATERIAL_FAMILY_ORDER:
+            family_materials = [
+                m
+                for m in catalog.materials
+                if m.material_family == family and m.id in profiled_ids
+            ]
+            if not family_materials:
+                continue
+            expected_sequence.append(f"— {MATERIAL_FAMILY_LABELS_PT[family]} —")
+            for application in MATERIAL_APPLICATION_ORDER:
+                ids = sorted(
+                    m.id for m in family_materials if m.application_group == application
+                )
+                if not ids:
+                    continue
+                expected_sequence.append(f"— {MATERIAL_APPLICATION_LABELS_PT[application]} —")
+                expected_sequence.extend(ids)
+        # Por padrão só os materiais com perfil aparecem; os 67 sem perfil
+        # ficam em Ocultos no Gerenciar perfis.
+        self.assertEqual(
+            sum(1 for t in expected_sequence if not t.startswith("—")), 42
+        )
         self.assertEqual([text for text, _enabled, _selectable in entries], expected_sequence)
         headers = [text for text, enabled, selectable in entries if not (enabled and selectable)]
         materials = [text for text, enabled, selectable in entries if enabled and selectable]
@@ -590,8 +608,12 @@ class UiSmokeTests(unittest.TestCase):
         expected_buttons = [t for t in expected_sequence if not t.startswith("—")]
         self.assertEqual(materials, expected_buttons)
         self.assertEqual(expected_buttons, [b.text() for b in w._material_buttons])
-        expected_headers = [t.strip("— ") for t in expected_sequence if t.startswith("—")]
+        family_labels = {"Ferrosos", "Não ferrosos", "Outros / não metais"}
+        expected_family_headers = [t.strip("— ") for t in expected_sequence if t.startswith("—") and t.strip("— ") in family_labels]
+        self.assertEqual(expected_family_headers, ["Ferrosos", "Não ferrosos"])
+        expected_headers = [t.strip("— ") for t in expected_sequence if t.startswith("—") and t.strip("— ") not in family_labels]
         self.assertEqual(expected_headers, [lbl.text() for lbl in w._material_group_labels])
+        self.assertEqual(expected_family_headers, [lbl.text() for lbl in w._material_family_labels])
 
         # O perfil selecionado no início (AA 2024) define liga e densidade no painel.
         initial_profile = w.current_profile()
@@ -667,6 +689,142 @@ class UiSmokeTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(w._current_material(), "Inox_304")
         self.assertTrue(inox_btn.isChecked())
+
+    def test_material_family_headers_and_glass_without_profile(self) -> None:
+        w = self.window
+        combo = w.geom_material_combo
+        # Vidros sem perfil começam em Ocultos; exibir pelo diálogo os traz ao combo.
+        dlg = w._create_profile_manager_dialog()
+        dlg.set_visible(w._material_list_key("Vidro_SodaLime"), True)
+        dlg.set_visible(w._material_list_key("Vidro_Borosilicato_3_3"), True)
+        w._apply_profile_manager_dialog(dlg)
+        self.app.processEvents()
+        items = [combo.itemText(i) for i in range(combo.count())]
+        for header in ("— Ferrosos —", "— Não ferrosos —", "— Outros / não metais —"):
+            idx = items.index(header)
+            model = combo.model()
+            self.assertFalse(bool(model.item(idx).isEnabled()))
+            self.assertFalse(bool(model.item(idx).isSelectable()))
+        self.assertIn("Vidro_SodaLime", items)
+        self.assertIn("Vidro_Borosilicato_3_3", items)
+        self.assertEqual(
+            [lbl.text() for lbl in w._material_family_labels],
+            ["Ferrosos", "Não ferrosos", "Outros / não metais"],
+        )
+
+        # Vidro sem perfil pode ser escolhido como material da peça e mostra
+        # família, aplicação, densidade nominal indicativa e avisos de segurança.
+        glass_btn = next(b for b in w._material_buttons if b.text() == "Vidro_SodaLime")
+        glass_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_material(), "Vidro_SodaLime")
+        self.assertTrue(glass_btn.isChecked())
+        self.assertAlmostEqual(w.geom_density_spin.value(), 2500.0, places=3)
+        self.assertEqual(w._panel_workpiece().material_liga, "Vidro_SodaLime")
+        card = w.overview_material_label.text()
+        self.assertIn("Vidros — alívio de tensões", card)
+        self.assertIn("Família:", card)
+        self.assertIn("Outros / não metais", card)
+        self.assertIn("Densidade nominal:", card)
+        self.assertIn("2500", card)
+        self.assertIn("Nenhum perfil cadastrado", card)
+        badge = w.overview_provenance_badge.text()
+        self.assertIn("Vidro_SodaLime", badge)
+        self.assertIn("2026.12-open.8", badge)
+        self.assertIn("Família: Outros / não metais", w.overview_provenance_badge.toolTip())
+        safety = w.overview_safety_label.text()
+        self.assertIn("não metálico", safety.lower())
+        self.assertIn("Sem perfil", w.overview_provenance_badge.toolTip())
+
+        # Trocar para o outro vidro atualiza densidade e permanece sem perfil.
+        boro_btn = next(b for b in w._material_buttons if b.text() == "Vidro_Borosilicato_3_3")
+        boro_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_material(), "Vidro_Borosilicato_3_3")
+        self.assertAlmostEqual(w.geom_density_spin.value(), 2230.0, places=3)
+        self.assertIn("Vidro borossilicato 3.3", w.overview_material_label.text())
+        self.assertIn("Outros / não metais", w.overview_material_label.text())
+
+        # Voltar a uma liga metálica restaura a família ferrosa/não ferrosa.
+        aa_btn = next(b for b in w._material_buttons if b.text() == "AA_6061")
+        aa_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_material(), "AA_6061")
+        self.assertIn("Não ferrosos", w.overview_material_label.text())
+        self.assertAlmostEqual(w.geom_density_spin.value(), 2700.0, places=3)
+
+    def test_materials_without_profile_are_selectable_and_create_blank_profile(self) -> None:
+        from forno_app.core.catalog import default_catalog
+
+        w = self.window
+        catalog = default_catalog()
+        no_profile = [
+            m for m in catalog.materials if not catalog.entries_for(material_id=m.id)
+        ]
+        self.assertEqual(len(no_profile), 67)
+        combo_items = {
+            w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())
+        }
+        buttons = {b.text(): b for b in w._material_buttons}
+        # Todos começam ocultos: aparecem em Ocultos no gerenciador, não no combo.
+        for material in no_profile:
+            self.assertNotIn(material.id, combo_items)
+            self.assertNotIn(material.id, buttons)
+        self.assertEqual(len(w._material_buttons), 42)
+
+        dlg = w._create_profile_manager_dialog()
+        hidden_idx = dlg.filter_combo.findData("hidden")
+        dlg.filter_combo.setCurrentIndex(hidden_idx)
+        self.app.processEvents()
+        self.assertEqual(
+            set(dlg.shown_keys()),
+            {w._material_list_key(m.id) for m in no_profile},
+        )
+        # "Marcar todos" no filtro Ocultos exibe os 67 materiais sem perfil.
+        dlg.mark_all_btn.click()
+        self.app.processEvents()
+        w._apply_profile_manager_dialog(dlg)
+        self.app.processEvents()
+        combo_items = {
+            w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())
+        }
+        buttons = {b.text(): b for b in w._material_buttons}
+        for material in no_profile:
+            self.assertIn(material.id, combo_items)
+            self.assertIn(material.id, buttons)
+            self.assertIn("Sem perfil cadastrado", buttons[material.id].toolTip())
+
+        alloy = catalog.material("AA_7050")
+        assert alloy is not None
+        btn = buttons["AA_7050"]
+        btn.click()
+        self.app.processEvents()
+        self.assertEqual(w._current_material(), "AA_7050")
+        self.assertTrue(btn.isChecked())
+        self.assertAlmostEqual(w.geom_density_spin.value(), 2810.0, places=3)
+        self.assertEqual(w._panel_workpiece().material_liga, "AA_7050")
+        card = w.overview_material_label.text()
+        self.assertIn("AA 7050", card)
+        self.assertIn("Aeronáutica (alumínio)", card)
+        self.assertIn("Não ferrosos", card)
+        self.assertIn("2810", card)
+        self.assertIn("Nenhum perfil cadastrado", card)
+        self.assertIn("AA_7050", w.overview_provenance_badge.text())
+        self.assertIn("Sem perfil", w.overview_provenance_badge.toolTip())
+        self.assertIn("sem perfil", w.overview_safety_label.toolTip().lower())
+
+        # Criar novo perfil para o material abre o editor em branco com a
+        # identidade da liga, sem temperaturas, taxas ou segmentos inventados.
+        w.profile_new_material_btn.click()
+        self.app.processEvents()
+        e = w.editor
+        self.assertEqual(e.material_edit.text(), "AA 7050")
+        self.assertEqual(e.table.rowCount(), 0)
+        self.assertEqual(e.name_edit.text(), "")
+        self.assertEqual(e.max_temp_spin.text(), "—")
+        self.assertIn("2810", e.material_meta_label.text())
+        self.assertFalse(e.load_existing_btn.isEnabled())
+        self.assertIn("sem perfil existente", e.existing_profile_combo.currentText())
 
     def test_profile_selection_radio_methods_filter_by_material_and_piece_size(self) -> None:
         w = self.window
