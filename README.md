@@ -1,9 +1,11 @@
 # Forno Rampa/Patamar — Controlador PID para forno elétrico
 
-Aplicação desktop Linux (Python + PySide6) para controlar rampas e patamares de fornos
-elétricos de tratamento térmico: normalização, recozimento, têmpera, revenido,
-cementação em caixa, nitretação, alívio de tensões pós-solda e ligas de alumínio e
-cobre-berílio. Funciona offline, com simulador embutido e catálogo aberto indicativo.
+Aplicação desktop Linux (Python + PySide6) com interface de **IHM industrial escura**
+para controlar rampas e patamares de fornos elétricos de tratamento térmico:
+normalização, recozimento, têmpera, revenido, cementação em caixa, nitretação, alívio
+de tensões pós-solda, ferros fundidos, magnésio, zinco, ligas de alumínio,
+cobre-berílio e aços especiais. Funciona offline, com simulador embutido e catálogo
+aberto indicativo. Versão atual: **v0.9.0**.
 
 ![Visão geral da aplicação com o simulador conectado](docs/img/01-visao-geral.png)
 
@@ -19,26 +21,33 @@ cobre-berílio. Funciona offline, com simulador embutido e catálogo aberto indi
 - **Controle PID + SSR zero-crossing** com anti-windup, derivada na medição e
   time-proportioning; máquina de estados `IDLE → RAMP → SOAK → COOL → DONE`, `HOLD` e
   `FAULT` travado até reset manual.
-- **Catálogo aberto e taxonomia navegável**: 35 ligas, 74 perfis, 12 processos e 10
-  finalidades, com seletor guiado (`Finalidade → Processo → Liga → Perfil`), árvore com
-  busca e proveniência explícita. Dados **indicativos**: validar em norma/certificado.
+- **Catálogo aberto e taxonomia navegável**: 107 ligas (65 delas cadastradas apenas
+  como referência, sem perfil próprio), 88 perfis, 15 processos e 10 finalidades, com
+  seletor guiado (`Finalidade → Processo → Liga → Perfil`), árvore com busca e
+  proveniência explícita. Dados **indicativos**: validar em norma/certificado.
 - **Segurança e sinalização**: supervisão de sensor, runaway, sobretemperatura e
   comunicação; LEDs, baliza e buzzer com teste de bancada e watchdogs locais.
 - **Peça, CAD e escalonamento**: geometria/massa, seção crítica, importação
   STL/DXF/SVG/STEP, ajuste de patamares/rampas e prévia com diffs antes de iniciar.
 - **Cementação em caixa** com pré-voo, supervisão multiponto, estimativa de camada,
   checkpoint e retomada manual; ficha de processo HTML/Markdown e relatório CSV.
+- **Interface de IHM industrial**: tema escuro de painel de controle (fundo grafite,
+  molduras aço e leituras numéricas monoespaçadas), telemetria em estilo de
+  instrumento, botões de execução contextuais ao estado, seções recolhíveis e nota
+  contextual de próximo passo; tema centralizado em `forno_app/ui/theme.py`.
 - **Drivers** para MCU JSON, Modbus RTU/TCP, simulador e HIL; telemetria CSV com
-  rotação/retenção e UI responsiva em abas.
+  rotação/retenção e viewport responsivo em abas (Visão geral, Telemetria, Editor de
+  perfis e Configuração).
 
 Detalhes em [`docs/recursos.md`](docs/recursos.md).
 
 ## Capturas e guia de uso
 
 O [tour visual e guia de uso](docs/uso.md#tour-visual-e-capturas-de-tela) traz
-capturas reais da aplicação (Visão geral, catálogo guiado e árvore, cementação,
-telemetria, editor de perfis, configuração e bancada de sinalização) e explica o
-fluxo passo a passo, incluindo CAD, simulação offline e testes.
+capturas reais da aplicação com o tema de IHM industrial (Visão geral, catálogo
+guiado e árvore, cementação, telemetria, editor de perfis, configuração e bancada de
+sinalização) e explica o fluxo passo a passo, incluindo CAD, simulação offline e
+testes.
 
 ## Início rápido
 
@@ -68,8 +77,9 @@ alternativa com `pyside6-essentials` em [`docs/uso.md`](docs/uso.md#instalação
 - [`docs/arquitetura.md`](docs/arquitetura.md) — camadas, controle, worker/UI, drivers e recuperação.
 - [`docs/esquemas.md`](docs/esquemas.md) — JSON de perfil, CSV de telemetria, Modbus RTU e snapshot.
 - [`docs/firmware.md`](docs/firmware.md) — núcleo C++ embarcado, pinagem e protocolo.
-- [`docs/perfis.md`](docs/perfis.md) — catálogo comentado dos 74 perfis incluídos.
-- [`docs/referencias.md`](docs/referencias.md) — fontes abertas, o que embasaram e limitações.
+- [`docs/perfis.md`](docs/perfis.md) — catálogo comentado dos 88 perfis incluídos.
+- [`docs/referencias.md`](docs/referencias.md) — livros, normas, o que embasaram e limitações.
+- [`docs/catalogo-mestre.md`](docs/catalogo-mestre.md) — lista mestra de materiais e processos de tratamento térmico.
 - [`CHANGELOG.md`](CHANGELOG.md) — versões e notas de lançamento.
 
 ## Licença

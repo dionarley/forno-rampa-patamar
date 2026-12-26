@@ -1,5 +1,90 @@
 # Changelog
 
+## [0.9.0] — 2026-12-26
+
+- Reformulação visual e estrutural da UI com **tema escuro de IHM industrial**
+  (`forno_app/ui/theme.py`): fundo grafite, painéis com moldura metálica, botões
+  biselados com variantes `primary`/`start`/`danger`/`danger-soft`/`subtle`/`link`,
+  campos/tabelas escuros, checkboxes/rádios próprios em SVG, leituras numéricas
+  monoespaçadas na telemetria (PV/SP/Duty/erro/estado coloridos) e gráficos
+  `QPainter` (`plot.py`, `profile_editor.py`, `cad_preview.py`) coerentes com o tema.
+  A lateral esquerda perdeu o botão **Configurar** duplicado; os botões de execução
+  ficam contextuais ao estado (em `IDLE`, só **Iniciar**; em ciclo ativo, Pausar/
+  Retomar, Avançar, Concluir e Abortar; em `FAULT`, Resetar falha) e o antigo cartão
+  **Próximo passo / contexto** virou nota contextual discreta. Na **Visão geral**, os
+  cartões foram renomeados para **Material** e **Processo** (descrição do processo
+  recolhida), o preview da curva foi promovido para logo após os cartões, a peça virou
+  o bloco **Peça e escalonamento** (CAD integrado; densidade/massa em **Parâmetros
+  avançados**), a seleção virou a seção recolhida **Escolher perfil e preparação** e
+  metadados CAD ficam ocultos sem CAD carregado. Badge de proveniência, avisos de
+  segurança/validação e metadados do catálogo foram compactados com detalhes em
+  tooltip em `main_window.py` e `catalog_widgets.py`. Testes de UI e documentação
+  (`docs/uso.md`, `docs/recursos.md`, `docs/arquitetura.md`, `docs/seguranca.md`,
+  capturas em `docs/img/`) atualizados.
+
+- Catálogo `2026.12-open.7` (107 ligas, 88 perfis, 15 processos): cadastra 65
+  ligas de alumínio citadas na página técnica de contexto (Infomet) **sem criar
+  perfis nem incorporar temperaturas**: 1XXX (3), 2XXX (15), 3XXX (3), 5XXX (12),
+  6XXX (12), 7XXX (8), fundidos 2xx.x (6), fundidos 3xx.x (5) e o produto
+  revestido Alclad 7475. Todas são indicativas, exigem validação, têm aviso de
+  que não há perfil de forno nem receita conferida e que os valores térmicos da
+  página de contexto não foram adotados. `README.md`, `docs/catalogo-mestre.md`,
+  `docs/referencias.md`, `docs/perfis.md`, `docs/recursos.md`, `docs/arquitetura.md`,
+  `data/alloys_open/README.md` e testes atualizados.
+- Catálogo `2026.12-open.6` (42 ligas, 88 perfis, 15 processos): reforça a
+  pirometria do alumínio — termopar/medidor com 0,5% de precisão (~±2,7 °C em
+  540 °C) é insuficiente para solubilização/envelhecimento das ligas tratáveis;
+  use cadeia de medição calibrada e rastreável, forno de convecção forçada e,
+  em aplicações cobertas por AMS 2770R/2771F/2772H, qualificação SAT/TUS
+  conforme AMS 2750H (classe mínima do forno: Classe 2 = ±6 °C na solubilização
+  e no envelhecimento; Classe 1 = ±3 °C, acima de 149 °C, para envelhecimento de
+  7049/7149/7249/7050). Como prática recomendada, uniformidade da carga ~±5 °C,
+  gradiente ≤±3 °C e transferência ao tanque ≤7 s (AMS 2770R admite atraso de
+  têmpera de 5–15 s conforme liga, produto e espessura). O MAX31855 (resolução
+  0,25 °C; datasheet ±2 °C para tipo K entre -200 e +700 °C) é documentado como
+  canal de tendência/bancada, não como instrumentação qualificada. Avisos das
+  ligas AA tratáveis, `docs/seguranca.md`, `docs/perfis.md`, `docs/firmware.md`
+  e `docs/referencias.md` atualizados.
+- Catálogo `2026.12-open.5` (sem mudança de contagem: 42 ligas, 88 perfis, 15
+  processos): incorpora a **ABNT NBR 12315:2020** à proveniência do alumínio e
+  explicita a classificação das ligas trabalháveis — séries 2XXX, 6XXX, 7XXX e
+  parte da 8XXX são tratáveis por solubilização + têmpera + envelhecimento
+  (natural ou artificial); 1XXX, 3XXX, 4XXX e 5XXX são não tratáveis e endurecem
+  por encruamento. Documentação (`catalogo-mestre.md`, `perfis.md`,
+  `referencias.md`, `seguranca.md`) atualizada; nenhum perfil novo foi criado sem
+  faixa conferida em livro/norma.
+- Catálogo `2026.12-open.4` (42 ligas, 88 perfis, 15 processos): preenche lacunas da
+  lista mestra com 7 ligas e 13 perfis indicativos — ferros fundidos cinza FC 250 e
+  nodular FCD 450 (alívio de tensões e recozimento), magnésio AZ31B (alívio de tensões
+  e recozimento) e AZ91D (solubilização T4 e envelhecimento T6), zinc die casting
+  Zamak 3 (estabilização dimensional), aço maraging 300 (solubilização e envelhecimento)
+  e aço rápido AISI M2 (têmpera e revenido) — além dos processos qualitativos sem
+  perfil `homogeneizacao`, `inducao_chama` e `criogenia` (equipamento externo ao forno
+  resistivo). Todos citam `livros-normas-metalurgia` e trazem avisos específicos
+  (inflamabilidade do magnésio, banho de sal externo para ADI, limite de 1200 °C para
+  M2, estabilização sem solubilização para zamak). Densidades, grupos de aplicação,
+  testes de cobertura e documentação foram atualizados.
+- Catálogo `2026.12-open.3` (35 ligas, 75 perfis): adiciona o perfil de solubilização
+  AA 6063 (`aa6063_solubilizacao.json`), revisa os perfis de alumínio contra o Teal
+  Sheets 2025, normas AMS/ASTM/ISO/EN e os handbooks ASM, reduz os tetos de
+  sobretemperatura para valores específicos por liga e corrige a solubilização
+  AA 7075 de 485 °C para 470 °C (dependente da forma do produto). A proveniência
+  passa a citar a fonte `aluminio-normas-oficiais` e `docs/referencias.md`
+  documenta as normas e ressalvas.
+- Revisão bibliográfica: a fonte `fontes-metalurgia-aberta` foi substituída por
+  `livros-normas-metalurgia` (ASM Handbook Vol. 4/4A–4F, Heat Treater's Guide,
+  ASM Specialty Handbooks, Chiaverini e normas ASTM/SAE AMS/ISO/EN/ABNT/ASME/AWS).
+  Fontes externas fora do escopo de livros e normas foram removidas da
+  proveniência; os dados de alumínio passam a citar ASM Handbook Vol. 4E, Heat
+  Treater's Guide: Nonferrous Alloys, ASM Specialty Handbook: Aluminum e normas
+  AMS/ASTM/ISO/EN.
+- Novo `docs/catalogo-mestre.md`: lista de famílias de materiais e processos de
+  tratamento térmico com a obra/norma de referência e o que já tem perfil no
+  catálogo, sem inventar receitas para as lacunas.
+- `docs/referencias.md` registra a tentativa de obter o Chiaverini completo
+  (272 p.): a cópia examinada termina no cap. XIII e não contém o cap. XIV de
+  metais não ferrosos, portanto não foi usada para alumínio.
+
 ## [0.8.0] — 2026-12-25
 
 Primeira versão pública do controlador de rampa/patamar.
@@ -30,3 +115,5 @@ Primeira versão pública do controlador de rampa/patamar.
   permanecem sem dados extraídos.
 
 [0.8.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.8.0
+
+[0.9.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.0

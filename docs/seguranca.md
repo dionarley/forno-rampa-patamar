@@ -245,8 +245,9 @@ teste de bancada.
 ## 2e. Outros processos e ligas do catálogo
 
 Além da cementação em caixa, o catálogo aberto inclui perfis indicativos de
-nitretação gasosa, alívio de tensões pós-solda (PWHT), revenido de aços temperados e
-ligas de alumínio/cobre-berílio. Riscos específicos:
+nitretação gasosa, alívio de tensões pós-solda (PWHT), revenido de aços temperados,
+ferros fundidos, magnésio, zinco, maraging, aço rápido e ligas de alumínio/cobre-
+berílio. Riscos específicos:
 
 - **Fragilidade ao revenido (aços temperados)**: patamares entre ~250 °C e 350 °C
   podem reduzir tenacidade/impacto. O seletor sinaliza `revenido_fragilizacao` no
@@ -270,7 +271,61 @@ ligas de alumínio/cobre-berílio. Riscos específicos:
   ou peças cementadas) + revenido 150–200 °C. O perfil `sae1020_tempera_agua` é uma
   exceção de seção fina/peça cementada e exige validação.
 - **Ligas de alumínio (AA 6063, AA 6061, AA 2024, AA 7075)**: não exceda a faixa de
-  solubilização; controle a uniformidade e evite peça úmida no forno.
+  solubilização do produto; a forma (laminado, extrudado, forjado) e a espessura
+  alteram a receita. Sobretemperatura pode causar fusão eutética/irreversível (ex.:
+  7075 inicia fusão em ~477 °C; 2024 em ~502 °C). Controle a uniformidade, faça o
+  *quench* em água imediatamente ao fim do patamar e evite peça úmida no forno.
+  **Classificação térmica (ABNT NBR 12315)**: apenas séries **2XXX, 6XXX, 7XXX** e
+  parte da **8XXX** são tratáveis por solubilização + têmpera + envelhecimento; as
+  séries **1XXX, 3XXX, 4XXX e 5XXX** não são tratáveis por precipitação (endurecem
+  por encruamento). Não aplicar ciclos T6 genéricos a ligas não tratáveis.
+  **AA 5083 (5XXX) não é endurecível por precipitação**: recozimento pleno (~345 °C)
+  produz o tempero O e não recupera H116/H321.
+- **Termopares e pirometria para alumínio**: um termopar calibrado com precisão
+  **0,5% ISO (~±2,7 °C a 540 °C) é pouco** para solubilização e envelhecimento de
+  ligas tratáveis. A exatidão do sensor/transmissor deve ser **melhor que a
+  tolerância de processo** e a cadeia completa (sensor + indicador/controlador +
+  carga) precisa ser calibrada e rastreável. Em aplicações cobertas pelo
+  **AMS 2770R**, o forno deve atender à classe mínima da **AMS 2750H**, com
+  **SAT/TUS**: Classe 2 (**±6 °C**) para solubilização e envelhecimento e Classe 1
+  (**±3 °C**, acima de 149 °C) para envelhecimento de 7049/7149/7249/7050. Como
+  **prática recomendada** (não requisito normativo), célula dedicada de
+  **convecção forçada** busca uniformidade da carga em torno de **±5 °C** e
+  gradiente interno **≤±3 °C**. Não confunda resolução de leitura com exatidão: o
+  **MAX31855** tem resolução de 0,25 °C, mas o datasheet indica exatidão de
+  termopar de **±2 °C** (tipo K, -200 a +700 °C), antes de somar a tolerância do
+  próprio termopar e demais incertezas da instalação — não substitui
+  instrumentação calibrada e qualificada. A transferência ao tanque de água
+  também precisa ser rápida: prática recomendada **≤7 s**; a AMS 2770R limita o
+  atraso de têmpera a **5–15 s** conforme liga, produto e espessura.
+- **Magnésio (AZ31B, AZ91D)**: magnésio em pó/aparas finas e a liga aquecida são
+  **inflamáveis** e podem queimar com chama intensa; nunca use água sobre magnésio em
+  chamas (use agente classe D seco ou areia seca, conforme o plano de emergência).
+  Mantenha a carga seca e livre de óleo/umidade, use **atmosfera protetora/inerte
+  validada**, afaste fontes de ignição e não ultrapasse ~400 °C sem procedimento
+  específico. Fundidos sob pressão de AZ91D podem empolar/trincar na solubilização;
+  valide o processo e a porosidade com o fabricante.
+- **Ferros fundidos (FC 250, FCD 450) e ADI**: peças fundidas são sensíveis a choque
+  térmico e distorção; aqueça e resfrie lentamente (taxas indicativas ≤100 °C/h e
+  resfriamento controlado a 50 °C/h). Ferro fundido cinza não é temperável para ganhar
+  dureza; use recozimento/alívio de tensões. ADI exige austenitização e **austêmpera
+  em banho de sal externo ao forno resistivo** e não possui perfil neste catálogo.
+- **Zinco (Zamak 3)**: ligas de zinco **não** recebem solubilização nem têmpera e não
+  devem exceder ~120 °C (risco de degradação de resistência/creep e estabilidade);
+  use apenas estabilização dimensional com peça seca e isenta de umidade.
+- **Aço rápido AISI M2 e maraging 300**: M2 austenitiza muito perto do início de
+  fusão (1190–1220 °C); no forno resistivo o perfil usa alvo 1190 °C e **teto duro de
+  1200 °C**. Faça os pré-aquecimentos, retire e tempere imediatamente em óleo aquecido/
+  ar/banho de sal (risco de incêndio) e revina 2–3× a 540–560 °C, evitando patamares
+  em 250–350 °C. O maraging 300 usa solubilização ~815–845 °C e envelhecimento
+  480–510 °C (não é têmpera/revenido de aço-carbono); use atmosfera protetora ou
+  vácuo quando necessário e confirme dureza-alvo/seção em AMS 6514/6515.
+- **Processos externos ao forno resistivo**: `homogeneizacao`, `inducao_chama` e
+  `criogenia` (além de austêmpera, martêmpera, carbonitretação e boretação) constam
+  apenas como referência qualitativa. Indução/chama exige gerador/bobina ou maçarico;
+  criogenia exige câmara adequada e avaliação de trinca/risco de oxigênio; banhos de sal
+  exigem forno/banho dedicado, ventilação e procedimento específico. Não tente
+  executá-los no forno resistivo nem no simulador.
 
 ## 3. Boas práticas de montagem elétrica
 
@@ -287,7 +342,14 @@ ligas de alumínio/cobre-berílio. Riscos específicos:
 4. **Termopar**: tipo K (ou adequado ao forno), junta dentro da câmara o mais perto
    possível da carga, cabo compensado, entrada diferencial/amplificador adequado,
    filtro e proteção contra ruído; **verifique a polaridade** e a referência de junta
-   fria. Teste com gelo (0 °C) e água fervente (~100 °C conforme altitude).
+   fria. Teste com gelo (0 °C) e água fervente (~100 °C conforme altitude). Para
+   **alumínio** (solubilização/envelhecimento), 0,5% de precisão (~±2,7 °C em
+   540 °C) é insuficiente: use sensor e transmissor/controlador com exatidão
+   declarada e mais apertada, calibração rastreável e forno de convecção forçada;
+   em aplicações cobertas por **AMS 2770R/2771F/2772H**, qualifique a cadeia por
+   **SAT/TUS conforme AMS 2750H**. O MAX31855 (tipo K, resolução 0,25 °C,
+   exatidão de datasheet ±2 °C) **não** é instrumentação qualificada para essa
+   faixa.
 5. **Separação de cabeamento**: cabos do termopar (sinal) longe dos cabos de potência;
    use malha/shield aterrado em um único ponto.
 6. **Tomada NBR 14136** compatível com a corrente; DR de 30 mA; disjuntor dedicado.
@@ -448,8 +510,9 @@ Faça em etapas; **não pule** a etapa sem carga simulada. Registre os resultado
   divergente, ruído no contator), **desligue a alimentação no disjuntor físico** —
   não confie apenas nos botões Abortar/Concluir ciclo (ambos são comandos lógicos;
   o corte físico independente continua sendo a barreira de segurança).
-- A reorganização visual da UI (lateral com Conexão/Perfil/Execução e cartão de
-  contexto; abas à direita para Visão geral, Telemetria, Editor e Configuração) não
+- A reorganização visual da UI (tema escuro de IHM industrial, lateral com
+  Conexão/Perfil/Execução, botões de execução contextuais e nota de contexto; abas à
+  direita para Visão geral, Telemetria, Editor e Configuração) não
   altera a lógica de segurança: **Execução** (incluindo **Abortar** e **Resetar
   falha**) permanece sempre visível na lateral esquerda, o banner de falha fica acima
   de qualquer aba e o alerta sonoro/visual de `FAULT` continua ativo; a troca

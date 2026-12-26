@@ -42,12 +42,12 @@ class CadPreviewWidget(QWidget):
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             rect = self.rect()
-            painter.fillRect(rect, QColor("#f8f9fa"))
-            painter.setPen(QPen(QColor("#ced4da"), 1))
+            painter.fillRect(rect, QColor("#0b121b"))
+            painter.setPen(QPen(QColor("#2a3c50"), 1))
             painter.drawRect(rect.adjusted(0, 0, -1, -1))
             preview = self._preview
             if preview is None or not preview.loops:
-                painter.setPen(QColor("#868e96"))
+                painter.setPen(QColor("#7f96ad"))
                 text = self._placeholder
                 if preview is not None and preview.label:
                     text = f"{preview.label} — sem contornos 2D"
@@ -75,7 +75,7 @@ class CadPreviewWidget(QWidget):
                     origin_y + (max_y - y) * scale,
                 )
 
-            pen = QPen(QColor("#1971c2"), 1.6)
+            pen = QPen(QColor("#4da3ff"), 1.6)
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             painter.setPen(pen)
             for loop in preview.loops:
@@ -88,11 +88,11 @@ class CadPreviewWidget(QWidget):
                     painter.drawLine(round(points[-1][0]), round(points[-1][1]), round(points[0][0]), round(points[0][1]))
 
             # Rótulo e dimensões da bbox 2D.
-            painter.setPen(QColor("#495057"))
+            painter.setPen(QColor("#a9bccf"))
             label = preview.label or "Prévia CAD"
             painter.drawText(6, 12, label)
             dims = f"{bw:.1f} × {bh:.1f} mm"
-            painter.setPen(QColor("#868e96"))
+            painter.setPen(QColor("#7f96ad"))
             painter.drawText(rect.adjusted(0, 0, -6, -2), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, dims)
         finally:
             painter.end()

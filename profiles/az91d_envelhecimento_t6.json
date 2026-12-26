@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "AZ91D (magnésio) — Envelhecimento T6 (168 °C)",
+  "description": "Envelhecimento artificial de magnésio AZ91D previamente solubilizado (T4): 100 °C/h até 168 °C, patamar de 960 min (16 h) e resfriamento ao ar até 60 °C. Faixa típica ~168 °C por 16 h para T6 (ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASM Specialty Handbook: Magnesium and Magnesium Alloys). ATENÇÃO: magnésio é inflamável; use atmosfera protetora/inerte validada e confirme o procedimento com o fabricante (peças fundidas sob pressão podem exigir cuidados adicionais).",
+  "material": "AZ91D",
+  "max_temp_c": 200.0,
+  "cooling_medium": "ar",
+  "atmosphere": "protetora",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de envelhecimento",
+      "target_c": 168.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 960.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

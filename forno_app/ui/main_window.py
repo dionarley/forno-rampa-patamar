@@ -120,22 +120,31 @@ from .worker import EngineWorker
 APP_TITLE = "Forno Rampa/Patamar — Controlador PID"
 
 STATE_COLORS = {
-    "IDLE": ("#343a40", "#e9ecef"),
+    "IDLE": ("#b6c6d8", "#1b2836"),
     "RAMP": ("#ffffff", "#1971c2"),
     "SOAK": ("#ffffff", "#e8590c"),
     "COOL": ("#ffffff", "#0c8599"),
-    "HOLD": ("#212529", "#ffd43b"),
+    "HOLD": ("#1a1200", "#ffd43b"),
     "DONE": ("#ffffff", "#2f9e44"),
     "FAULT": ("#ffffff", "#c92a2a"),
 }
 STATE_TEXT_COLORS = {
-    "IDLE": "#495057",
-    "RAMP": "#1971c2",
-    "SOAK": "#e8590c",
-    "COOL": "#0c8599",
-    "HOLD": "#b08900",
-    "DONE": "#2f9e44",
-    "FAULT": "#c92a2a",
+    "IDLE": "#9fb3c8",
+    "RAMP": "#4da3ff",
+    "SOAK": "#ff922b",
+    "COOL": "#22d3ee",
+    "HOLD": "#ffd43b",
+    "DONE": "#51cf66",
+    "FAULT": "#ff6b6b",
+}
+TELEMETRY_VALUE_COLORS = {
+    "pv": "#ff922b",
+    "sp": "#4da3ff",
+    "err": "#ffd43b",
+    "duty": "#51cf66",
+    "remaining": "#e6f0f8",
+    "segment": "#dbe6f0",
+    "fault": "#ff8787",
 }
 
 
@@ -424,34 +433,24 @@ class MainWindow(QMainWindow):
 
         self.conn_status_label = QLabel("Desconectado")
         self.conn_status_label.setWordWrap(True)
-        self.conn_status_label.setStyleSheet("color: #868e96;")
+        self.conn_status_label.setStyleSheet("color: #8ea1b5; font-size: 11px; font-weight: 600;")
 
         self.hardware_info_label = QLabel("")
         self.hardware_info_label.setWordWrap(True)
         self.hardware_info_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.hardware_info_label.setStyleSheet("color: #6c757d; font-size: 8pt;")
+        self.hardware_info_label.setStyleSheet("color: #7f96ad; font-size: 9pt;")
         conn_layout.addWidget(self.hardware_info_label, 12, 0, 1, 4)
 
         self._populate_hardware_profiles()
 
         # Cartão compacto de conexão no painel esquerdo (sempre visível).
-        connection_quick = QGroupBox("Conexão")
+        connection_quick = QFrame(self)
+        connection_quick.setObjectName("sideCard")
         quick_layout = QVBoxLayout(connection_quick)
         quick_layout.setContentsMargins(10, 8, 10, 8)
         quick_layout.setSpacing(6)
         quick_layout.addWidget(self.conn_status_label)
-        quick_buttons = QHBoxLayout()
-        quick_buttons.setContentsMargins(0, 0, 0, 0)
-        quick_buttons.setSpacing(6)
-        quick_buttons.addWidget(self.connect_btn, 1)
-        self.open_config_btn = QPushButton("Configurar")
-        self.open_config_btn.setToolTip(
-            "Abre a aba Configuração: hardware detalhado, teste de comunicação, "
-            "PID/SSR, override manual e logs CSV."
-        )
-        self.open_config_btn.clicked.connect(lambda: self._show_view("config"))
-        quick_buttons.addWidget(self.open_config_btn, 0)
-        quick_layout.addLayout(quick_buttons)
+        quick_layout.addWidget(self.connect_btn)
         left_layout.addWidget(connection_quick)
 
         # ---- Grupo: perfil ----------------------------------------------------
@@ -504,7 +503,7 @@ class MainWindow(QMainWindow):
         for radio in self._profile_method_radios:
             method_layout.addWidget(radio)
         self.profile_method_label = QLabel("Método de seleção:")
-        self.profile_method_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.profile_method_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         self.profile_method_row = method_row
 
         self.profile_combo = QComboBox()
@@ -520,7 +519,7 @@ class MainWindow(QMainWindow):
         # ---- Grupo: peça / geometria e massa ----------------------------------
         geom_layout = QGridLayout()
         self.section_workpiece = CollapsibleSection(
-            "Peça: geometria, massa e escalonamento",
+            "Peça e escalonamento",
             layout=geom_layout,
             settings=self._settings,
             settings_key="workpiece_overview",
@@ -544,7 +543,7 @@ class MainWindow(QMainWindow):
         self.geom_material_shortcuts_layout.setContentsMargins(0, 0, 0, 0)
         self.geom_material_shortcuts_layout.setSpacing(3)
         self.geom_material_shortcuts_caption = QLabel("Ligas dos perfis por aplicação (clique para selecionar):")
-        self.geom_material_shortcuts_caption.setStyleSheet("color: #868e96; font-size: 10px;")
+        self.geom_material_shortcuts_caption.setStyleSheet("color: #7d90a6; font-size: 10px;")
         self.geom_material_shortcuts_layout.addWidget(self.geom_material_shortcuts_caption)
         self.geom_material_buttons_grid = QGridLayout()
         self.geom_material_buttons_grid.setContentsMargins(0, 0, 0, 0)
@@ -642,7 +641,7 @@ class MainWindow(QMainWindow):
         cad_buttons.addWidget(self.geom_cad_remove_btn, 0)
         self.geom_cad_file_label = QLabel("Nenhum arquivo CAD importado")
         self.geom_cad_file_label.setWordWrap(True)
-        self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_file_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         self.geom_cad_unit_combo = QComboBox()
         self._configure_compact_combo(self.geom_cad_unit_combo, 8)
         for unit_key in CAD_UNITS:
@@ -676,14 +675,14 @@ class MainWindow(QMainWindow):
         )
         self.geom_cad_origin_label = QLabel("Origem: entrada manual (geometria informada nos campos)")
         self.geom_cad_origin_label.setWordWrap(True)
-        self.geom_cad_origin_label.setStyleSheet("color: #495057; font-size: 11px; font-weight: bold;")
+        self.geom_cad_origin_label.setStyleSheet("color: #a9bccf; font-size: 11px; font-weight: bold;")
         self.geom_cad_summary_label = QLabel(
             "Importe um arquivo STL/STEP/DXF/SVG para calcular volume, área superficial, "
             "bbox, massa, S/V e seção crítica."
         )
         self.geom_cad_summary_label.setWordWrap(True)
         self.geom_cad_summary_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_summary_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         self.geom_cad_preview = CadPreviewWidget()
 
         cad_options_layout = QGridLayout()
@@ -736,22 +735,22 @@ class MainWindow(QMainWindow):
         advanced_layout.addWidget(self.geom_soak_per_in_spin, 6, 1)
         advanced_layout.addWidget(QLabel("Atraso por pol.:"), 7, 0)
         advanced_layout.addWidget(self.geom_delay_per_in_spin, 7, 1)
-        geom_layout.addWidget(QLabel("Liga:"), 0, 0)
-        geom_layout.addWidget(self.geom_material_combo, 0, 1)
-        geom_layout.addWidget(self.section_material_shortcuts, 1, 0, 1, 2)
+        advanced_layout.addWidget(QLabel("Densidade:"), 8, 0)
+        advanced_layout.addWidget(self.geom_density_spin, 8, 1)
+        advanced_layout.addWidget(QLabel("Massa (0=calculada):"), 9, 0)
+        advanced_layout.addWidget(self.geom_mass_spin, 9, 1)
+        geom_layout.addWidget(QLabel("Liga:"), 1, 0)
+        geom_layout.addWidget(self.geom_material_combo, 1, 1)
         geom_layout.addWidget(QLabel("Geometria:"), 2, 0)
         geom_layout.addWidget(self.geom_type_combo, 2, 1)
         geom_layout.addWidget(QLabel("Diâmetro / lado A:"), 3, 0)
         geom_layout.addWidget(self.geom_diam_spin, 3, 1)
         geom_layout.addWidget(QLabel("Comprimento / lado B:"), 4, 0)
         geom_layout.addWidget(self.geom_len_spin, 4, 1)
-        geom_layout.addWidget(QLabel("Densidade:"), 5, 0)
-        geom_layout.addWidget(self.geom_density_spin, 5, 1)
-        geom_layout.addWidget(QLabel("Massa (0=calculada):"), 6, 0)
-        geom_layout.addWidget(self.geom_mass_spin, 6, 1)
-        geom_layout.addWidget(self.section_geom_advanced, 7, 0, 1, 2)
-        geom_layout.addWidget(cad_box, 8, 0, 1, 2)
-        geom_layout.addWidget(self.geom_scale_check, 9, 0, 1, 2)
+        geom_layout.addWidget(self.geom_scale_check, 5, 0, 1, 2)
+        geom_layout.addWidget(cad_box, 6, 0, 1, 2)
+        geom_layout.addWidget(self.section_geom_advanced, 8, 0, 1, 2)
+        geom_layout.addWidget(self.section_material_shortcuts, 9, 0, 1, 2)
         # A seção de peça é exibida na Visão geral (preparação do ciclo).
         self._geom_widgets = [
             self.geom_material_combo,
@@ -833,6 +832,7 @@ class MainWindow(QMainWindow):
         self.pause_btn = QPushButton("Pausar")
         self.pause_btn.clicked.connect(self._on_pause_clicked)
         self.next_btn = QPushButton("Avançar segmento")
+        self.next_btn.setProperty("variant", "subtle")
         self.next_btn.clicked.connect(self._on_next_clicked)
         self.finish_btn = QPushButton("Concluir ciclo")
         self.finish_btn.setProperty("variant", "start")
@@ -849,33 +849,31 @@ class MainWindow(QMainWindow):
         self.reset_btn = QPushButton("Resetar falha (confirmação manual)")
         self.reset_btn.setProperty("variant", "danger")
         self.reset_btn.clicked.connect(self._on_reset_fault_clicked)
-        run_layout.addWidget(self.start_btn, 1, 0)
-        run_layout.addWidget(self.pause_btn, 1, 1)
-        run_layout.addWidget(self.next_btn, 2, 0)
-        run_layout.addWidget(self.finish_btn, 2, 1)
-        run_layout.addWidget(self.abort_btn, 3, 0, 1, 2)
+        run_layout.addWidget(self.start_btn, 1, 0, 1, 2)
+        run_layout.addWidget(self.pause_btn, 2, 0)
+        run_layout.addWidget(self.next_btn, 2, 1)
+        run_layout.addWidget(self.finish_btn, 3, 0)
+        run_layout.addWidget(self.abort_btn, 3, 1)
         run_layout.addWidget(self.reset_btn, 4, 0, 1, 2)
         left_layout.addWidget(run_box)
 
-        # Cartão contextual do painel esquerdo: muda conforme o que está sendo
-        # selecionado/executado (desconectado, pré-voo, ciclo ativo, falha, etc.).
+        # Nota contextual do painel esquerdo: sem caixa extra, apenas uma linha
+        # discreta que muda conforme o estado (desconectado, pronto, ciclo, falha).
         self.context_card = QFrame(self)
         self.context_card.setObjectName("contextCard")
         self.context_card.setStyleSheet(
-            "QFrame#contextCard { background-color: #f8fafc; border: 1px solid #dbe5f1;"
-            " border-radius: 10px; }"
+            "QFrame#contextCard { background-color: transparent; border: none; }"
         )
         context_layout = QVBoxLayout(self.context_card)
-        context_layout.setContentsMargins(10, 8, 10, 8)
-        context_layout.setSpacing(6)
-        context_caption = QLabel("Próximo passo / contexto")
-        context_caption.setStyleSheet("color: #64748b; font-size: 10px; font-weight: 700;")
-        context_layout.addWidget(context_caption)
+        context_layout.setContentsMargins(4, 6, 4, 4)
+        context_layout.setSpacing(4)
         self.context_label = QLabel("")
         self.context_label.setWordWrap(True)
-        self.context_label.setStyleSheet("color: #334155; font-size: 11px;")
+        self.context_label.setStyleSheet("color: #b6c6d8; font-size: 11px;")
         context_layout.addWidget(self.context_label)
         self.context_action_btn = QPushButton("")
+        self.context_action_btn.setProperty("variant", "subtle")
+        self.context_action_btn.setStyleSheet("text-align: left; padding: 2px 0;")
         self.context_action_btn.setVisible(False)
         self.context_action_btn.clicked.connect(self._on_context_action_clicked)
         context_layout.addWidget(self.context_action_btn)
@@ -894,11 +892,11 @@ class MainWindow(QMainWindow):
         carb_box = self.section_carburizing
         self.carb_status_label = QLabel("Selecione um perfil de cementação em caixa.")
         self.carb_status_label.setWordWrap(True)
-        self.carb_status_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.carb_status_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         carb_layout.addWidget(self.carb_status_label)
         self.carb_checklist_title = QLabel("Checklist de pré-voo (obrigatório antes de iniciar):")
         self.carb_checklist_title.setWordWrap(True)
-        self.carb_checklist_title.setStyleSheet("color: #495057; font-size: 11px; font-weight: bold;")
+        self.carb_checklist_title.setStyleSheet("color: #c4d2e0; font-size: 11px; font-weight: bold;")
         carb_layout.addWidget(self.carb_checklist_title)
         self.carb_checklist_host = QWidget()
         self.carb_checklist_layout = QVBoxLayout(self.carb_checklist_host)
@@ -919,19 +917,19 @@ class MainWindow(QMainWindow):
         self.carb_estimate_label = QLabel("")
         self.carb_estimate_label.setWordWrap(True)
         self.carb_estimate_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.carb_estimate_label.setStyleSheet("color: #1971c2; font-size: 11px;")
+        self.carb_estimate_label.setStyleSheet("color: #5cb8ee; font-size: 11px;")
         carb_layout.addWidget(self.carb_estimate_label)
         self.carb_live_label = QLabel("")
         self.carb_live_label.setWordWrap(True)
-        self.carb_live_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        self.carb_live_label.setStyleSheet("color: #c4d2e0; font-size: 11px;")
         carb_layout.addWidget(self.carb_live_label)
         self.carb_disclaimer_label = QLabel(CASE_DEPTH_DISCLAIMER_PT)
         self.carb_disclaimer_label.setWordWrap(True)
-        self.carb_disclaimer_label.setStyleSheet("color: #868e96; font-size: 10px;")
+        self.carb_disclaimer_label.setStyleSheet("color: #7f96ad; font-size: 10px;")
         carb_layout.addWidget(self.carb_disclaimer_label)
         self.disk_space_label = QLabel("Espaço em disco: —")
         self.disk_space_label.setWordWrap(True)
-        self.disk_space_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.disk_space_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         carb_layout.addWidget(self.disk_space_label)
         # O painel de cementação é exibido na Visão geral apenas quando o perfil
         # selecionado é de cementação em caixa (controlado por _refresh_contextual_ui).
@@ -968,7 +966,7 @@ class MainWindow(QMainWindow):
         pid_layout.addWidget(self.apply_pid_btn, 4, 0, 1, 2)
         hint = QLabel("Ganhos padrão sintonizados no simulador. Ajuste em bancada antes de operar o forno real.")
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #868e96; font-size: 11px;")
+        hint.setStyleSheet("color: #7f96ad; font-size: 11px;")
         pid_layout.addWidget(hint, 5, 0, 1, 2)
         for widget in (self.kp_spin, self.ki_spin, self.kd_spin, self.ssr_spin):
             widget.valueChanged.connect(self._on_geometry_changed)
@@ -1000,7 +998,7 @@ class MainWindow(QMainWindow):
         manual_layout.addWidget(self.manual_spin, 1, 2)
         warn = QLabel("O override só funciona no estado Aguardando (IDLE) e é desligado ao iniciar um perfil.")
         warn.setWordWrap(True)
-        warn.setStyleSheet("color: #868e96; font-size: 11px;")
+        warn.setStyleSheet("color: #7f96ad; font-size: 11px;")
         manual_layout.addWidget(warn, 2, 0, 1, 3)
 
         # ---- Grupo: log -------------------------------------------------------
@@ -1021,7 +1019,7 @@ class MainWindow(QMainWindow):
         self.log_path_label = QLabel("—")
         self.log_path_label.setWordWrap(True)
         self.log_path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.log_path_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.log_path_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         log_layout.addWidget(QLabel("Diretório:"), 0, 0)
         log_layout.addWidget(self.log_dir_edit, 0, 1)
         log_layout.addWidget(self.log_browse_btn, 0, 2)
@@ -1057,7 +1055,7 @@ class MainWindow(QMainWindow):
         view_bar.setContentsMargins(14, 8, 10, 8)
         view_bar.setSpacing(6)
         self.view_caption = QLabel("Painel do ciclo")
-        self.view_caption.setStyleSheet("color: #1e293b; font-size: 13px; font-weight: 700;")
+        self.view_caption.setObjectName("hmiTitle")
         view_bar.addWidget(self.view_caption)
         view_bar.addStretch(1)
         self.view_button_group = QButtonGroup(self)
@@ -1103,7 +1101,7 @@ class MainWindow(QMainWindow):
         summary_grid.setColumnStretch(1, 1)
         self.summary_grid = summary_grid
 
-        material_box = QGroupBox("Material selecionado")
+        material_box = QGroupBox("Material")
         self.overview_material_box = material_box
         material_layout = QVBoxLayout(material_box)
         self.overview_material_label = QLabel("—")
@@ -1112,7 +1110,7 @@ class MainWindow(QMainWindow):
         self.overview_material_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.overview_material_label.setStyleSheet("color: #334155; font-size: 12px;")
+        self.overview_material_label.setStyleSheet("color: #cbd5e1; font-size: 12px;")
         material_layout.addWidget(self.overview_material_label)
         self.overview_provenance_badge = QLabel("")
         self.overview_provenance_badge.setWordWrap(True)
@@ -1120,7 +1118,7 @@ class MainWindow(QMainWindow):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         self.overview_provenance_badge.setStyleSheet(
-            "color: #0b7285; font-size: 11px; font-weight: 600;"
+            "color: #4fd1c5; font-size: 11px; font-weight: 600;"
         )
         material_layout.addWidget(self.overview_provenance_badge)
         self.overview_safety_label = QLabel("")
@@ -1129,11 +1127,11 @@ class MainWindow(QMainWindow):
         self.overview_safety_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.overview_safety_label.setStyleSheet("color: #9c36b5; font-size: 11px;")
+        self.overview_safety_label.setStyleSheet("color: #ffb74d; font-size: 11px;")
         material_layout.addWidget(self.overview_safety_label)
         summary_grid.addWidget(material_box, 0, 0)
 
-        process_box = QGroupBox("Processo selecionado")
+        process_box = QGroupBox("Processo")
         self.overview_process_box = process_box
         process_layout = QVBoxLayout(process_box)
         self.profile_summary = QLabel("—")
@@ -1142,11 +1140,7 @@ class MainWindow(QMainWindow):
         self.profile_summary.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.profile_summary.setStyleSheet("color: #334155; font-size: 12px;")
-        self.overview_description_caption = QLabel("Descrição, norma e avisos de segurança:")
-        self.overview_description_caption.setStyleSheet(
-            "color: #64748b; font-size: 11px; font-weight: 700; padding-top: 8px;"
-        )
+        self.profile_summary.setStyleSheet("color: #cbd5e1; font-size: 12px;")
         self.overview_description_label = QLabel(
             "Selecione um perfil para ver as instruções do processo."
         )
@@ -1155,22 +1149,77 @@ class MainWindow(QMainWindow):
         self.overview_description_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.overview_description_label.setStyleSheet("color: #475569; font-size: 12px;")
+        self.overview_description_label.setStyleSheet("color: #b6c6d8; font-size: 12px;")
         process_layout.addWidget(self.profile_summary)
-        process_layout.addWidget(self.overview_description_caption)
-        process_layout.addWidget(self.overview_description_label)
+        # Descrição longa do processo fica sob demanda para não pesar o cartão.
+        description_layout = QVBoxLayout()
+        self.section_process_description = CollapsibleSection(
+            "Descrição do processo",
+            layout=description_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="process_description_overview",
+        )
+        description_layout.addWidget(self.overview_description_label)
+        process_layout.addWidget(self.section_process_description)
         summary_grid.addWidget(process_box, 0, 1)
 
         # Pré-voo de cementação: contextual, aparece apenas para perfis de cementação.
         overview_layout.addWidget(carb_box)
         overview_layout.addLayout(summary_grid)
 
-        # Seleção de perfil e ações de edição (movidas do painel esquerdo).
+        preview_box = QGroupBox("Curva do ciclo")
+        preview_layout = QVBoxLayout(preview_box)
+        self.overview_preview_caption = QLabel(
+            "Selecione um perfil para ver a curva teórica do ciclo."
+        )
+        self.overview_preview_caption.setWordWrap(True)
+        self.overview_preview_caption.setTextFormat(Qt.TextFormat.RichText)
+        self.overview_preview_caption.setStyleSheet("color: #8ea1b5; font-size: 11px; padding-bottom: 2px;")
+        self.overview_plot = PreviewPlot(None, self)
+        self.overview_plot.setMinimumWidth(240)
+        self.overview_plot.setMinimumHeight(280)
+        preview_layout.addWidget(self.overview_preview_caption)
+        preview_layout.addWidget(self.overview_plot, 1)
+        overview_layout.addWidget(preview_box, 1)
+
+        # Peça: geometria, massa e escalonamento (editável na Visão geral).
+        # O cartão de resumo (peso/seção) e a prévia detalhada são preenchidos
+        # no próprio bloco da peça, sem um cartão extra só de metadados.
+        self.geom_info_label = QLabel("—")
+        self.geom_info_label.setWordWrap(True)
+        self.geom_info_label.setTextFormat(Qt.TextFormat.RichText)
+        self.geom_info_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.geom_info_label.setStyleSheet("color: #b6c6d8; font-size: 11px;")
+        self.geom_preview_label = QLabel("—")
+        self.geom_preview_label.setWordWrap(True)
+        self.geom_preview_label.setTextFormat(Qt.TextFormat.RichText)
+        self.geom_preview_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.geom_preview_label.setStyleSheet("color: #cbd5e1; font-size: 11px;")
+        geom_layout.addWidget(self.geom_info_label, 0, 0, 1, 2)
+        scaling_details_layout = QVBoxLayout()
+        self.section_scaling_details = CollapsibleSection(
+            "Prévia detalhada do escalonamento",
+            layout=scaling_details_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="scaling_details_overview",
+        )
+        scaling_details_layout.addWidget(self.geom_preview_label)
+        geom_layout.addWidget(self.section_scaling_details, 7, 0, 1, 2)
+        overview_layout.addWidget(geom_box)
+
+        # Seleção de perfil e ações de edição (recolhida: o seletor rápido fica
+        # no painel esquerdo; o catálogo guiado abre sob demanda).
         profile_tools_layout = QGridLayout()
         self.section_profile_selection = CollapsibleSection(
-            "Perfil e preparação",
+            "Escolher perfil e preparação",
             layout=profile_tools_layout,
-            expanded=True,
+            expanded=False,
             settings=self._settings,
             settings_key="profile_selection",
         )
@@ -1179,6 +1228,8 @@ class MainWindow(QMainWindow):
         profile_tools_buttons = QHBoxLayout()
         profile_tools_buttons.setContentsMargins(0, 0, 0, 0)
         profile_tools_buttons.setSpacing(6)
+        self.profile_reload_btn.setProperty("variant", "subtle")
+        self.profile_edit_btn.setProperty("variant", "subtle")
         profile_tools_buttons.addWidget(self.profile_reload_btn)
         profile_tools_buttons.addWidget(self.profile_edit_btn)
         profile_tools_buttons.addStretch(1)
@@ -1209,44 +1260,6 @@ class MainWindow(QMainWindow):
         )
         overview_layout.addWidget(self.section_catalog_tree)
 
-        preview_box = QGroupBox("Preview geral do ciclo")
-        preview_layout = QVBoxLayout(preview_box)
-        self.overview_preview_caption = QLabel(
-            "Selecione um perfil para ver a curva teórica do ciclo."
-        )
-        self.overview_preview_caption.setWordWrap(True)
-        self.overview_preview_caption.setTextFormat(Qt.TextFormat.RichText)
-        self.overview_preview_caption.setStyleSheet("color: #64748b; font-size: 11px; padding-bottom: 2px;")
-        self.overview_plot = PreviewPlot(None, self)
-        self.overview_plot.setMinimumWidth(240)
-        self.overview_plot.setMinimumHeight(280)
-        preview_layout.addWidget(self.overview_preview_caption)
-        preview_layout.addWidget(self.overview_plot, 1)
-
-        piece_box = QGroupBox("Peça e escalonamento")
-        piece_layout = QVBoxLayout(piece_box)
-        piece_layout.setSpacing(4)
-        self.geom_info_label = QLabel("—")
-        self.geom_info_label.setWordWrap(True)
-        self.geom_info_label.setTextFormat(Qt.TextFormat.RichText)
-        self.geom_info_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
-        )
-        self.geom_info_label.setStyleSheet("color: #475569; font-size: 12px;")
-        self.geom_preview_label = QLabel("—")
-        self.geom_preview_label.setWordWrap(True)
-        self.geom_preview_label.setTextFormat(Qt.TextFormat.RichText)
-        self.geom_preview_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
-        )
-        self.geom_preview_label.setStyleSheet("color: #334155; font-size: 12px;")
-        piece_layout.addWidget(self.geom_info_label)
-        piece_layout.addWidget(self.geom_preview_label)
-        overview_layout.addWidget(preview_box, 1)
-        # Peça: geometria, massa e escalonamento (editável na Visão geral).
-        overview_layout.addWidget(geom_box)
-        overview_layout.addWidget(piece_box)
-
         # Documentos opcionais do ciclo (recolhidos por padrão): nada é gerado
         # nem gravado automaticamente; o operador decide formato/destino.
         docs_layout = QGridLayout()
@@ -1257,13 +1270,13 @@ class MainWindow(QMainWindow):
             "a partir do perfil/peça e do CSV de telemetria. Nada é gravado sem confirmação."
         )
         docs_caption.setWordWrap(True)
-        docs_caption.setStyleSheet("color: #64748b; font-size: 11px;")
+        docs_caption.setStyleSheet("color: #8ea1b5; font-size: 11px;")
         docs_layout.addWidget(docs_caption, 0, 0, 1, 2)
         docs_format_row = QHBoxLayout()
         docs_format_row.setContentsMargins(0, 0, 0, 0)
         docs_format_row.setSpacing(6)
         docs_format_label = QLabel("Formato:")
-        docs_format_label.setStyleSheet("color: #475569; font-size: 12px;")
+        docs_format_label.setStyleSheet("color: #b6c6d8; font-size: 12px;")
         self.doc_format_combo = QComboBox()
         self.doc_format_combo.setToolTip(
             "HTML é autocontido e pronto para imprimir ou salvar em PDF pelo navegador; "
@@ -1341,7 +1354,7 @@ class MainWindow(QMainWindow):
             row = (i // columns) * 2
             col = i % columns
             cap = QLabel(title)
-            cap.setStyleSheet("color: #64748b; font-size: 11px; font-weight: 600;")
+            cap.setObjectName("telemCaption")
             val = QLabel("—")
             vfont = QFont(val.font())
             vfont.setBold(True)
@@ -1349,6 +1362,10 @@ class MainWindow(QMainWindow):
             val.setFont(vfont)
             val.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             val.setMinimumWidth(40)
+            val.setObjectName("telemValue")
+            telem_color = TELEMETRY_VALUE_COLORS.get(key)
+            if telem_color:
+                val.setStyleSheet(f"color: {telem_color};")
             telem_layout.addWidget(cap, row, col)
             telem_layout.addWidget(val, row + 1, col)
             self._telem_value_labels[key] = val
@@ -1369,7 +1386,7 @@ class MainWindow(QMainWindow):
         self.telemetry_log_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        self.telemetry_log_label.setStyleSheet("color: #64748b; font-size: 11px;")
+        self.telemetry_log_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
         telemetry_layout.addWidget(self.telemetry_log_label)
 
         # ----- página 2: editor de perfis (contextual, acionado por botão) ----
@@ -1394,7 +1411,7 @@ class MainWindow(QMainWindow):
             "PID/SSR, override manual e logs CSV. Conectar/Desconectar fica sempre no painel esquerdo."
         )
         config_caption.setWordWrap(True)
-        config_caption.setStyleSheet("color: #64748b; font-size: 11px;")
+        config_caption.setStyleSheet("color: #8ea1b5; font-size: 11px;")
         config_layout.addWidget(config_caption)
         config_layout.addWidget(conn_box)
         config_layout.addWidget(pid_box)
@@ -1593,11 +1610,11 @@ class MainWindow(QMainWindow):
             action_label = "Revisar preparação"
 
         colors = {
-            "muted": "#334155",
-            "active": "#1864ab",
-            "warning": "#b08900",
-            "ok": "#2b8a3e",
-            "danger": "#c92a2a",
+            "muted": "#9fb3c8",
+            "active": "#5cb8ee",
+            "warning": "#ffd43b",
+            "ok": "#51cf66",
+            "danger": "#ff6b6b",
         }
         self.context_label.setText(text)
         self.context_label.setStyleSheet(
@@ -2102,13 +2119,13 @@ class MainWindow(QMainWindow):
                 if self._profile_matches_material(item["profile"], material)
             )
             return (
-                f"<span style='color:#1971c2;'>Seleção por material <b>{material}</b>: "
+                f"<span style='color:#7dd3fc;'>Seleção por material <b>{material}</b>: "
                 f"{count} perfil(is) compatível(is).</span>"
             )
         size_txt = self._piece_size_short_text()
         mark = "<b>escalonamento ativo</b>" if self.geom_scale_check.isChecked() else "escalonamento desligado"
         return (
-            f"<span style='color:#1971c2;'>Seleção por material + tamanho da peça: "
+            f"<span style='color:#7dd3fc;'>Seleção por material + tamanho da peça: "
             f"<b>{material}</b>, {size_txt} — {mark}.</span>"
         )
 
@@ -2254,7 +2271,7 @@ class MainWindow(QMainWindow):
         for _app_key, app_label, group_materials in group_materials_by_application(materials):
             header = QLabel(app_label)
             header.setStyleSheet(
-                "color: #64748b; font-size: 11px; font-weight: 700; padding-top: 4px;"
+                "color: #7f96ad; font-size: 11px; font-weight: 700; padding-top: 4px;"
             )
             header.setToolTip(f"Aplicação: {app_label}")
             layout.addWidget(header, row, 0, 1, columns)
@@ -2390,10 +2407,10 @@ class MainWindow(QMainWindow):
         self.geom_cad_body_combo.setCurrentIndex(0)
         self.geom_cad_body_combo.blockSignals(False)
         self._set_cad_body_row_visible(False)
-        self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_file_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         self.geom_cad_file_label.setText("Nenhum arquivo CAD importado")
         self.geom_cad_file_label.setToolTip("")
-        self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_summary_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         self.geom_cad_summary_label.setText(
             "Importe um arquivo STL/STEP/DXF/SVG para calcular volume, área superficial, "
             "bbox, massa, S/V e seção crítica."
@@ -2443,11 +2460,11 @@ class MainWindow(QMainWindow):
     def _set_origin_label(self, spec: WorkpieceSpec | None) -> None:
         if spec is None or spec.source_type == "manual":
             text = "Origem: entrada manual (geometria informada nos campos)"
-            color = "#495057"
+            color = "#a9bccf"
         else:
             text = spec.origin_label_pt()
             overridden = spec.espessura_secao_mm is not None or spec.massa_override
-            color = "#e8590c" if overridden else "#2b8a3e"
+            color = "#ffb74d" if overridden else "#51cf66"
         self.geom_cad_origin_label.setStyleSheet(
             f"color: {color}; font-size: 11px; font-weight: bold;"
         )
@@ -2541,10 +2558,10 @@ class MainWindow(QMainWindow):
                 if not (math.isfinite(fator) and fator > 0.0):
                     fator = DEFAULT_SHAPE_FACTOR
                 self.geom_cad_factor_spin.setValue(fator)
-                self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_file_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
                 self.geom_cad_file_label.setText(self._format_cad_file_label(cad_spec))
                 self.geom_cad_file_label.setToolTip(cad_spec.source_path or "")
-                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
                 self.geom_cad_summary_label.setText(
                     cad_spec.cad_metrics_summary_pt()
                     + " • métricas calculadas persistidas no perfil (arquivo CAD não é relido ao abrir)"
@@ -2586,6 +2603,11 @@ class MainWindow(QMainWindow):
         has_cad = self._has_cad_piece()
         self.geom_cad_preview.setVisible(has_cad)
         self.geom_cad_remove_btn.setVisible(bool(has_cad or self._cad_loading))
+        # Os metadados CAD só ocupam espaço quando há CAD carregado ou em carga.
+        show_details = bool(has_cad or self._cad_loading)
+        self.geom_cad_file_label.setVisible(show_details)
+        self.geom_cad_origin_label.setVisible(show_details)
+        self.geom_cad_summary_label.setVisible(show_details)
         if self._cad_loading:
             for widget in self._geom_cad_widgets:
                 widget.setEnabled(False)
@@ -2643,7 +2665,8 @@ class MainWindow(QMainWindow):
                 self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
             )
             name = Path(path).name if path else "arquivo"
-            self.geom_cad_file_label.setStyleSheet("color: #1971c2; font-size: 11px;")
+            self.geom_cad_file_label.setVisible(True)
+            self.geom_cad_file_label.setStyleSheet("color: #5cb8ee; font-size: 11px;")
             self.geom_cad_file_label.setText(f"Carregando {name}… (processamento em segundo plano)")
         else:
             self._restore_cad_file_label()
@@ -2651,7 +2674,7 @@ class MainWindow(QMainWindow):
 
     def _restore_cad_file_label(self) -> None:
         """Restaura o rótulo do arquivo CAD aplicado (após falha/cancelamento)."""
-        self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.geom_cad_file_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         template = self._cad_spec_template
         insp = self._cad_pending_inspection or self._cad_inspection
         if template is not None:
@@ -2746,7 +2769,7 @@ class MainWindow(QMainWindow):
                 self.geom_mass_spin.setValue(0.0)
                 self.geom_cad_ext_spin.setValue(0.0)
             self._populate_cad_bodies(inspection, None)
-            self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+            self.geom_cad_file_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
             self.geom_cad_file_label.setText(
                 self._format_cad_label(
                     inspection.source_type,
@@ -2777,9 +2800,9 @@ class MainWindow(QMainWindow):
         )
         if notes:
             text += f" • {notes}"
-        self.geom_cad_summary_label.setStyleSheet("color: #e8590c; font-size: 11px;")
+        self.geom_cad_summary_label.setStyleSheet("color: #ffb74d; font-size: 11px;")
         self.geom_cad_summary_label.setText(text)
-        self.geom_cad_origin_label.setStyleSheet("color: #e8590c; font-size: 11px; font-weight: bold;")
+        self.geom_cad_origin_label.setStyleSheet("color: #ffb74d; font-size: 11px; font-weight: bold;")
         self.geom_cad_origin_label.setText(
             f"Origem: CAD 2D ({label}) lido — aguardando extrusão (mm) para calcular a peça"
         )
@@ -2802,7 +2825,7 @@ class MainWindow(QMainWindow):
             self.geom_cad_unit_combo.blockSignals(True)
             self._set_cad_unit_combo(applied_unit)
             self.geom_cad_unit_combo.blockSignals(False)
-        self.geom_cad_summary_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
+        self.geom_cad_summary_label.setStyleSheet("color: #ff6b6b; font-size: 11px;")
         self.geom_cad_summary_label.setText(f"Falha ao importar CAD: {message}")
         self.statusBar().showMessage(f"Falha ao importar CAD: {message}", 10000)
         self._refresh_cad_control_states()
@@ -2853,7 +2876,7 @@ class MainWindow(QMainWindow):
                 self.geom_mass_spin.setValue(0.0)
             self.geom_volume_spin.setValue(float(template.volume_mm3 or 0.0))
             self._populate_cad_bodies(result.inspection, result.selected_body_index)
-            self.geom_cad_file_label.setStyleSheet("color: #495057; font-size: 11px;")
+            self.geom_cad_file_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
             self.geom_cad_file_label.setText(self._format_cad_file_label(template))
             self.geom_cad_file_label.setToolTip(template.source_path or "")
             self.geom_cad_preview.set_preview(result.preview)
@@ -3071,7 +3094,7 @@ class MainWindow(QMainWindow):
                 secao_override_mm=thick if thick > 0.0 else None,
             )
         except (CadLoadError, ValueError) as exc:
-            self.geom_cad_summary_label.setStyleSheet("color: #c92a2a; font-size: 11px;")
+            self.geom_cad_summary_label.setStyleSheet("color: #ff6b6b; font-size: 11px;")
             self.geom_cad_summary_label.setText(f"Não foi possível calcular a peça: {exc}")
             return
         self._apply_cad_result(result, new_import=False)
@@ -3179,13 +3202,13 @@ class MainWindow(QMainWindow):
                 f"{spec.espessura_secao_efetiva_mm:.2f} mm ({spec.secao_critica_in:.3f} in) • "
                 f"massa térmica relativa {spec.massa_termica_relativa:.2f}×"
             )
-            self.geom_info_label.setStyleSheet("color: #2b8a3e; font-size: 12px;")
+            self.geom_info_label.setStyleSheet("color: #51cf66; font-size: 12px;")
             self.geom_info_label.setText(info)
         except ValueError as exc:
-            self.geom_info_label.setStyleSheet("color: #c92a2a; font-size: 12px;")
+            self.geom_info_label.setStyleSheet("color: #ff6b6b; font-size: 12px;")
             self.geom_info_label.setText(f"Peça inválida: {exc}")
         if pending is not None:
-            self.geom_info_label.setStyleSheet("color: #e8590c; font-size: 12px;")
+            self.geom_info_label.setStyleSheet("color: #ffb74d; font-size: 12px;")
             self.geom_info_label.setText(
                 "Peça 2D aguardando extrusão em mm — volume, massa e seção serão calculados ao informar o valor."
             )
@@ -3194,17 +3217,17 @@ class MainWindow(QMainWindow):
             notes = " • ".join(self._cad_notes)
             if spec.is_cad:
                 text = spec.cad_metrics_summary_pt() + (f" • {notes}" if notes else "")
-                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
                 self.geom_cad_summary_label.setText(text)
             elif self._cad_spec_template is not None and self._cad_spec_template.is_cad:
                 template = self._cad_spec_template
                 text = "CAD importado inativo (geometria manual selecionada): " + template.cad_metrics_summary_pt()
                 if notes:
                     text += f" • {notes}"
-                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
                 self.geom_cad_summary_label.setText(text)
             else:
-                self.geom_cad_summary_label.setStyleSheet("color: #495057; font-size: 11px;")
+                self.geom_cad_summary_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
                 self.geom_cad_summary_label.setText(
                     "Importe um arquivo STL/STEP/DXF/SVG para calcular volume, área superficial, "
                     "bbox, massa, S/V e seção crítica."
@@ -3214,7 +3237,7 @@ class MainWindow(QMainWindow):
         try:
             configured, result = self._configured_profile_and_preview(profile)
         except ValueError as exc:
-            self.geom_preview_label.setStyleSheet("color: #c92a2a; font-size: 12px;")
+            self.geom_preview_label.setStyleSheet("color: #ff6b6b; font-size: 12px;")
             self.geom_preview_label.setText(f"Prévia indisponível: {exc}")
             self._render_overview_material(profile)
             self._render_overview_process(profile)
@@ -3228,7 +3251,7 @@ class MainWindow(QMainWindow):
         lines: list[str] = ["<b>Prévia recalculada</b>"]
         for i, seg in enumerate(eff_segs):
             base_seg = base_segs[i]
-            mark = " <span style='color:#e8590c;'><b>● AJUSTADO</b></span>" if i in adjusted else ""
+            mark = " <span style='color:#ff922b;'><b>● AJUSTADO</b></span>" if i in adjusted else ""
             text = (
                 f"Seg {i + 1}: {base_seg.target_c:g} °C @ {seg.ramp_rate_c_h:g} °C/h"
                 + (f" + patamar {seg.soak_min:g} min" if seg.soak_min > 0 else "")
@@ -3238,7 +3261,7 @@ class MainWindow(QMainWindow):
             if i == len(eff_segs) - 1 and seg.controlled_cooling:
                 text += f" + resfr. {seg.cooling_rate_c_h:g} °C/h até {seg.cooling_end_c:g} °C"
             if i in adjusted:
-                text = f"<span style='color:#e8590c;'>{text}</span>"
+                text = f"<span style='color:#ff922b;'>{text}</span>"
             lines.append(text + mark)
 
         if result.changed_diffs:
@@ -3251,7 +3274,7 @@ class MainWindow(QMainWindow):
             lines.append("Escalonamento desligado — usando valores-base do perfil.")
 
         if result.quench_alert:
-            lines.append(f"<span style='color:#c92a2a;'><b>⚠ {result.quench_alert}</b></span>")
+            lines.append(f"<span style='color:#ff8787;'><b>⚠ {result.quench_alert}</b></span>")
 
         gains, window, band = resolve_load_tuning(
             configured, self._gains_from_widgets(), float(self.ssr_spin.value())
@@ -3265,7 +3288,7 @@ class MainWindow(QMainWindow):
             f"limites de segurança ×{factor:.2f}"
         )
         lines.append(f"<b>Tempo total estimado (fases controladas): {format_duration_pt(result.total_duration_s)}</b>")
-        self.geom_preview_label.setStyleSheet("color: #334155; font-size: 12px;")
+        self.geom_preview_label.setStyleSheet("color: #cbd5e1; font-size: 12px;")
         self.geom_preview_label.setText("<br>".join(lines))
         self._render_overview_material(profile)
         self._render_overview_process(profile)
@@ -3283,67 +3306,58 @@ class MainWindow(QMainWindow):
         app_label = material_application_label(material)
         nominal = known_material_density_kg_m3(material)
         used = float(self.geom_density_spin.value())
+        catalog = self._get_open_catalog()
+        catalog_material = catalog.resolve_material(material) if catalog is not None else None
+        display_material = html_escape(material)
+        if catalog_material is not None and catalog_material.canonical_name:
+            canonical = catalog_material.canonical_name.strip()
+            if canonical and canonical != material:
+                display_material = (
+                    f"{html_escape(canonical)} "
+                    f"<span style='font-size:11px; color:#9fb3c8;'>({html_escape(material)})</span>"
+                )
         lines = [
-            f"<span style='color:#64748b;'>Liga:</span> "
-            f"<span style='font-size:15px; font-weight:700; color:#0f172a;'>{html_escape(material)}</span>",
-            f"<span style='color:#1864ab; font-weight:700;'>{html_escape(app_label)}</span>",
-            "",
+            f"<span style='color:#9fb3c8;'>Liga:</span> "
+            f"<span style='font-size:15px; font-weight:700; color:#f1f5f9;'>{display_material}</span>"
+            f" <span style='color:#9fb3c8;'>·</span> "
+            f"<span style='color:#7dd3fc; font-weight:600;'>{html_escape(app_label)}</span>"
         ]
         if nominal is None:
             lines.append(
-                "<span style='color:#64748b;'>Densidade nominal:</span> liga personalizada (não tabelada)"
+                f"<span style='color:#9fb3c8;'>Densidade nominal:</span> liga personalizada (não tabelada) · "
+                f"<span style='color:#9fb3c8;'>em uso:</span> <b>{used:g} kg/m³</b>"
             )
+        elif abs(used - nominal) > 0.5:
             lines.append(
-                f"<span style='color:#64748b;'>Densidade em uso:</span> <b>{used:g} kg/m³</b>"
+                f"<span style='color:#9fb3c8;'>Densidade nominal:</span> <b>{nominal:g} kg/m³</b> · "
+                f"<span style='color:#ff922b;'>em uso: {used:g} kg/m³ (ajustada)</span>"
             )
         else:
             lines.append(
-                f"<span style='color:#64748b;'>Densidade nominal:</span> <b>{nominal:g} kg/m³</b>"
+                f"<span style='color:#9fb3c8;'>Densidade nominal:</span> <b>{nominal:g} kg/m³</b>"
             )
-            if abs(used - nominal) > 0.5:
-                lines.append(
-                    f"<span style='color:#e8590c;'>Densidade em uso: {used:g} kg/m³ (ajustada)</span>"
-                )
-            else:
-                lines.append(
-                    f"<span style='color:#64748b;'>Densidade em uso:</span> <b>{used:g} kg/m³</b>"
-                )
         matching = [
             item
             for item in getattr(self, "_profile_catalog", [])
             if self._profile_matches_material(item["profile"], material)
         ]
-        lines.append("")
         if matching:
             names = [str(item["name"]) for item in matching]
-            shown = "; ".join(names[:3])
-            if len(names) > 3:
-                shown += f" (+{len(names) - 3})"
             lines.append(
-                f"<span style='color:#64748b;'>Perfis cadastrados:</span> {len(names)} — {html_escape(shown)}"
+                f"<span style='color:#9fb3c8;'>Perfis cadastrados:</span> {len(names)}"
             )
             self.overview_material_label.setToolTip("\n".join(names))
         else:
             lines.append("Nenhum perfil cadastrado para esta liga.")
             self.overview_material_label.setToolTip("")
-        if profile is not None:
-            lines.append(
-                f"<span style='color:#64748b;'>Perfil selecionado:</span> <b>{html_escape(profile.name)}</b>"
-            )
-        else:
-            lines.append("<span style='color:#64748b;'>Perfil selecionado:</span> nenhum")
         self.overview_material_label.setText("<br>".join(lines))
 
-        # Badge de proveniência/licença do catálogo aberto junto à densidade
-        # nominal e avisos de segurança/validação do dado indicativo.
-        catalog = self._get_open_catalog()
-        catalog_material = catalog.resolve_material(material) if catalog is not None else None
+        # Badge compacto de proveniência/licença do catálogo aberto; detalhes no tooltip.
         if catalog is not None and catalog_material is not None:
+            license_short = catalog_material.license.split("(")[0].strip().rstrip(";,")
             badge = (
-                f"🏷 {catalog_material.canonical_name} ({catalog_material.id}) · "
-                f"Dado aberto {catalog.catalog_version} · "
-                f"{catalog_material.provenance_badge_pt} · "
-                f"{catalog_material.standard_ref}"
+                f"{catalog_material.canonical_name} ({catalog_material.id}) · "
+                f"catálogo {catalog.catalog_version} · {license_short} · indicativo"
             )
             self.overview_provenance_badge.setText(badge)
             self.overview_provenance_badge.setToolTip(
@@ -3366,10 +3380,32 @@ class MainWindow(QMainWindow):
                     "Valores indicativos do catálogo aberto: requer validação do usuário "
                     "em norma/fabricante antes do uso."
                 )
-            self.overview_safety_label.setText(
-                "<b>⚠ Segurança / validação:</b><br>"
-                + "<br>".join(f"• {html_escape(w)}" for w in warnings)
-            )
+            if warnings:
+                highlight_idx = 0
+                for idx, warning in enumerate(warnings):
+                    low = warning.lower()
+                    if "insuficiente" in low or "termopar" in low or "0,5%" in low:
+                        highlight_idx = idx
+                        break
+                highlight = warnings[highlight_idx]
+                if len(warnings) == 1:
+                    safety_text = (
+                        f"<b>⚠ Segurança / validação:</b><br>"
+                        f"• {html_escape(highlight)}"
+                    )
+                else:
+                    safety_text = (
+                        f"<b>⚠ Segurança / validação ({len(warnings)} avisos · requer validação):</b><br>"
+                        f"• {html_escape(highlight)} "
+                        f"<span style='color:#9fb3c8;'>· +{len(warnings) - 1} (veja o tooltip)</span>"
+                    )
+                self.overview_safety_label.setText(safety_text)
+                self.overview_safety_label.setToolTip(
+                    "\n".join(f"• {w}" for w in warnings)
+                )
+            else:
+                self.overview_safety_label.setText("")
+                self.overview_safety_label.setToolTip("")
             self.overview_safety_label.setVisible(bool(warnings))
         else:
             self.overview_provenance_badge.setText(
@@ -3377,9 +3413,11 @@ class MainWindow(QMainWindow):
             )
             self.overview_provenance_badge.setToolTip("")
             self.overview_safety_label.setText(
-                "<b>⚠ Segurança / validação:</b><br>"
-                "• Confirme densidade, faixa térmica e processo em norma/fabricante "
-                "antes de usar; não há dados de catálogo para esta liga."
+                "<b>⚠ Segurança / validação:</b> confirme densidade, faixa térmica e processo "
+                "em norma/fabricante antes de usar; não há dados de catálogo para esta liga."
+            )
+            self.overview_safety_label.setToolTip(
+                "Confirme densidade, faixa térmica e processo em norma/fabricante antes de usar."
             )
             self.overview_safety_label.setVisible(True)
 
@@ -3454,7 +3492,7 @@ class MainWindow(QMainWindow):
 
     def _render_profile_summary(self, profile: Profile) -> None:
         parts = [
-            f"<span style='font-size:15px; font-weight:700; color:#0f172a;'>"
+            f"<span style='font-size:15px; font-weight:700; color:#f1f5f9;'>"
             f"{html_escape(profile.name)}</span>"
         ]
         seg_bits = []
@@ -3464,11 +3502,11 @@ class MainWindow(QMainWindow):
                 bit += f" · patamar {seg.soak_min:g} min"
             if seg.controlled_cooling and i == len(profile.segments) - 1:
                 bit += f" · resfr. {seg.cooling_rate_c_h:g} °C/h até {seg.cooling_end_c:g} °C"
-            seg_bits.append(f"<span style='color:#64748b;'>{i + 1}.</span> {bit}")
+            seg_bits.append(f"<span style='color:#9fb3c8;'>{i + 1}.</span> {bit}")
         if seg_bits:
             parts.append("<br>".join(seg_bits))
         parts.append(
-            f"<span style='color:#64748b;'>T<sub>máx</sub> do perfil:</span> "
+            f"<span style='color:#9fb3c8;'>T<sub>máx</sub> do perfil:</span> "
             f"<b>{profile.max_temp_c:g} °C</b>"
         )
         scaling_on = bool(
@@ -3476,7 +3514,7 @@ class MainWindow(QMainWindow):
             or (profile.scaling_policy is not None and profile.scaling_policy.enabled)
         )
         if scaling_on:
-            parts.append("<span style='color:#e8590c;'><b>Escalonamento por geometria/massa ativo</b></span>")
+            parts.append("<span style='color:#ff922b;'><b>Escalonamento por geometria/massa ativo</b></span>")
         method_note = self._profile_method_summary_html(profile)
         if method_note:
             parts.append(method_note)
@@ -3725,7 +3763,7 @@ class MainWindow(QMainWindow):
             finally:
                 backend.close()
         except Exception as exc:
-            self.conn_status_label.setStyleSheet("color: #c92a2a;")
+            self.conn_status_label.setStyleSheet("color: #ff6b6b;")
             self.conn_status_label.setText(f"Teste de comunicação falhou: {exc}")
             self._refresh_hardware_field_states()
             return
@@ -3746,7 +3784,7 @@ class MainWindow(QMainWindow):
             )
             parts.append(f"Canais: {ch_txt}")
         self.conn_status_label.setStyleSheet(
-            "color: #2b8a3e; font-weight: bold;" if info.get("ok") else "color: #e8590c; font-weight: bold;"
+            "color: #51cf66; font-weight: bold;" if info.get("ok") else "color: #ffb74d; font-weight: bold;"
         )
         self.conn_status_label.setText(" | ".join(parts))
         self._refresh_hardware_field_states()
@@ -3763,7 +3801,7 @@ class MainWindow(QMainWindow):
             return
         self.connect_btn.setEnabled(False)
         self.test_comm_btn.setEnabled(False)
-        self.conn_status_label.setStyleSheet("color: #868e96;")
+        self.conn_status_label.setStyleSheet("color: #8ea1b5;")
         self.conn_status_label.setText("Conectando...")
         self.worker.connect_backend(backend)
 
@@ -3773,9 +3811,9 @@ class MainWindow(QMainWindow):
         self.connect_btn.setText("Desconectar" if connected else "Conectar")
         set_widget_variant(self.connect_btn, "danger-soft" if connected else "primary")
         if connected:
-            self.conn_status_label.setStyleSheet("color: #2b8a3e; font-weight: bold;")
+            self.conn_status_label.setStyleSheet("color: #51cf66; font-weight: bold;")
         else:
-            self.conn_status_label.setStyleSheet("color: #c92a2a;" if "Falha" in message or "perdida" in message else "color: #868e96;")
+            self.conn_status_label.setStyleSheet("color: #ff6b6b;" if "Falha" in message or "perdida" in message else "color: #8ea1b5;")
         self.conn_status_label.setText(message)
         self._refresh_hardware_field_states()
         self._refresh_controls()
@@ -3882,7 +3920,7 @@ class MainWindow(QMainWindow):
                     f"Perfil selecionado ('{profile.name}') não é de cementação em caixa; "
                     "o pré-voo de cementação não se aplica."
                 )
-            self.carb_status_label.setStyleSheet("color: #495057; font-size: 11px;")
+            self.carb_status_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
             self._update_disk_space_label(self._last_cycle_duration_s)
             self._refresh_contextual_ui()
             return
@@ -3901,17 +3939,17 @@ class MainWindow(QMainWindow):
         depth_mm = estimate_profile_case_depth_mm(configured)
         target = carb.case_depth_target_mm if carb is not None else None
         target_txt = (
-            f" <span style='color:#2b8a3e;'>(alvo {target:.2f} mm)</span>"
+            f" <span style='color:#4ade80;'>(alvo {target:.2f} mm)</span>"
             if target is not None
             else ""
         )
         n_seg = len(profile.segments)
-        self.carb_status_label.setStyleSheet("color: #343a40; font-size: 11px;")
+        self.carb_status_label.setStyleSheet("color: #c4d2e0; font-size: 11px;")
         self.carb_status_label.setText(
             f"<b>Ciclo de cementação em caixa:</b> {format_duration_pt(duration_s)} no total "
             f"({n_seg} segmento{'s' if n_seg != 1 else ''}).<br>"
             f"Camada cementada indicativa: <b>≈ {depth_mm:.2f} mm</b> {target_txt}<br>"
-            f"<span style='color:#868e96;'>d ∝ √t — confirmar por metalografia/amostra de teste.</span>"
+            f"<span style='color:#7f96ad;'>d ∝ √t — confirmar por metalografia/amostra de teste.</span>"
         )
         strategies = sorted({str(seg.soak_strategy) for seg in profile.segments})
         self.carb_estimate_label.setText(
@@ -3953,7 +3991,7 @@ class MainWindow(QMainWindow):
         self.disk_space_label.setStyleSheet(
             "color: #c92a2a; font-size: 11px; font-weight: bold;"
             if low
-            else "color: #495057; font-size: 11px;"
+            else "color: #a9bccf; font-size: 11px;"
         )
         if hasattr(self, "telemetry_log_label") and hasattr(self, "log_path_label"):
             path_txt = self.log_path_label.text().strip() or "—"
@@ -3961,7 +3999,7 @@ class MainWindow(QMainWindow):
             self.telemetry_log_label.setStyleSheet(
                 "color: #c92a2a; font-size: 11px; font-weight: bold;"
                 if low
-                else "color: #64748b; font-size: 11px;"
+                else "color: #8ea1b5; font-size: 11px;"
             )
 
     @Slot()
@@ -4338,7 +4376,7 @@ class MainWindow(QMainWindow):
                 "Alerta sonoro silenciado — falha ativa (aviso visual permanece)"
             )
             self.alert_indicator_label.setStyleSheet(
-                "background-color: #e9ecef; color: #495057; border-radius: 6px; "
+                "background-color: #1c2836; color: #94a3b8; border-radius: 3px; "
                 "padding: 2px 8px; font-size: 11px;"
             )
             self.alert_indicator_label.setVisible(True)
@@ -4427,7 +4465,9 @@ class MainWindow(QMainWindow):
         fg, bg = STATE_COLORS.get(state, ("#212529", "#dee2e6"))
         self.state_label.setText(label)
         self.state_label.setStyleSheet(
-            f"background-color: {bg}; color: {fg}; border-radius: 9px; padding: 9px 10px; font-weight: 700;"
+            f"background-color: {bg}; color: {fg}; border: 1px solid rgba(255, 255, 255, 0.22);"
+            " border-radius: 3px; padding: 9px 10px; font-weight: 800;"
+            ' font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;'
         )
         self._telem_value_labels["state"].setText(label)
         self._telem_value_labels["state"].setToolTip(f"{label} ({state})")
@@ -4511,7 +4551,7 @@ class MainWindow(QMainWindow):
             self.carb_live_label.setStyleSheet(
                 "color: #c92a2a; font-size: 11px; font-weight: bold;"
                 if sample.guard_action in ("FAULT", "HOLD_SOAK") or sample.state == "FAULT"
-                else "color: #495057; font-size: 11px;"
+                else "color: #a9bccf; font-size: 11px;"
             )
             self.carb_live_label.setToolTip(" | ".join(parts))
         if sample.fault_code:
@@ -4590,6 +4630,13 @@ class MainWindow(QMainWindow):
         self.finish_btn.setEnabled(active)
         self.abort_btn.setEnabled(active)
         self.reset_btn.setEnabled(state == FurnaceState.FAULT.value)
+        # Ações contextuais: no dia a dia só aparece o botão pertinente ao estado.
+        self.start_btn.setVisible(not active)
+        self.pause_btn.setVisible(active)
+        self.next_btn.setVisible(active)
+        self.finish_btn.setVisible(active)
+        self.abort_btn.setVisible(active)
+        self.reset_btn.setVisible(state == FurnaceState.FAULT.value)
 
         self.profile_combo.setEnabled(idle_like)
         self.profile_reload_btn.setEnabled(idle_like)

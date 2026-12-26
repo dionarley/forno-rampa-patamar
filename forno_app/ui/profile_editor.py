@@ -53,7 +53,7 @@ COL_COOL_END = 6
 COL_SCALE = 7
 COL_DELAY = 8
 
-SEGMENT_COLORS = ["#1971c2", "#2b8a3e", "#e8590c", "#9c36b5", "#0c8599", "#c2255c"]
+SEGMENT_COLORS = ["#4da3ff", "#51cf66", "#ff922b", "#c084fc", "#22d3ee", "#f472b6"]
 
 
 def _fmt_number(value: float, decimals: int = 3) -> str:
@@ -119,7 +119,7 @@ class PreviewPlot(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor("#ffffff"))
+        painter.fillRect(self.rect(), QColor("#0b121b"))
         font = QFont(painter.font())
         font.setPointSizeF(8.5)
         painter.setFont(font)
@@ -128,17 +128,17 @@ class PreviewPlot(QWidget):
         plot = QRectF(ml, mt, max(10, self.width() - ml - mr), max(10, self.height() - mt - mb))
         plot_path = QPainterPath()
         plot_path.addRoundedRect(plot, 8, 8)
-        painter.fillPath(plot_path, QColor("#f8fafc"))
+        painter.fillPath(plot_path, QColor("#080e15"))
 
         points = self._points
         if not points or self._profile is None:
-            painter.setPen(QPen(QColor("#64748b")))
+            painter.setPen(QPen(QColor("#8ea1b5")))
             painter.drawText(
                 plot.adjusted(12, 12, -12, -12),
                 int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
                 "Selecione um perfil para ver o preview geral do ciclo",
             )
-            painter.setPen(QPen(QColor("#dbe3ec")))
+            painter.setPen(QPen(QColor("#22303f")))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawPath(plot_path)
             painter.end()
@@ -155,13 +155,13 @@ class PreviewPlot(QWidget):
         def y_of(temp: float) -> float:
             return plot.bottom() - max(0.0, min(y_max, temp)) / y_max * plot.height()
 
-        painter.setPen(QPen(QColor("#e7edf3"), 1))
+        painter.setPen(QPen(QColor("#1b2a3a"), 1))
         for i in range(6):
             y = plot.top() + plot.height() * i / 5.0
             temp = y_max * (5 - i) / 5.0
-            painter.setPen(QPen(QColor("#e7edf3"), 1))
+            painter.setPen(QPen(QColor("#1b2a3a"), 1))
             painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
-            painter.setPen(QPen(QColor("#475569")))
+            painter.setPen(QPen(QColor("#7f96ad")))
             painter.drawText(
                 QRectF(0, y - 9, plot.left() - 8, 18),
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -170,9 +170,9 @@ class PreviewPlot(QWidget):
         for i in range(7):
             tv = t_max * i / 6.0
             x = x_of(tv)
-            painter.setPen(QPen(QColor("#e7edf3"), 1))
+            painter.setPen(QPen(QColor("#1b2a3a"), 1))
             painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
-            painter.setPen(QPen(QColor("#475569")))
+            painter.setPen(QPen(QColor("#7f96ad")))
             if t_max >= 3600:
                 label = format_hours_minutes(tv, zero="0h")
             elif t_max >= 120:
@@ -190,7 +190,7 @@ class PreviewPlot(QWidget):
             seg_points = [(t, sp) for t, sp, sidx in points if sidx == idx]
             if len(seg_points) < 2:
                 continue
-            color = QColor("#e8590c" if idx in self._adjusted else SEGMENT_COLORS[idx % len(SEGMENT_COLORS)])
+            color = QColor("#ffd43b" if idx in self._adjusted else SEGMENT_COLORS[idx % len(SEGMENT_COLORS)])
             pen = QPen(color, 3.0 if idx in self._adjusted else 2.2)
             painter.setPen(pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -206,16 +206,16 @@ class PreviewPlot(QWidget):
             if sidx != last_seg:
                 if last_seg is not None:
                     x = x_of(t)
-                    painter.setPen(QPen(QColor("#868e96"), 1, Qt.PenStyle.DashLine))
+                    painter.setPen(QPen(QColor("#4d6075"), 1, Qt.PenStyle.DashLine))
                     painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
-                    painter.setPen(QPen(QColor("#343a40")))
+                    painter.setPen(QPen(QColor("#b6c6d8")))
                     suffix = " ●" if last_seg in self._adjusted else ""
                     painter.drawText(QPointF(x + 3, plot.top() + 12), f"Seg {sidx + 1}{suffix}")
                 last_seg = sidx
 
-        painter.setPen(QPen(QColor("#64748b")))
+        painter.setPen(QPen(QColor("#8ea1b5")))
         painter.drawText(QRectF(6, 4, 200, 18), Qt.AlignmentFlag.AlignLeft, "Temperatura (°C)")
-        painter.setPen(QPen(QColor("#dbe3ec")))
+        painter.setPen(QPen(QColor("#22303f")))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(plot_path)
         painter.end()
@@ -231,7 +231,7 @@ class ProfilePreviewDialog(QDialog):
             result = scale_profile(profile)
         except ValueError as exc:
             result = None
-            error_text = f"<span style='color:#c92a2a;'>Prévia sem escalonamento: {exc}</span>"
+            error_text = f"<span style='color:#ff8787;'>Prévia sem escalonamento: {exc}</span>"
         else:
             error_text = ""
         shown = result.profile if result is not None else profile
@@ -265,7 +265,7 @@ class ProfilePreviewDialog(QDialog):
             if i == len(profile.segments) - 1 and seg.controlled_cooling:
                 cool_s = abs(seg.target_c - seg.cooling_end_c) / (seg.cooling_rate_c_h / 3600.0)
                 extra = f" + resfriamento controlado {cool_s / 60.0:.0f} min até {seg.cooling_end_c:g} °C"
-            mark = " <span style='color:#e8590c;'><b>● ajustado</b></span>" if i in adjusted else ""
+            mark = " <span style='color:#ff922b;'><b>● ajustado</b></span>" if i in adjusted else ""
             delay_txt = f" + atraso {delay:g} min" if delay > 0 else ""
             mode_txt = " [geometria]" if getattr(seg, "scale_mode", "fixed") == "geometry" else " [fixo]"
             lines.append(
@@ -279,7 +279,7 @@ class ProfilePreviewDialog(QDialog):
             for d in result.changed_diffs:
                 lines.append(f"• {d.format_pt()}")
         if result is not None and result.quench_alert:
-            lines.append(f"<span style='color:#c92a2a;'><b>⚠ {result.quench_alert}</b></span>")
+            lines.append(f"<span style='color:#ff8787;'><b>⚠ {result.quench_alert}</b></span>")
         return "<br>".join(lines)
 
 
@@ -404,7 +404,7 @@ class ProfileEditorWidget(QWidget):
         root.addLayout(actions)
 
         self.status_label = QLabel("")
-        self.status_label.setStyleSheet("color: #2b8a3e;")
+        self.status_label.setStyleSheet("color: #51cf66;")
         root.addWidget(self.status_label)
 
     # ---- conversão de unidade -------------------------------------------------
@@ -565,10 +565,10 @@ class ProfileEditorWidget(QWidget):
                     flags = item.flags()
                     if checked:
                         flags |= Qt.ItemFlag.ItemIsEditable
-                        item.setForeground(QColor("#212529"))
+                        item.setForeground(QColor("#dbe6f0"))
                     else:
                         flags &= ~Qt.ItemFlag.ItemIsEditable
-                        item.setForeground(QColor("#adb5bd"))
+                        item.setForeground(QColor("#5d7186"))
                     item.setFlags(flags)
         finally:
             self._loading = False
@@ -729,10 +729,10 @@ class ProfileEditorWidget(QWidget):
         except ValueError as exc:
             errors = [str(exc)]
         if errors:
-            self.validation_label.setStyleSheet("color: #c92a2a;")
+            self.validation_label.setStyleSheet("color: #ff6b6b;")
             self.validation_label.setText("Perfil inválido:\n- " + "\n- ".join(errors))
         else:
-            self.validation_label.setStyleSheet("color: #2b8a3e;")
+            self.validation_label.setStyleSheet("color: #51cf66;")
             self.validation_label.setText("Perfil válido.")
         return errors
 
@@ -763,7 +763,7 @@ class ProfileEditorWidget(QWidget):
             QMessageBox.critical(self, "Importar", f"Falha ao importar perfil:\n{exc}")
             return
         self.load_profile(profile)
-        self.status_label.setStyleSheet("color: #2b8a3e;")
+        self.status_label.setStyleSheet("color: #51cf66;")
         self.status_label.setText(f"Importado: {path}")
 
     def _on_export(self) -> None:
@@ -783,7 +783,7 @@ class ProfileEditorWidget(QWidget):
         except OSError as exc:
             QMessageBox.critical(self, "Exportar", f"Falha ao exportar perfil:\n{exc}")
             return
-        self.status_label.setStyleSheet("color: #2b8a3e;")
+        self.status_label.setStyleSheet("color: #51cf66;")
         self.status_label.setText(f"Exportado: {path}")
 
     def _on_save(self) -> None:
@@ -800,6 +800,6 @@ class ProfileEditorWidget(QWidget):
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Salvar perfil", f"Falha ao salvar:\n{exc}")
             return
-        self.status_label.setStyleSheet("color: #2b8a3e;")
+        self.status_label.setStyleSheet("color: #51cf66;")
         self.status_label.setText(f"Salvo em: {path}")
         self.profileSaved.emit(profile)

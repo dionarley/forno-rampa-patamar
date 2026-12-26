@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "name": "AISI M2 (HSS) — Têmpera (1190 °C)",
+  "description": "Têmpera de aço rápido AISI M2 (HS6-5-2 / 1.3343): pré-aquecimento em três etapas (450, 850 e 1050 °C) e austenitização a 1190 °C por 2 min, seguida de retirada imediata e têmpera em óleo aquecido/ar forçado/banho de sal. Faixa típica de austenitização 1190–1220 °C, muito próxima do início de fusão; use forno a vácuo/atmosfera protetora ou banho de sal (ASM Handbook Vol. 4A/4B/4D; Heat Treater's Guide: Irons and Steels; ASM Specialty Handbook: Tool Materials). NUNCA exceder 1200 °C no forno; revenir imediatamente 2–3 vezes a 540–560 °C (perfil AISI M2 — Revenido).",
+  "material": "AISI_M2",
+  "max_temp_c": 1200.0,
+  "cooling_medium": "oleo",
+  "atmosphere": "protetora",
+  "segments": [
+    {
+      "name": "Pré-aquecimento 1 (450 °C)",
+      "target_c": 450.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 15.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    },
+    {
+      "name": "Pré-aquecimento 2 (850 °C)",
+      "target_c": 850.0,
+      "ramp_rate_c_h": 200.0,
+      "soak_min": 15.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    },
+    {
+      "name": "Pré-aquecimento 3 (1050 °C)",
+      "target_c": 1050.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 10.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    },
+    {
+      "name": "Austenitização (1190 °C)",
+      "target_c": 1190.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 2.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

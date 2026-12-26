@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "16MnCr5 — Têmpera (óleo)",
-  "description": "Têmpera de 16MnCr5 cementado: pré-aquecimento a 150 °C/h até 650 °C (20 min) e austenitização a 200 °C/h até 800 °C (30 min). Faixa típica de têmpera 780–820 °C em óleo (manual alemão, 43ª ed.). ATENÇÃO: retirar a peça ao fim do patamar e resfriar em óleo agitado; seguir com revenido a 150–200 °C.",
+  "description": "Têmpera de 16MnCr5 cementado: pré-aquecimento a 150 °C/h até 650 °C (20 min) e austenitização a 200 °C/h até 800 °C (30 min). Faixa típica de têmpera 780–820 °C em óleo (Heat Treater's Guide: Irons and Steels / ASM Handbook Vol. 4D). ATENÇÃO: retirar a peça ao fim do patamar e resfriar em óleo agitado; seguir com revenido a 150–200 °C.",
   "material": "16MnCr5",
   "max_temp_c": 950.0,
   "cooling_medium": "oleo",

@@ -42,9 +42,9 @@ ROLE_KIND = Qt.ItemDataRole.UserRole
 ROLE_DATA = Qt.ItemDataRole.UserRole + 1
 
 SEVERITY_COLORS = {
-    "ok": "#2b8a3e",
-    "atencao": "#b08900",
-    "incompativel": "#c92a2a",
+    "ok": "#51cf66",
+    "atencao": "#ffd43b",
+    "incompativel": "#ff6b6b",
 }
 
 
@@ -108,7 +108,7 @@ class GuidedProfileSelector(QWidget):
             ("profile", "4. Perfil recomendado:", self.profile_combo),
         ):
             lbl = QLabel(label)
-            lbl.setStyleSheet("color: #475569; font-size: 11px; font-weight: 600;")
+            lbl.setStyleSheet("color: #8ea1b5; font-size: 11px; font-weight: 600;")
             self.step_labels[key] = lbl
             _configure_combo(combo, 12)
             combo.setToolTip(
@@ -145,13 +145,13 @@ class GuidedProfileSelector(QWidget):
         self.info_label.setWordWrap(True)
         self.info_label.setTextFormat(Qt.TextFormat.PlainText)
         self.info_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.info_label.setStyleSheet("color: #64748b; font-size: 11px;")
+        self.info_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
         layout.addWidget(self.info_label, 5, 0, 1, 2)
 
         self.provenance_label = QLabel("")
         self.provenance_label.setWordWrap(True)
         self.provenance_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.provenance_label.setStyleSheet("color: #0b7285; font-size: 11px;")
+        self.provenance_label.setStyleSheet("color: #4fd1c5; font-size: 11px;")
         layout.addWidget(self.provenance_label, 6, 0, 1, 2)
 
         self.purpose_combo.currentIndexChanged.connect(self._on_purpose_changed)
@@ -436,7 +436,7 @@ class GuidedProfileSelector(QWidget):
         self.apply_btn.setEnabled(bool(catalog is not None and self.profile_combo.count() > 0))
         if not data:
             self.info_label.setText("Nenhum perfil para a combinação escolhida.")
-            self.info_label.setStyleSheet("color: #64748b; font-size: 11px;")
+            self.info_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
             self.provenance_label.setText("")
             return
         entry = catalog.entry_for_profile_file(data.get("profile_file", "")) if catalog else None
@@ -444,15 +444,17 @@ class GuidedProfileSelector(QWidget):
         profile = self._profiles.get(str(data.get("profile_file") or ""))
         if entry is not None and material is not None:
             provenance = (
-                f"Origem: {material.source_name} · {material.standard_ref} · "
-                f"licença {material.license} · catálogo {entry.catalog_version}"
+                f"Origem: catálogo {entry.catalog_version} · "
+                f"{material.canonical_name} ({material.id})"
             )
             if material.is_indicative or material.requires_user_validation:
                 provenance += " · indicativo — requer validação do usuário"
             self.provenance_label.setText(provenance)
             self.provenance_label.setToolTip(
-                material.notes
-                + "\n"
+                f"Fonte: {material.source_name}\n"
+                f"Referência: {material.standard_ref}\n"
+                f"Licença: {material.license}\n"
+                f"Notas: {material.notes}\n"
                 + "\n".join(f"• {w}" for w in material.safety_warnings)
                 + ("\n\nPerfil: " + entry.notes if entry.notes else "")
                 + (
@@ -477,9 +479,14 @@ class GuidedProfileSelector(QWidget):
         else:
             info_text = "Peça atual: sem alertas de compatibilidade (regra indicativa)."
         if warnings:
-            info_text += " ⚠ " + " | ".join(warnings)
+            info_text += (
+                f" · ⚠ {len(warnings)} aviso(s) de segurança/validação (detalhes no tooltip)"
+            )
         self.info_label.setText(info_text)
-        color = SEVERITY_COLORS.get(info.severity, "#64748b")
+        self.info_label.setToolTip(
+            ("⚠ " + " | ".join(warnings)) if warnings else "Sem avisos de segurança adicionais."
+        )
+        color = SEVERITY_COLORS.get(info.severity, "#8ea1b5")
         self.info_label.setStyleSheet(f"color: {color}; font-size: 11px;")
 
     @Slot()
@@ -531,6 +538,7 @@ class CatalogTreeWidget(QWidget):
         self.collapse_all_btn.setToolTip("Recolher todos os ramos.")
         self.collapse_all_btn.clicked.connect(self.collapse_all)
         for btn in (self.expand_processes_btn, self.expand_all_btn, self.collapse_all_btn):
+            btn.setProperty("variant", "subtle")
             btn.setMinimumWidth(0)
             btn.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
             search_row.addWidget(btn)
@@ -556,13 +564,13 @@ class CatalogTreeWidget(QWidget):
 
         self.status_label = QLabel("Catálogo aberto indisponível.")
         self.status_label.setWordWrap(True)
-        self.status_label.setStyleSheet("color: #64748b; font-size: 11px;")
+        self.status_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
         layout.addWidget(self.status_label)
 
         self.detail_label = QLabel("")
         self.detail_label.setWordWrap(True)
         self.detail_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.detail_label.setStyleSheet("color: #0b7285; font-size: 11px;")
+        self.detail_label.setStyleSheet("color: #4fd1c5; font-size: 11px;")
         layout.addWidget(self.detail_label)
 
         self._process_expanded = True
@@ -697,7 +705,7 @@ class CatalogTreeWidget(QWidget):
 
     @staticmethod
     def _style_leaf_item(item: QTreeWidgetItem, compat: Compatibility) -> None:
-        color = QColor(SEVERITY_COLORS.get(compat.severity, "#495057"))
+        color = QColor(SEVERITY_COLORS.get(compat.severity, "#a9bccf"))
         item.setForeground(1, QBrush(color))
         if compat.severity == "incompativel":
             font = item.font(1)
@@ -886,9 +894,12 @@ class CatalogTreeWidget(QWidget):
         meta_text = _profile_process_metadata_text(leaf.profile)
         if meta_text:
             text += f"\nProcesso: {meta_text}"
+        tooltip_lines = [text]
         if warnings:
-            text += "\n⚠ " + " | ".join(warnings)
+            text += f"\n⚠ {len(warnings)} aviso(s) de segurança/validação (veja no tooltip)"
+            tooltip_lines.extend(f"• {w}" for w in warnings)
         self.detail_label.setText(text)
+        self.detail_label.setToolTip("\n".join(tooltip_lines))
 
     @Slot(QTreeWidgetItem, QTreeWidgetItem)
     def _on_current_item_changed(

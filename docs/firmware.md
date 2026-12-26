@@ -41,6 +41,16 @@ revise pinos e bibliotecas antes de gravar.
     alimenta o watchdog.
 - **Termopar**: MAX31855 (tipo K) via SPI (CS 5, SCK 18, MISO 19), leitura de 14 bits
   com sinal × 0,25 °C; bits de falha distinguem circuito aberto, curto para GND/VCC.
+  **Limitação de exatidão**: resolução de 0,25 °C não é precisão. O datasheet do
+  MAX31855 indica exatidão de ±2 °C para o termopar tipo K entre -200 e +700 °C,
+  antes de somar a tolerância do próprio termopar e as demais incertezas da
+  instalação. Em bancada/prototipagem, trate-o como canal de tendência, **não**
+  como instrumento de processo. Para solubilização ou envelhecimento de alumínio,
+  uma tolerância de 0,5% (~±2,7 °C em 540 °C) já é insuficiente: use transmissor/
+  indicador externo calibrado e rastreável, com exatidão melhor que a banda do
+  processo e, quando aplicável **AMS 2750H/2770R**, qualifique a cadeia por
+  **SAT/TUS**. O firmware pode continuar lendo o MAX31855 apenas como canal
+  auxiliar/de tendência; o corte físico de segurança continua independente.
 - **Saídas físicas de sinalização** (todas via transistor/relé e resistor limitador;
   nunca alimentar carga direta pelo GPIO): LED verde **25**, LED laranja **33**, LED
   vermelho **32**, baliza/torre **27**, buzzer/sirene **14**; SSR **26**. A baliza

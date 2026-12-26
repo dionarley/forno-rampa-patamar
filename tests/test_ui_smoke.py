@@ -296,7 +296,9 @@ class UiSmokeTests(unittest.TestCase):
         self.assertTrue(
             _wait(
                 self.app,
-                lambda: w._last_sample is not None and w._last_sample.elapsed_s > 0.0,
+                lambda: w._last_sample is not None
+                and w._last_sample.state in ("RAMP", "SOAK")
+                and w._last_sample.elapsed_s > 0.0,
                 3.0,
             )
         )
@@ -555,7 +557,11 @@ class UiSmokeTests(unittest.TestCase):
             "16MnCr5", "SAE_1020", "SAE_1045", "SAE_4140", "SAE_4340", "SAE_5160",
             "SAE_52100", "SAE_8620", "SAE_8640",
             "— Aços ferramenta —",
-            "AISI_D2", "AISI_H13", "AISI_O1",
+            "AISI_D2", "AISI_H13", "AISI_M2", "AISI_O1",
+            "— Aços especiais (maraging) —",
+            "Maraging_300",
+            "— Ferros fundidos —",
+            "FC250", "FCD450",
             "— Aeronáutica (alumínio) —",
             "AA_2024", "AA_6061", "AA_7075",
             "— Alumínio — extrusão e uso geral —",
@@ -572,6 +578,10 @@ class UiSmokeTests(unittest.TestCase):
             "Superduplex_2507",
             "— Cobre-berílio (Cu-Be) — molas/contatos —",
             "C17200",
+            "— Magnésio e ligas —",
+            "AZ31B", "AZ91D",
+            "— Zinco e ligas —",
+            "Zamak_3",
         ]
         self.assertEqual([text for text, _enabled, _selectable in entries], expected_sequence)
         headers = [text for text, enabled, selectable in entries if not (enabled and selectable)]
@@ -860,6 +870,8 @@ class UiSmokeTests(unittest.TestCase):
             "section_geom_advanced",
             "section_cad_options",
             "section_material_shortcuts",
+            "section_scaling_details",
+            "section_process_description",
         ):
             self.assertTrue(hasattr(w, attr), attr)
 
@@ -887,12 +899,15 @@ class UiSmokeTests(unittest.TestCase):
         self.assertFalse(w.section_pid.is_expanded())
         self.assertFalse(w.section_manual.is_expanded())
         self.assertFalse(w.section_log.is_expanded())
-        self.assertTrue(w.section_profile_selection.is_expanded())
+        self.assertFalse(w.section_profile_selection.is_expanded())
+        self.assertFalse(w.section_profile_selection.content.isVisible())
         self.assertTrue(w.section_workpiece.is_expanded())
         self.assertTrue(w.section_cad.is_expanded())
         self.assertFalse(w.section_geom_advanced.is_expanded())
         self.assertFalse(w.section_cad_options.is_expanded())
         self.assertFalse(w.section_material_shortcuts.is_expanded())
+        self.assertFalse(w.section_scaling_details.is_expanded())
+        self.assertFalse(w.section_process_description.is_expanded())
 
         # A conexão detalhada fica na aba Configuração e continua recolhível.
         w._show_view("config")
@@ -1098,11 +1113,10 @@ class UiSmokeTests(unittest.TestCase):
         try:
             w._current_state = "RAMP"
             w._refresh_controls()
-            self.app.processEvents()
+            # Sem processEvents aqui: um sample do worker (IDLE) sobrescreveria o estado sintético.
             self.assertFalse(w.editor_btn.isEnabled())
             self.assertNotEqual(w._current_view(), "editor")
             w._show_view("editor")
-            self.app.processEvents()
             self.assertNotEqual(w._current_view(), "editor")
         finally:
             w._current_state = "IDLE"

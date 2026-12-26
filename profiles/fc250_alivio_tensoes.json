@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "FC 250 (ferro fundido cinza) — Alívio de tensões (600 °C)",
+  "description": "Alívio de tensões de ferro fundido cinza FC 250 (ASTM A48 Classe 40 / G2500 / ABNT NBR 6589): 100 °C/h até 600 °C, patamar de 120 min e resfriamento lento controlado a 50 °C/h até 200 °C. Faixa típica de alívio 510–650 °C (ASM Handbook Vol. 4D / ASM Specialty Handbook: Cast Irons; Heat Treater's Guide: Irons and Steels); ajustar tempo e temperatura à seção e ao grau. Confirmar composição, norma do produto e certificado do material.",
+  "material": "FC250",
+  "max_temp_c": 650.0,
+  "cooling_medium": "forno",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de alívio de tensões",
+      "target_c": 600.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 120.0,
+      "controlled_cooling": true,
+      "cooling_rate_c_h": 50.0,
+      "cooling_end_c": 200.0
+    }
+  ]
+}

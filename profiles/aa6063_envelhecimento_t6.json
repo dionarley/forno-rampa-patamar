@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "AA 6063 — Envelhecimento T6",
-  "description": "Envelhecimento artificial de AA 6063 solubilizado e resfriado em água: 150 °C/h até 175 °C, patamar de 480 min (8 h) e resfriamento natural até 60 °C. Resulta em AA 6063-T6 (perfil de extrusão/uso geral).",
+  "description": "Envelhecimento artificial de AA 6063 previamente solubilizado e resfriado em água (ver perfil AA 6063 — Solubilização (T6)): 150 °C/h até 175 °C, patamar de 480 min (8 h) e resfriamento natural até 60 °C. Resulta em AA 6063-T6 (perfil de extrusão/uso geral).",
   "material": "AA 6063",
   "max_temp_c": 300.0,
   "cooling_medium": "ar",

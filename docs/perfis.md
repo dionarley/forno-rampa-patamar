@@ -2,7 +2,7 @@ Voltar ao [README](../README.md).
 
 # Perfis incluídos
 
-Os 74 perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
+Os 88 perfis abaixo validam no schema atual (`schema_version = 2`; arquivos legados
 `schema_version = 1` continuam sendo lidos com valores padrão) e terminam em `DONE` na
 simulação headless. Metadados opcionais de processo (`cooling_medium`, `atmosphere`,
 `soak_rule_min_per_mm`) aparecem no tooltip/detalhe da árvore e no seletor guiado. São **pontos de partida**: ajuste taxas, patamares e temperaturas
@@ -46,18 +46,32 @@ conforme a norma, a seção da peça, o meio de resfriamento e o forno real. O p
 
 ## Alumínio — solubilização e envelhecimento
 
+Somente as ligas **tratáveis termicamente** — séries **2XXX** (Al-Cu), **6XXX**
+(Al-Mg-Si), **7XXX** (Al-Zn-Mg-Cu) e parte da **8XXX** (como Al-Li) — endurecem
+por **solubilização seguida de têmpera e envelhecimento** (natural ou artificial,
+~150–300 °C). As séries **1XXX, 3XXX, 4XXX e 5XXX** não são tratáveis por
+precipitação e endurecem por encruamento; a AA 5083 (5XXX) tem aqui apenas o
+perfil de recozimento pleno (O). Classificação conforme **ABNT NBR 12315:2020**,
+ASM Handbook Vol. 4E e Teal Sheets. Os perfis representam 2024 (2XXX), 6061 e
+6063 (6XXX) e 7075 (7XXX); outras 65 ligas citadas em material técnico de
+contexto estão cadastradas no catálogo sem perfil, e qualquer liga tratável
+exige perfil próprio pela composição e forma do produto.
+
 Nas ligas de alumínio, a solubilização termina com **retirada imediata da peça e
 resfriamento em água** (o forno não executa o *quench*); o envelhecimento artificial
-é uma segunda carga no forno.
+é uma segunda carga no forno. Faixas e tetos são indicativos e dependem da forma do
+produto e da espessura — ver [`referencias.md`](referencias.md).
 
 | Arquivo | Perfil | Rampa | Patamar | Resfriamento |
 |---|---|---|---|---|
-| `aa6061_solubilizacao.json` | AA 6061 — Solubilização (T6) | 200 °C/h até 530 °C | 120 min | retirar e resfriar em água |
+| `aa6061_solubilizacao.json` | AA 6061 — Solubilização (T6) | 200 °C/h até 530 °C | 120 min | retirar e resfriar em água fria |
 | `aa6061_envelhecimento_t6.json` | AA 6061 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C |
-| `aa7075_solubilizacao.json` | AA 7075 — Solubilização (T6) | 200 °C/h até 485 °C | 120 min | retirar e resfriar em água (não exceder ~500 °C) |
+| `aa7075_solubilizacao.json` | AA 7075 — Solubilização (T6) | 200 °C/h até 470 °C | 120 min | retirar e resfriar em água fria (faixa depende do produto; início de fusão ~477 °C) |
 | `aa7075_envelhecimento_t6.json` | AA 7075 — Envelhecimento T6 | 150 °C/h até 120 °C | 1440 min (24 h) | natural até 60 °C |
-| `aa2024_solubilizacao.json` | AA 2024 — Solubilização | 200 °C/h até 493 °C | 120 min | retirar e resfriar em água (não exceder ~500 °C) |
+| `aa2024_solubilizacao.json` | AA 2024 — Solubilização | 200 °C/h até 493 °C | 120 min | retirar e resfriar em água fria (início de fusão ~502 °C) |
 | `aa2024_envelhecimento_t6.json` | AA 2024 — Envelhecimento T6 | 150 °C/h até 190 °C | 720 min (12 h) | natural até 60 °C |
+| `aa6063_solubilizacao.json` | AA 6063 — Solubilização (T6) | 200 °C/h até 525 °C | 120 min | retirar e resfriar em água fria |
+| `aa6063_envelhecimento_t6.json` | AA 6063 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C |
 
 > ⚠️ **Segurança na têmpera e na solubilização**: óleo quente, água e peças a
 > 500–1020 °C representam risco de queimadura e incêndio. Use EPI adequado
@@ -65,6 +79,19 @@ resfriamento em água** (o forno não executa o *quench*); o envelhecimento arti
 > mantenha o óleo de têmpera longe de umidade e dentro da faixa de uso. Após o
 > resfriamento, seque as peças de alumínio antes de voltar ao forno para o
 > envelhecimento (umidade dentro do forno é perigosa).
+>
+> ⚠️ **Termopares e precisão para alumínio**: um termopar calibrado de **0,5% ISO
+> (~±2,7 °C em 540 °C) é pouco** para solubilização/envelhecimento. Use cadeia de
+> medição mais precisa (sensor + transmissor/controlador com exatidão declarada e
+> calibração rastreável) e forno de **convecção forçada**. Em aplicações cobertas
+> pelo **AMS 2770R**, o forno deve atender à **AMS 2750H** com **SAT/TUS**:
+> Classe 2 (**±6 °C**) na solubilização e no envelhecimento e Classe 1
+> (**±3 °C**, acima de 149 °C) no envelhecimento de 7049/7149/7249/7050. Como
+> **prática recomendada**, célula dedicada busca uniformidade ~**±5 °C** e
+> gradiente **≤±3 °C**, com transferência ao tanque de água em **≤7 s** (na
+> AMS 2770R, atraso de têmpera de **5–15 s** conforme liga, produto e espessura).
+> A resolução de 0,25 °C do MAX31855 não é exatidão (datasheet: ±2 °C para tipo K
+> entre -200 e +700 °C): ele não qualifica o processo.
 
 ## Ligas aeronáuticas — aços PH/300M, superligas de níquel e titânio
 
@@ -167,8 +194,8 @@ painel Peça.
 
 ## Aços de cementação, nitretação e alívio de tensões pós-solda
 
-Perfis novos embasados em literatura didática/técnica aberta (ver
-[`referencias.md`](referencias.md)). O SAE 1020 (`sae1020_*`) é aço de cementação
+Perfis novos embasados em livros e normas (ASM Handbook, Heat Treater's Guide,
+ASM Specialty Handbooks e normas ASTM/SAE AMS) — ver [`referencias.md`](referencias.md). O SAE 1020 (`sae1020_*`) é aço de cementação
 (~0,20 % C): a têmpera direta em água só se aplica a seções muito finas ou peças já
 cementadas — para o ciclo típico, cemente em caixa, tempere e revina a 150–200 °C.
 SAE 8620 e 16MnCr5 também são aços de cementação (não de têmpera direta de núcleo);
@@ -203,7 +230,7 @@ os arquivos do 16MnCr5 usam o prefixo `din_16mncr5_*`.
 
 | Arquivo | Perfil | Rampa | Patamar | Resfriamento |
 |---|---|---|---|---|
-| `aa6063_envelhecimento_t6.json` | AA 6063 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C (após solubilização e resfriamento em água) |
+| `aa6063_envelhecimento_t6.json` | AA 6063 — Envelhecimento T6 | 150 °C/h até 175 °C | 480 min (8 h) | natural até 60 °C (após solubilização a ~525 °C e resfriamento em água) |
 | `c17200_solubilizacao.json` | C17200 (Cu-Be) — Solubilização | 200 °C/h até 785 °C | 60 min | retirar e resfriar em água (forno aguarda 60 °C) |
 | `c17200_envelhecimento.json` | C17200 (Cu-Be) — Envelhecimento | 150 °C/h até 315 °C | 180 min (3 h) | natural até 80 °C |
 
@@ -211,5 +238,46 @@ os arquivos do 16MnCr5 usam o prefixo `din_16mncr5_*`.
 > **tóxicos** (risco respiratório/crônico). Use exaustão/filtro absoluto e EPI,
 > limpe/desengraxe a peça antes do ciclo e confirme os limites de exposição
 > aplicáveis. O berílio exige validação do procedimento com o fabricante/certificado.
+
+## Ferros fundidos, maraging, aço rápido, magnésio e zinco
+
+Perfis indicativos para as lacunas da lista mestra, embasados em ASM Handbook (Vol.
+4A/4D/4E), Heat Treater's Guide: Irons and Steels / Nonferrous Alloys, ASM Specialty
+Handbooks e normas ASTM/AMS (A48, A536, A600, B86, B90/B91, B93/B94, AMS 6514/6515).
+Faixas e tempos dependem da seção, do grau e do produto: confirme sempre no
+certificado e na norma aplicável.
+
+| Arquivo | Perfil | Rampa | Patamar | Resfriamento |
+|---|---|---|---|---|
+| `fc250_alivio_tensoes.json` | FC 250 (ferro fundido cinza) — Alívio de tensões | 100 °C/h até 600 °C | 120 min | controlado 50 °C/h até 200 °C |
+| `fc250_recozimento.json` | FC 250 (ferro fundido cinza) — Recozimento | 100 °C/h até 740 °C | 120 min | controlado 50 °C/h até 200 °C |
+| `fcd450_alivio_tensoes.json` | FCD 450 (ferro fundido nodular) — Alívio de tensões | 80 °C/h até 540 °C | 120 min | controlado 50 °C/h até 200 °C |
+| `fcd450_recozimento.json` | FCD 450 (ferro fundido nodular) — Recozimento ferritizante | 80 °C/h até 710 °C | 120 min | controlado 50 °C/h até 200 °C |
+| `az31b_alivio_tensoes.json` | AZ31B (magnésio) — Alívio de tensões | 100 °C/h até 150 °C | 60 min | ao ar até 60 °C |
+| `az31b_recozimento.json` | AZ31B (magnésio) — Recozimento pleno | 100 °C/h até 345 °C | 60 min | controlado 50 °C/h até 100 °C |
+| `az91d_solubilizacao.json` | AZ91D (magnésio) — Solubilização T4 | 100 °C/h até 413 °C | 960 min (16 h) | ao ar até 60 °C |
+| `az91d_envelhecimento_t6.json` | AZ91D (magnésio) — Envelhecimento T6 | 100 °C/h até 168 °C | 960 min (16 h) | ao ar até 60 °C |
+| `zamak3_estabilizacao.json` | Zamak 3 (Zn-Al) — Estabilização dimensional | 50 °C/h até 100 °C | 240 min (4 h) | ao ar até 60 °C |
+| `maraging300_solubilizacao.json` | Maraging 300 (18Ni) — Solubilização | 150 °C/h até 815 °C | 60 min | ao ar até 60 °C |
+| `maraging300_envelhecimento.json` | Maraging 300 (18Ni) — Envelhecimento | 100 °C/h até 480 °C | 300 min (5 h) | ao ar até 60 °C |
+| `m2_tempera.json` | AISI M2 (aço rápido) — Têmpera | 200 °C/h até 450 e 850 °C; 150 °C/h até 1050 °C; 100 °C/h até 1190 °C | 15 + 15 + 10 + 2 min | retirar e resfriar em óleo aquecido/ar forçado/banho de sal |
+| `m2_revenido.json` | AISI M2 (aço rápido) — Revenido 550 °C | 150 °C/h até 550 °C | 120 min (repetir 2–3×) | ao ar até 60 °C |
+
+> ⚠️ **Segurança — novos grupos**:
+> - **Magnésio (AZ31B/AZ91D)**: magnésio e aparas finas são **inflamáveis**; use
+>   atmosfera protetora/inerte validada, mantenha a carga seca e livre de óleo,
+>   afaste fontes de ignição e **nunca aplique água** sobre magnésio em chamas. Não
+>   ultrapasse ~400 °C sem procedimento específico. Fundidos sob pressão de AZ91D
+>   podem empolar/trincar na solubilização; valide com o fabricante.
+> - **AISI M2**: a austenitização fica muito próxima do início de fusão (1190–1220 °C);
+>   no forno resistivo o perfil para em **1190 °C e teto de 1200 °C**. Faça os
+>   pré-aquecimentos, retire e tempere imediatamente em óleo aquecido/ar/banho de sal e
+>   revina 2–3× a 540–560 °C. Nunca use patamares de revenido em 250–350 °C.
+> - **Ferros fundidos e zinco**: aqueça e resfrie lentamente peças fundidas (risco de
+>   distorção/trinca). Ligas de zinco **não** recebem solubilização nem têmpera; o
+>   Zamak 3 usa apenas estabilização (~100 °C) e não deve exceder ~120 °C.
+> - **Maraging 300 e ADI**: maraging usa solubilização ~815–845 °C + envelhecimento
+>   480–510 °C (não é têmpera/revenido de aço-carbono); ADI exige austêmpera em banho
+>   de sal externo ao forno resistivo e **não** tem perfil neste catálogo.
 
 Veja também: [Recursos](recursos.md) · [Uso](uso.md) · [Referências](referencias.md) · [Segurança](seguranca.md).

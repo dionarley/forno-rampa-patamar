@@ -96,14 +96,14 @@ class SignalBenchDialog(QDialog):
             "sinalização física deve ser testada na bancada com o hardware conectado."
         )
         intro.setWordWrap(True)
-        intro.setStyleSheet("color: #475569; font-size: 11px;")
+        intro.setStyleSheet("color: #8ea1b5; font-size: 11px;")
         intro.setToolTip(ALERT_STANDARDS_PT)
         layout.addWidget(intro)
 
         self.hardware_label = QLabel("")
         self.hardware_label.setWordWrap(True)
         self.hardware_label.setStyleSheet(
-            "background-color: #f8fafc; color: #334155; border: 1px solid #dbe3ec; "
+            "background-color: #0b121b; color: #c4d2e0; border: 1px solid #2a3c50; "
             "border-radius: 8px; padding: 6px 8px; font-size: 11px;"
         )
         layout.addWidget(self.hardware_label)
@@ -175,7 +175,7 @@ class SignalBenchDialog(QDialog):
         self.physical_status_label.setWordWrap(True)
         self.physical_status_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.sequence_status_label = QLabel("Sequência: parada")
-        self.sequence_status_label.setStyleSheet("color: #64748b; font-size: 11px;")
+        self.sequence_status_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
         status_layout.addWidget(self.beep_status_label)
         status_layout.addWidget(self.physical_status_label)
         status_layout.addWidget(self.sequence_status_label)
@@ -221,22 +221,22 @@ class SignalBenchDialog(QDialog):
         connected = bool(getattr(self._window, "_connected", False))
         if supported and connected:
             text = "Saída física: hardware conectado com sinalização — comandos serão enviados ao driver."
-            color = "#2b8a3e"
+            color = "#51cf66"
         elif connected:
             text = (
                 "Saída física: hardware conectado sem saída de sinalização configurada — "
                 "comandos ficam em modo simulado (use um perfil MCU com comando 'signal')."
             )
-            color = "#e8590c"
+            color = "#ffb74d"
         else:
             text = (
                 "Saída física: sem hardware conectado — modo simulado; os estados de "
                 "buzzer/baliza são registrados no log para conferir a lógica e a montagem."
             )
-            color = "#64748b"
+            color = "#8ea1b5"
         self.hardware_label.setText(text)
         self.hardware_label.setStyleSheet(
-            "background-color: #f8fafc; border: 1px solid #dbe3ec; border-radius: 8px; "
+            "background-color: #0b121b; border: 1px solid #2a3c50; border-radius: 3px; "
             f"padding: 6px 8px; font-size: 11px; color: {color};"
         )
 
@@ -244,16 +244,16 @@ class SignalBenchDialog(QDialog):
         self.physical_status_label.setText(
             "Sinalizadores físicos: desligados (LEDs apagados, buzzer off, baliza apagada)"
         )
-        self.physical_status_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.physical_status_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         self.beep_status_label.setText("Beep PC: inativo")
-        self.beep_status_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.beep_status_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         self.led_panel.set_command(None, sent=False, detail="")
 
     def _set_sequence_label(self, text: str, tone: str = "idle") -> None:
-        colors = {"idle": "#64748b", "run": "#1971c2", "done": "#2b8a3e", "error": "#c92a2a"}
+        colors = {"idle": "#8ea1b5", "run": "#4da3ff", "done": "#51cf66", "error": "#ff6b6b"}
         self.sequence_status_label.setText(text)
         self.sequence_status_label.setStyleSheet(
-            f"color: {colors.get(tone, '#64748b')}; font-size: 11px;"
+            f"color: {colors.get(tone, '#8ea1b5')}; font-size: 11px;"
         )
 
     # ---- ações ----------------------------------------------------------------
@@ -323,7 +323,7 @@ class SignalBenchDialog(QDialog):
             f"{prefix}: silenciar buzzer ({label}); LED e baliza permanecem acesos se perigo/aviso."
         )
         self.beep_status_label.setText(f"Beep PC: silenciado ({label})")
-        self.beep_status_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.beep_status_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
 
     # ---- sequência automática -------------------------------------------------
     @property
@@ -371,9 +371,9 @@ class SignalBenchDialog(QDialog):
     @Slot(str)
     def _on_audio_started(self, key: str) -> None:
         self.beep_status_label.setText(f"Beep PC ativo — {self._pattern_text(key)}")
-        colors = {"danger": "#c92a2a", "warning": "#e67700", "notice": "#2b8a3e"}
+        colors = {"danger": "#ff6b6b", "warning": "#ffb74d", "notice": "#51cf66"}
         self.beep_status_label.setStyleSheet(
-            f"color: {colors.get(key, '#495057')}; font-size: 11px; font-weight: 700;"
+            f"color: {colors.get(key, '#a9bccf')}; font-size: 11px; font-weight: 700;"
         )
 
     @Slot(str, bool)
@@ -381,7 +381,7 @@ class SignalBenchDialog(QDialog):
         label = PATTERNS[key].label_pt if key in PATTERNS else key
         suffix = "silenciado pelo operador" if acknowledged else "concluído"
         self.beep_status_label.setText(f"Beep PC: {label} — {suffix}")
-        self.beep_status_label.setStyleSheet("color: #495057; font-size: 11px;")
+        self.beep_status_label.setStyleSheet("color: #a9bccf; font-size: 11px;")
         if acknowledged:
             self._bench_audio_active = False
 
@@ -395,15 +395,15 @@ class SignalBenchDialog(QDialog):
             return
         if command.active:
             colors = {
-                "danger": "#c92a2a",
-                "warning": "#e67700",
-                "hold": "#e67700",
-                "notice": "#2b8a3e",
-                "run": "#2b8a3e",
+                "danger": "#ff6b6b",
+                "warning": "#ffb74d",
+                "hold": "#ffb74d",
+                "notice": "#51cf66",
+                "run": "#51cf66",
             }
-            color = colors.get(command.mode, "#495057")
+            color = colors.get(command.mode, "#a9bccf")
         else:
-            color = "#495057"
+            color = "#a9bccf"
         suffix = "enviado ao hardware" if sent else detail
         self.physical_status_label.setText(
             f"Sinalizadores físicos: {command.label_pt()} — {suffix}"

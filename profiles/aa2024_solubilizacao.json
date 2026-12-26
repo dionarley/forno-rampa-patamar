@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "name": "AA 2024 — Solubilização",
-  "description": "Solubilização de alumínio AA 2024 (Al-Cu-Mg): 200 °C/h até 493 °C, patamar de 120 min. ATENÇÃO: não exceder ~500 °C; retirar a peça imediatamente ao fim do patamar e resfriar em água à temperatura ambiente. Pode ficar em envelhecimento natural (T4, ~96 h em temperatura ambiente) ou receber envelhecimento artificial (perfil AA 2024 — Envelhecimento T6).",
+  "description": "Solubilização de alumínio AA 2024 (Al-Cu-Mg): 200 °C/h até 493 °C, patamar de 120 min. Faixa típica ~493–495 °C (início de fusão ~502 °C); confirmar produto e espessura em AMS 2770R/B918. ATENÇÃO: não exceder a faixa de solubilização; retirar a peça imediatamente ao fim do patamar e resfriar em água fria. Pode ficar em envelhecimento natural (T4, ~96 h em temperatura ambiente) ou receber envelhecimento artificial (perfil AA 2024 — Envelhecimento T6).",
   "material": "AA 2024",
-  "max_temp_c": 600.0,
+  "max_temp_c": 505.0,
   "segments": [
     {
       "name": "Aquecimento e patamar de solubilização",

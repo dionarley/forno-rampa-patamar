@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "FCD 450 (ferro fundido nodular) — Alívio de tensões (540 °C)",
+  "description": "Alívio de tensões de ferro fundido nodular FCD 450 (ASTM A536 65-45-12 / GGG-45 / ABNT NBR 6916, não ligado): 80 °C/h até 540 °C, patamar de 120 min e resfriamento lento controlado a 50 °C/h até 200 °C. Faixa típica para nodular não ligado 510–565 °C; ferros ligados podem exigir 565–650 °C (ASM Handbook Vol. 4D / ASM Specialty Handbook: Cast Irons; Heat Treater's Guide: Irons and Steels). Confirmar composição, seção e certificado.",
+  "material": "FCD450",
+  "max_temp_c": 600.0,
+  "cooling_medium": "forno",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de alívio de tensões",
+      "target_c": 540.0,
+      "ramp_rate_c_h": 80.0,
+      "soak_min": 120.0,
+      "controlled_cooling": true,
+      "cooling_rate_c_h": 50.0,
+      "cooling_end_c": 200.0
+    }
+  ]
+}

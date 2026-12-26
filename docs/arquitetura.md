@@ -37,7 +37,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 |---|---|
 | `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais e a classificação das ligas por aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) usada para agrupar combo e atalhos da UI. |
 | `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()`, `max_target_c` (maior `target_c` dos segmentos, usado na compatibilidade) e metadados opcionais do catálogo/processo (`taxonomy_path`, `catalog_version`, `data_source_ref`, `cooling_medium`, `atmosphere`, `soak_rule_min_per_mm`) só serializados quando presentes. |
-| `catalog.py` | Catálogo aberto local/versionado (`data/alloys_open/catalog.json`, schema `1`, versão `2026.12-open.2`, 35 ligas, 74 entradas, 12 processos e 10 finalidades): `OpenCatalog`, `load_catalog()`, `default_catalog()`, proveniência explícita por liga (`source_name`, `standard_ref`, `license`, densidade nominal, faixa térmica típica, notas, `is_indicative`, `requires_user_validation`, avisos), resolução normalizada de IDs/aliases, `data_source_ref`, validação sem rede (`validate_catalog_data()`/`validate_catalog_dataset()`) e helpers de agrupamento. Todo o dataset é indicativo. |
+| `catalog.py` | Catálogo aberto local/versionado (`data/alloys_open/catalog.json`, schema `1`, versão `2026.12-open.7`, 107 ligas — 65 delas sem perfil próprio, 88 entradas, 15 processos e 10 finalidades): `OpenCatalog`, `load_catalog()`, `default_catalog()`, proveniência explícita por liga (`source_name`, `standard_ref`, `license`, densidade nominal, faixa térmica típica, notas, `is_indicative`, `requires_user_validation`, avisos), resolução normalizada de IDs/aliases, `data_source_ref`, validação sem rede (`validate_catalog_data()`/`validate_catalog_dataset()`) e helpers de agrupamento. Todo o dataset é indicativo. |
 | `taxonomy.py` | `PieceState`, `Compatibility`, `check_compatibility()` (sinaliza `t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga` usando `max_target_c`, `revenido_fragilizacao` em revenido 250–350 °C no processo `tempera_revenimento`, `secao_exige_oleo`, `massa_fora_faixas_ganhos`, `massa_distante_referencia` sem bloquear), `build_taxonomy_tree()` (Processo → Finalidade → Liga/Perfil; ramos sem perfis omitidos; personalizados em `Outros / não classificados`) e `guided_options()` para as quatro etapas do seletor. |
 | `signaling.py` | Lógica pura de sinalização física: `SignalCommand(mode, buzzer, beacon)` com LEDs derivados por prioridade (`led_red`/`led_amber`/`led_green`, `bitmask()` para o registro Modbus, `to_wire()` para o comando JSON `signal`), `signal_for_alert()`, `silence_signal()` (mantém LED + baliza em perigo/aviso, desliga só o buzzer), modos silenciosos `run` (verde em `RAMP`/`SOAK`/`COOL`/`DONE` mantido) e `hold` (laranja em `HOLD` sem alarme) e `automatic_signal_for_sample()` (`FAULT:*` → danger, `GUARD:*` → warning, `DONE` com `profile_complete` → notice, execução normal → run). Sem Qt, relógio ou hardware. |
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque (regra `soak_min_per_in` ou, se `soak_min_per_mm > 0`, prioridade `soak_min_per_mm × espessura_mm`), tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e metadados do perfil e recalcula `soak_duration_s` ao escalonar. |
@@ -158,31 +158,36 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
   agenda `check_interrupted_session()`.
-- `main_window.py`: painel esquerdo enxuto (~300–380 px) com **Conexão** compacta
-  (`conn_status_label`, `connect_btn` e `open_config_btn`), perfil selecionado
-  (`profile_combo`), bloco **Execução** e o cartão **Próximo passo / contexto**
-  (`context_label` + ação única: configurar conexão, abrir pré-voo, ver telemetria,
-  ajustar override, abrir documentos ou revisar preparação). A área principal é um
-  **viewport** (`QStackedWidget`) com barra de abas: **Visão geral** (padrão),
-  **Telemetria** (habilitada apenas quando há contexto operacional: backend conectado,
-  estado ativo/falha ou dados no gráfico), **Editor de perfis** (apenas em
-  `IDLE`/`DONE`) e **Configuração** (sempre acessível). A Visão geral contém o pré-voo
-  de cementação contextual (visível apenas para perfis de cementação), os cartões do
-  material selecionado (liga, aplicação, densidade nominal/em uso e perfis) e do
-  processo (etapas, descrição/norma), a seção **Perfil e preparação** (rádios **Todos**
-  / **Por material** / **Material + peça** que filtram o combo pelo material e, no
-  último modo, priorizam perfis adequados à geometria/tamanho e ativam o
-  escalonamento; recarregar e editar no editor), o **preview geral do ciclo**
-  (`PreviewPlot`, curva teórica do perfil escalonado), a seção de peça com combo de liga
-  editável e atalhos dinâmicos agrupados por aplicação (recolhidos em subseção),
-  campos básicos de geometria/densidade/massa, **Parâmetros avançados** recolhidos com
-  paredes/volume/patamares, subgrupo CAD (importar/remover ou cancelar, arquivo,
-  indicador de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão
-  2D, fator de forma e corpo STEP, preview), o resumo da peça e a seção recolhida
-  **Documentos do ciclo (opcional)** com formato HTML/Markdown e geração sob demanda
-  da ficha de processo e do relatório de rampas (diálogos de salvar/selecionar CSV;
-  erros e cancelamentos aparecem no rótulo de status/barra de status, sem modal e sem
-  gravar). A página **Telemetria** exibe os 8 campos + `FurnacePlot` e o rótulo com o
+- `main_window.py`: painel esquerdo enxuto (~300–380 px) com cartão compacto de
+  **Conexão** (`conn_status_label` e `connect_btn`; não há botão dedicado de
+  configuração na lateral), perfil selecionado (`profile_combo`), bloco **Execução**
+  com botões contextuais em `_refresh_controls` (em `IDLE`, **Iniciar**; em ciclo ativo,
+  Pausar/Retomar, Avançar segmento, Concluir ciclo e Abortar; em `FAULT`, **Resetar
+  falha**) e uma nota contextual discreta (`context_label` + ação única: configurar
+  conexão, abrir pré-voo, ver telemetria, ajustar override, abrir documentos ou revisar
+  preparação). A área principal é um **viewport** (`QStackedWidget`) com barra de
+  abas: **Visão geral** (padrão), **Telemetria** (habilitada apenas quando há contexto
+  operacional: backend conectado, estado ativo/falha ou dados no gráfico), **Editor de
+  perfis** (apenas em `IDLE`/`DONE`) e **Configuração** (sempre acessível). A Visão
+  geral contém o pré-voo de cementação contextual (visível apenas para perfis de
+  cementação), os cartões do material selecionado (liga, aplicação, densidade
+  nominal/em uso, perfis, badge compacto de proveniência e avisos de segurança com
+  detalhes em tooltip) e do processo (etapas e descrição/norma recolhida), o
+  **preview da curva do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado),
+  o bloco **Peça e escalonamento** com resumo integrado (massa/seção), combo de liga
+  editável, geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
+  de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão 2D,
+  fator de forma e corpo STEP, preview) e **Parâmetros avançados** recolhidos com
+  paredes, volume, densidade, massa e patamares, além das seções recolhidas por
+  padrão **Escolher perfil e preparação** (rádios **Todos** / **Por material** /
+  **Material + peça** que filtram o combo pelo material e, no último modo, priorizam
+  perfis adequados à geometria/tamanho e ativam o escalonamento; recarregar, editar no
+  editor e seletor guiado), **Catálogo em árvore** e **Documentos do ciclo (opcional)**
+  com formato HTML/Markdown e geração sob demanda da ficha de processo e do relatório
+  de rampas (diálogos de salvar/selecionar CSV; erros e cancelamentos aparecem no
+  rótulo de status/barra de status, sem modal e sem gravar). A página **Telemetria**
+  exibe os 8 campos em estilo de instrumento (`telemCaption`/`telemValue`, valores
+  monoespaçados com cores PV/SP/Duty/erro/estado) + `FurnacePlot` e o rótulo com o
   caminho do log CSV ativo e o status de espaço em disco (alerta destacado quando
   livre < 200 MB ou < 2× o CSV estimado do ciclo). A aba **Configuração** reúne os
   grupos colapsáveis **Conexão / hardware** (incluindo testar comunicação, testar beep
@@ -214,10 +219,12 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 - `collapsible.py`: `CollapsibleSection` — cabeçalho clicável que recolhe/expande o
   conteúdo e persiste o estado em `QSettings` (`sections/<chave>`); usado nos grupos do
   painel esquerdo, nas seções à direita (Visão geral e Configuração) e no subgrupo CAD.
-- `theme.py`: paleta e QSS global (`apply_theme`), incluindo cartões, campos, setas
-  SVG próprias de combo/spin, tabelas, barras de rolagem e variantes de botão
-  (`primary`, `start`, `danger`, `danger-soft`); `app.py` e `MainWindow` aplicam o tema
-  de forma idempotente.
+- `theme.py`: paleta e QSS global de **IHM industrial escura** (`apply_theme`),
+  incluindo cartões com moldura aço, campos/tabelas escuros, setas SVG próprias de
+  combo/spin, indicadores de checkbox/rádio em SVG, barras de rolagem, estilos de
+  leitura (`hmiTitle`, `telemCaption`, `telemValue`) e variantes de botão (`primary`,
+  `start`, `danger`, `danger-soft`, `subtle`, `link`); `app.py` e `MainWindow` aplicam
+  o tema de forma idempotente.
 - `audio_alerts.py`: padrões de beep por prioridade (`danger`/`warning`/`notice`,
   `AlertPattern`, `validate_pattern`, `generate_tone_wav`) e `AudioAlertPlayer(QObject)`
   não bloqueante com `QTimer`, fila temporal de pulsos, reconhecimento (`acknowledge`),
@@ -530,7 +537,7 @@ geometria); a UI exibe o aviso para confirmar por metalografia/amostra de teste.
 Integração em subpassos de ≤ 0,5 s. Em ordem 1 há uma única massa (`c_j_per_k`,
 `h_w_per_k`). O simulador permite injetar falhas (`sensor_fault = "open"|"short"|"comm"`,
 `frozen = True`, `heater_stuck_on = True`) para validar a supervisão de segurança
-e o comportamento da UI. O modelo é uma aproximação didática — não substitui ensaios
+e o comportamento da UI. O modelo é uma aproximação simplificada — não substitui ensaios
 térmicos no forno real (identificação de planta em bancada é recomendada).
 
 

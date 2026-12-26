@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "AISI M2 (HSS) — Revenido (550 °C, repetir 2–3×)",
+  "description": "Revenido de aço rápido AISI M2 temperado: 150 °C/h até 550 °C, patamar de 120 min e resfriamento ao ar até 60 °C; repetir o ciclo 2–3 vezes, resfriando até a temperatura ambiente entre os ciclos. Faixa típica 540–560 °C por cerca de 2 h, em revenido duplo ou triplo (ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels). Não usar patamares de revenido em 250–350 °C.",
+  "material": "AISI_M2",
+  "max_temp_c": 600.0,
+  "cooling_medium": "ar",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de revenido",
+      "target_c": 550.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 120.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

@@ -116,57 +116,66 @@ Voltar ao [README](../README.md).
     diretório + `fsync` + `os.replace`). CSV ausente/vazio/Sem as 8 colunas ou sem
     amostras válidas (ex.: `elapsed_s` `nan`) mostra erro claro no rótulo de status e
     na barra de status, **sem diálogo modal e sem gravar arquivo**.
-- **Lateral enxuta + painel direito em abas**: o painel esquerdo (~300–380 px) mantém
-  sempre visíveis apenas a **Conexão** compacta (status, **Conectar/Desconectar** e
-  **Configurar**), o seletor de perfil e o bloco **Execução** (Iniciar, Pausar/Retomar,
-  Avançar segmento, Concluir ciclo, Abortar e Resetar falha), além de um cartão
-  **Próximo passo / contexto** que muda conforme o estado (desconectado, pré-voo de
-  cementação pendente/completo, override manual, ciclo ativo, `DONE` ou `FAULT`) com
-  uma ação única. O hardware detalhado, teste de comunicação, teste de beep e
-  sinalizadores físicos, PID/SSR, override manual e log/recuperação ficam na aba
-  **Configuração**, sempre acessível. A área principal é um **viewport** com abas:
-  **Visão geral** (padrão), **Telemetria** (contextual, só aparece com backend
-  conectado, ciclo ativo/falha ou histórico), **Editor de perfis** (habilitado apenas
-  em `IDLE`/`DONE`) e **Configuração**. A Visão geral traz o pré-voo de cementação
-  (visível apenas quando o perfil selecionado é de cementação), os cartões de material
-  e processo selecionados, a seção **Perfil e preparação** (método de seleção, recarregar
-  e editar no editor), o **preview geral da curva do ciclo**, a seção **Peça: geometria,
-  massa e escalonamento** (campos básicos à vista; atalhos de ligas, opções CAD e
-  parâmetros avançados recolhidos por padrão) e os documentos opcionais do ciclo. Ao
-  iniciar ou retomar um ciclo a UI vai automaticamente para **Telemetria**, sem forçar
-  troca de aba em `DONE`/`FAULT`; a Telemetria também exibe o caminho do **log CSV
-  ativo** e o status de espaço em disco (com alerta destacado se livre < 200 MB ou
-  < 2× o CSV estimado). As seções colapsáveis lembram o estado expandido/recolhido em
-  `QSettings`. O tema visual (`ui/theme.py`) unifica cartões, campos, setas de
-  combo/spin, tabelas e gráficos em toda a aplicação.
+- **Lateral enxuta + painel direito em abas (IHM industrial)**: o painel esquerdo
+  (~300–380 px) mantém sempre visíveis apenas o cartão compacto de **Conexão** (status
+  e **Conectar/Desconectar**), o seletor de perfil e o bloco **Execução**, cujos
+  botões mudam conforme o estado (em `IDLE`, **Iniciar**; em ciclo ativo,
+  Pausar/Retomar, Avançar segmento, Concluir ciclo e Abortar; em `FAULT`, **Resetar
+  falha**), além de uma nota contextual discreta com uma ação única que muda conforme
+  o estado (desconectado, pré-voo de cementação pendente/completo, override manual,
+  ciclo ativo, `DONE` ou `FAULT`). O hardware detalhado, teste de comunicação, teste
+  de beep e sinalizadores físicos, PID/SSR, override manual e log/recuperação ficam na
+  aba **Configuração**, sempre acessível pela barra de abas. A área principal é um
+  **viewport** com abas: **Visão geral** (padrão), **Telemetria** (contextual, só
+  aparece com backend conectado, ciclo ativo/falha ou histórico), **Editor de perfis**
+  (habilitado apenas em `IDLE`/`DONE`) e **Configuração**. A Visão geral traz o
+  pré-voo de cementação (visível apenas quando o perfil selecionado é de cementação),
+  os cartões **Material** e **Processo** (descrição longa recolhida), o **preview da
+  curva do ciclo** logo em seguida, o bloco **Peça e escalonamento** (campos básicos à
+  vista, CAD integrado; atalhos de ligas, opções CAD e parâmetros avançados, incluindo
+  densidade/massa, recolhidos por padrão) e as seções recolhidas **Escolher perfil e
+  preparação** (método de seleção, recarregar/editar e seletor guiado), **Catálogo em
+  árvore** e **Documentos do ciclo**. Ao iniciar ou retomar um ciclo a UI vai
+  automaticamente para **Telemetria**, sem forçar troca de aba em `DONE`/`FAULT`; a
+  Telemetria exibe leituras em estilo de instrumento (valores monoespaçados com PV/SP/
+  Duty/erro coloridos) e o caminho do **log CSV ativo** com o status de espaço em
+  disco (alerta destacado se livre < 200 MB ou < 2× o CSV estimado). As seções
+  colapsáveis lembram o estado expandido/recolhido em `QSettings`. O tema visual
+  (`ui/theme.py`) usa **IHM industrial escura** (fundo grafite, painéis com moldura
+  aço, botões biselados, variantes `primary`/`start`/`danger`/`danger-soft`/`subtle`/
+  `link`, campos e tabelas escuros, checkboxes/rádios próprios, setas SVG e gráficos
+  QPainter coerentes) em toda a aplicação.
 - **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
   com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
   **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100,
-  SAE 8620/8640 e 16MnCr5), aços ferramenta (AISI D2/H13/O1), aeronáutica — alumínio
+  SAE 8620/8640 e 16MnCr5), aços ferramenta (AISI D2/H13/O1 e aço rápido M2),
+  aços especiais (Maraging 300), ferros fundidos (FC 250 e FCD 450), aeronáutica — alumínio
   (AA 2024/6061/7075), alumínio geral/extrusão (AA 6063), aços PH e 300M
   (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V), cobre-
-  berílio (C17200) e naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205,
-  superduplex 2507, 316L, HY-80, HY-100, Monel 400 e Monel K-500); ligas
-  personalizadas ficam em **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
+  berílio (C17200), naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205,
+  superduplex 2507, 316L, HY-80, HY-100, Monel 400 e Monel K-500), magnésio
+  (AZ31B/AZ91D) e zinco (Zamak 3); ligas personalizadas ficam em
+  **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
   desabilitados/não selecionáveis, e os mesmos grupos aparecem como títulos no painel
   de atalhos. Ao escolher uma liga conhecida, a densidade nominal é sugerida
   automaticamente e continua editável.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
-- **Seleção de perfil por rádio**: na seção **Perfil e preparação** (Visão geral), escolha o método
+- **Seleção de perfil por rádio**: na seção recolhível **Escolher perfil e preparação** (Visão geral), escolha o método
   **Todos** (catálogo completo), **Por material** (filtra pela liga da seção de peça) ou
   **Material + peça** (filtra pela liga, prioriza perfis com `workpiece`/escalonamento
   compatíveis com a geometria/tamanho informados e ativa o escalonamento pela peça ao
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
   referência/escalonamento.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
-  (`schema_version = 1`, `catalog_version = 2026.12-open.2`) reúne 35 ligas, 74
-  entradas de perfil, 12 processos e 10 finalidades com proveniência explícita por
+  (`schema_version = 1`, `catalog_version = 2026.12-open.7`) reúne 107 ligas (65
+  delas apenas como referência, sem perfil próprio), 88 entradas de perfil, 15
+  processos e 10 finalidades com proveniência explícita por
   liga e/ou fonte (`source_name`, `standard_ref`, `license`,
   `nominal_density_kg_m3`, `typical_temp_range_c`, `notes`, `is_indicative`,
-  `requires_user_validation`, `safety_warnings`), incluindo a fonte
-  `fontes-metalurgia-aberta`. Todo o dataset é marcado como **indicativo** e requer
+  `requires_user_validation`, `safety_warnings`), incluindo as fontes
+  `livros-normas-metalurgia` e `aluminio-normas-oficiais` (livros, handbooks e normas). Todo o dataset é marcado como **indicativo** e requer
   validação do usuário em norma/certificado; não há acesso à rede em runtime.
   Perfis podem declarar metadados opcionais de processo (`cooling_medium`,
   `atmosphere`, `soak_rule_min_per_mm`), somente serializados quando presentes e
@@ -176,7 +185,8 @@ Voltar ao [README](../README.md).
   `data_source_ref = data/alloys_open/catalog.json#<entry_id>`; `core/taxonomy.py`
   deriva a árvore de três níveis (`Processo/Tratamento → Finalidade/Aplicação →
   Liga/Perfil`) e as opções encadeadas do seletor guiado (`Finalidade → Processo →
-  Liga → Perfil recomendado`), ocultando ramos sem perfis (ex.: austêmpera), mantendo
+  Liga → Perfil recomendado`), ocultando ramos sem perfis (ex.: austêmpera,
+  homogeneização, indução/chama e criogenia), mantendo
   perfis personalizados em **Outros / não classificados**. Na **Visão geral**, o
   seletor guiado e a seção recolhível **Catálogo em árvore** permitem busca textual
   nos três níveis, duplo clique para carregar, atalhos de contexto (carregar, aplicar
@@ -195,7 +205,7 @@ Voltar ao [README](../README.md).
   `resfriamento_controlado`, taxa e temperatura final de resfriamento), com validação,
   prévia da curva teórica, importação/exportação JSON e repositório em `profiles/`.
   Abre pelo botão **Editor de perfis** no viewport (ou **Editar no editor** na seção
-  Perfil e preparação da Visão geral), habilitado apenas em `IDLE`/`DONE`; em ciclo
+  Escolher perfil e preparação da Visão geral), habilitado apenas em `IDLE`/`DONE`; em ciclo
   ativo o viewport volta ao contexto operacional.
 - **Telemetria ao vivo sob demanda**: o botão **Telemetria** só aparece quando há
   contexto operacional (backend conectado, ciclo ativo/falha ou dados no histórico) e

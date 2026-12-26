@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "FCD 450 (ferro fundido nodular) — Recozimento ferritizante (710 °C)",
+  "description": "Recozimento ferritizante de ferro fundido nodular FCD 450: 80 °C/h até 710 °C, patamar de 120 min e resfriamento lento controlado a 50 °C/h até 200 °C. Faixa típica 705–720 °C, com tempo proporcional à seção (ASM Handbook Vol. 4D / ASM Specialty Handbook: Cast Irons; Heat Treater's Guide: Irons and Steels). Nodulares com carbonetos podem exigir etapa prévia em 900–925 °C seguida de 700 °C; confirmar a microestrutura e a norma ASTM A536.",
+  "material": "FCD450",
+  "max_temp_c": 760.0,
+  "cooling_medium": "forno",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de recozimento",
+      "target_c": 710.0,
+      "ramp_rate_c_h": 80.0,
+      "soak_min": 120.0,
+      "controlled_cooling": true,
+      "cooling_rate_c_h": 50.0,
+      "cooling_end_c": 200.0
+    }
+  ]
+}

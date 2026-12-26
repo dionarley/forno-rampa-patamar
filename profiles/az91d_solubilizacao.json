@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "AZ91D (magnésio) — Solubilização T4 (413 °C)",
+  "description": "Solubilização de magnésio fundido AZ91D (UNS M11916; ASTM B93/B94): 100 °C/h até 413 °C, patamar de 960 min (16 h) e resfriamento ao ar até 60 °C. Faixa típica de solução 385–430 °C por 16–24 h, conforme o produto e o fabricante (ASM Handbook Vol. 4E; Heat Treater's Guide: Nonferrous Alloys; ASM Specialty Handbook: Magnesium and Magnesium Alloys); o valor de 413 °C é indicativo para fundidos. ATENÇÃO: peças fundidas sob pressão podem apresentar porosidade e empolar/trincar no tratamento térmico; magnésio é inflamável e exige atmosfera protetora/inerte validada. Confirmar procedimento e norma ASTM B94.",
+  "material": "AZ91D",
+  "max_temp_c": 430.0,
+  "cooling_medium": "ar",
+  "atmosphere": "protetora",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de solubilização",
+      "target_c": 413.0,
+      "ramp_rate_c_h": 100.0,
+      "soak_min": 960.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "name": "Maraging 300 (18Ni) — Solubilização (815 °C)",
+  "description": "Solubilização de aço maraging 300 (18Ni, ~300 ksi): 150 °C/h até 815 °C, patamar de 60 min e resfriamento ao ar até 60 °C. Faixa típica 815–845 °C por cerca de 1 h, seguida de envelhecimento a 480–510 °C por 3–6 h (ASM Handbook Vol. 4A/4D; Heat Treater's Guide: Irons and Steels; AMS 6514/6515). Use atmosfera protetora ou vácuo em peças acabadas e confirme tempo pela seção e certificado do material.",
+  "material": "Maraging_300",
+  "max_temp_c": 850.0,
+  "cooling_medium": "ar",
+  "atmosphere": "ar",
+  "segments": [
+    {
+      "name": "Aquecimento e patamar de solubilização",
+      "target_c": 815.0,
+      "ramp_rate_c_h": 150.0,
+      "soak_min": 60.0,
+      "controlled_cooling": false,
+      "cooling_rate_c_h": 120.0,
+      "cooling_end_c": 60.0
+    }
+  ]
+}
