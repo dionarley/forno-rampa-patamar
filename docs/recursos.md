@@ -172,7 +172,25 @@ Voltar ao [README](../README.md).
   **Material + peça** (filtra pela liga, prioriza perfis com `workpiece`/escalonamento
   compatíveis com a geometria/tamanho informados e ativa o escalonamento pela peça ao
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
-  referência/escalonamento.
+  referência/escalonamento. O combo traz no topo a seção **— ★ Favoritos —** (cabeçalho
+  não selecionável) e, quando há favoritos, **— Demais perfis —**; perfis ocultos ficam
+  fora do combo, do seletor guiado e da árvore. Se o perfil atual for ocultado, a
+  seleção passa ao primeiro visível; se todos estiverem ocultos, o combo informa
+  **Nenhum perfil visível** e o seletor/árvore exibem **Gerenciar perfis…**.
+- **Gerenciar perfis, favoritos e visibilidade**: botão **Gerenciar perfis…** (lateral,
+  Visão geral e estado vazio do seletor/árvore; habilitado só em `IDLE`/`DONE`) abre
+  uma janela com busca, filtros **Todos / Visíveis / Ocultos / Favoritos**, árvore
+  `Família → Aplicação → Perfil` (colunas Perfil, Material, Origem e ★ Favorito) e
+  caixas de seleção por perfil. Desmarcar **apenas oculta** das três superfícies
+  principais (combo, seletor guiado e árvore; ramos vazios são podados e contagens
+  recalculadas); arquivos em `profiles/` e `catalog.json` permanecem intactos e não há
+  botão de exclusão. Favorito implica visível (favoritar reexibe; ocultar remove a
+  estrela); **Marcar todos**, **Desmarcar todos** e **Restaurar padrão** atuam sobre o
+  filtro/busca atual ou sobre tudo, e **Aplicar** grava as preferências em
+  `data_dir()/profile_list.json` (fora do repositório; JSON ausente/corrompido volta ao
+  padrão). Chaves desconhecidas não removem arquivos. O editor continua carregando
+  perfis ocultos; perfis salvos pelo editor ficam visíveis, e um perfil novo entra sem
+  favorito.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
   (`schema_version = 1`, `catalog_version = 2026.12-open.8`) reúne 109 materiais
   classificados por família ampla `material_family` (`ferrous`, `nonferrous` ou
@@ -217,6 +235,16 @@ Voltar ao [README](../README.md).
   `taxa_rampa_c_h`, `patamar_min`, atraso de patamar, ajuste `fixed`/`geometry`,
   `resfriamento_controlado`, taxa e temperatura final de resfriamento), com validação,
   prévia da curva teórica, importação/exportação JSON e repositório em `profiles/`.
+  É **ciente do catálogo aberto**: o campo **Material** vira combo editável com os 109
+  materiais agrupados por família/aplicação (aceita nome personalizado), mostra o bloco
+  de metadados/proveniência/avisos do material e lista os **Perfis existentes** para o
+  material (incluindo ocultos) com **Carregar perfil existente** e **Criar novo perfil
+  para este material**. O novo perfil abre em branco (sem segmentos, sem temperatura
+  máxima preenchida e sem valores 500/300/30 em linhas novas), mantendo apenas a
+  identidade do material; vidros recebem aviso explícito de que o catálogo não define
+  perfil nem sugere temperaturas/taxas. Salvar registra o arquivo local (visível e sem
+  favorito para chave nova; chave existente volta a ficar visível preservando favorito)
+  sem alterar `catalog.json`.
   Abre pelo botão **Editor de perfis** no viewport (ou **Editar no editor** na seção
   Escolher perfil e preparação da Visão geral), habilitado apenas em `IDLE`/`DONE`; em ciclo
   ativo o viewport volta ao contexto operacional.

@@ -45,9 +45,15 @@ class UiSmokeTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         from PySide6.QtCore import QSettings
 
-        # Não grava as preferências de layout no config do usuário.
         cls._settings_dir = tempfile.TemporaryDirectory()
-        QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, cls._settings_dir.name)
+        # Isola preferências (QSettings e ~/.local/share via XDG_DATA_HOME).
+        cls._old_xdg_data_home = os.environ.get("XDG_DATA_HOME")
+        os.environ["XDG_DATA_HOME"] = cls._settings_dir.name
+        QSettings.setPath(
+            QSettings.Format.NativeFormat,
+            QSettings.Scope.UserScope,
+            cls._settings_dir.name,
+        )
         cls.app = QApplication.instance() or QApplication([])
         from forno_app.ui.main_window import MainWindow
 
@@ -55,6 +61,10 @@ class UiSmokeTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
+        if cls._old_xdg_data_home is None:
+            os.environ.pop("XDG_DATA_HOME", None)
+        else:
+            os.environ["XDG_DATA_HOME"] = cls._old_xdg_data_home
         cls._settings_dir.cleanup()
 
     def setUp(self) -> None:

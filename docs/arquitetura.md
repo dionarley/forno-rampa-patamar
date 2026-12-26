@@ -151,6 +151,13 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   nada.
 - `profile_store.py`: repositório de perfis com escrita atômica (`tmp` + `fsync` +
   `os.replace`), importação/exportação; preserva os metadados opcionais do catálogo.
+- `profile_list.py`: `ProfileListPreferences` com `hidden` e `favorites` (deltas em
+  relação ao padrão, chave = nome do arquivo em `profiles/` ou `restored:<nome>`,
+  JSON com `schema_version` 1 em `data_dir()/profile_list.json`), `load/save` atômico
+  (`tmp` + `fsync` + `os.replace`), `set_visible`/`set_favorite` com as invariantes
+  (favorito implica visível; ocultar remove favorito), `reset_defaults` e `copy`.
+  Arquivo ausente/corrompido/versão desconhecida volta ao padrão; chaves
+  desconhecidas são preservadas sem apagar arquivos.
 - `state_store.py`: snapshot atômico da sessão e `load_interrupted()` (snapshot com
   estado ativo e perfil presente).
 
@@ -183,7 +190,8 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   padrão **Escolher perfil e preparação** (rádios **Todos** / **Por material** /
   **Material + peça** que filtram o combo pelo material e, no último modo, priorizam
   perfis adequados à geometria/tamanho e ativam o escalonamento; recarregar, editar no
-  editor e seletor guiado), **Catálogo em árvore** e **Documentos do ciclo (opcional)**
+  editor, **Gerenciar perfis…**, **Criar novo perfil para o material** e seletor
+  guiado), **Catálogo em árvore** e **Documentos do ciclo (opcional)**
   com formato HTML/Markdown e geração sob demanda da ficha de processo e do relatório
   de rampas (diálogos de salvar/selecionar CSV; erros e cancelamentos aparecem no
   rótulo de status/barra de status, sem modal e sem gravar). A página **Telemetria**
@@ -197,7 +205,15 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   ciclo (`RAMP`/`SOAK`/`COOL`/`HOLD`) a UI troca automaticamente para a Telemetria,
   sem forçar troca de aba em `DONE`/`FAULT`; em ciclo ativo a aba **Editor de perfis**
   fica desabilitada e o viewport volta ao contexto operacional. O banner de falha
-  permanece acima do viewport em qualquer página. Em janelas estreitas a legenda do
+  permanece acima do viewport em qualquer página. A lista principal de perfis é
+  filtrada por `ProfileListPreferences` (ocultos fora do combo, seletor guiado, árvore,
+  mapa do catálogo e ativação por árvore/atalhos; favoritos no topo do combo em seção
+  própria; fallback para o primeiro visível quando o perfil atual é ocultado; combo
+  vazio informa **Nenhum perfil visível**). O editor recebe todos os perfis (inclusive
+  ocultos) via `_all_profile_map()`; ao salvar, `last_saved_path` identifica a chave
+  para manter/restaurar a visibilidade sem alterar `catalog.json`. Em ciclo ativo os
+  botões de gerenciamento/novo perfil também ficam desabilitados. Em janelas estreitas
+  a legenda do
   painel é ocultada e os cartões de material/processo empilham; ao remover o CAD, os
   campos manuais anteriores (snapshot) são restaurados; ligas conhecidas atualizam a
   densidade sugerida, sem sobrescrever valores explícitos do JSON.
@@ -213,7 +229,11 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   perfil os declara.
   Ambos consomem apenas `core/catalog.py`/`core/taxonomy.py` locais, sem rede, e são
   integrados à **Visão geral** de `main_window.py`; o cartão de material exibe
-  família, badge de origem/licença e avisos de segurança.
+  família, badge de origem/licença e avisos de segurança. Ambos aceitam
+  `exclude_profile_files`/`hidden_count` de `main_window.py` (preferências de
+  visibilidade): ramos sem perfis visíveis são podados, contagens/busca são
+  recalculadas e o estado vazio mostra **Gerenciar perfis…** (`manageProfilesRequested`)
+  e menção aos perfis ocultos.
 - `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread
   da UI; para 2D sem extrusão emite `inspected` (aguarda o campo de extrusão), senão
   `loaded` com `CadLoadResult` ou `failed` com a mensagem de erro.
@@ -257,7 +277,19 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   e todos os campos de processo/supervisão dos segmentos no roundtrip e na
   reordenação), `ProfilePreviewDialog` (mostra a curva já escalonada e diffs),
   `PreviewPlot` (reutilizado no diálogo e no preview geral do viewport; aceita perfil
-  opcional e segmentos ajustados).
+  opcional e segmentos ajustados). `set_catalog(catalog, profiles)` popula o combo
+  editável de materiais (109 materiais agrupados por família/aplicação, mantendo o
+  texto atual), metadados/proveniência/avisos e a lista de perfis existentes;
+  `new_profile_for_material(material)` abre o formulário em branco (0 segmentos, nome
+  vazio, `max_temp_spin` com texto especial `—`, linhas novas sem valores padrão) e
+  `last_saved_path` registra o arquivo salvo para `MainWindow` ajustar visibilidade.
+- `profile_manager.py`: `ProfileManagerEntry` e `ProfileManagerDialog` — janela
+  **Gerenciar perfis…** com busca, filtros Todos/Visíveis/Ocultos/Favoritos, árvore
+  Família → Aplicação → Perfil e colunas Perfil/Material/Origem/★ Favorito; checkbox
+  de visibilidade, estrela de favorito (invariantes via `ProfileListPreferences`),
+  botões Marcar todos/Desmarcar todos (sobre o filtro atual), Restaurar padrão,
+  Aplicar/Cancelar, resumo e aviso de que nada é excluído (sem botão de exclusão).
+  Trabalha sobre cópia (`preferences()`) até **Aplicar**.
 - `worker.py`: `EngineWorker(QThread)` com fila thread-safe, subpassos de simulação,
   retomada/checkpoint, leitura multiponto (`read_channels()`) e sinais `audioAlert`,
   `guardRaised`, `signalChanged(command, enviado, detalhe)` e

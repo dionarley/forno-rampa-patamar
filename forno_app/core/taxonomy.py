@@ -11,7 +11,7 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Collection, Iterable, Mapping
 
 from .catalog import (
     CatalogEntry,
@@ -340,6 +340,7 @@ def build_taxonomy_tree(
     selected_profile_file: str | None = None,
     selected_profile_name: str | None = None,
     include_empty: bool = True,
+    exclude_profile_files: Collection[str] | None = None,
 ) -> TaxonomyTree:
     """Monta a árvore de 3 níveis (Processo → Finalidade → Liga/Perfil).
 
@@ -348,7 +349,15 @@ def build_taxonomy_tree(
     Perfis carregados que não estão no catálogo aparecem em
     ``Outros / não classificados``; processos sem perfis no dataset aparecem
     com contagem 0 quando ``include_empty=True``.
+
+    ``exclude_profile_files`` remove da árvore os perfis ocultos na lista
+    principal (preferência de apresentação; os arquivos não são alterados).
     """
+    excluded = {
+        Path(str(name)).name
+        for name in (exclude_profile_files or ())
+        if str(name).strip()
+    }
     profile_pairs = _iter_profiles_with_names(profiles)
     profiles_by_file: dict[str, Profile] = {}
     profiles_by_name: dict[str, Profile] = {}
@@ -368,6 +377,8 @@ def build_taxonomy_tree(
     leaf_profile_ids_seen: set[str] = set()
 
     for entry in catalog.entries:
+        if Path(entry.profile_file).name in excluded:
+            continue
         profile = profiles_by_file.get(entry.profile_file)
         if profile is None:
             profile = profiles_by_name.get(normalize_key(entry.profile_name))
@@ -431,7 +442,7 @@ def build_taxonomy_tree(
 
     # Perfis carregados fora do catálogo continuam navegáveis (outros/não classificados).
     for filename, profile in profile_pairs:
-        if filename and filename in known_files:
+        if filename and (filename in known_files or filename in excluded):
             continue
         if filename and filename in leaf_file_seen:
             continue
@@ -589,27 +600,48 @@ def guided_options(
     purpose_id: str | None = None,
     process_id: str | None = None,
     material_id: str | None = None,
+    exclude_profile_files: Collection[str] | None = None,
 ) -> GuidedOptions:
-    """Opções encadeadas do wizard: Finalidade → Processo → Liga → Perfil."""
-    purposes = tuple(catalog.purposes)
+    """Opções encadeadas do wizard: Finalidade → Processo → Liga → Perfil.
+
+    ``exclude_profile_files`` remove os perfis ocultos da lista principal antes
+    de montar as etapas, podando finalidades/processos/materiais sem perfis
+    visíveis.
+    """
+    excluded = {
+        Path(str(name)).name
+        for name in (exclude_profile_files or ())
+        if str(name).strip()
+    }
+    source_entries = tuple(
+        e for e in catalog.entries if Path(e.profile_file).name not in excluded
+    )
+    if excluded:
+        purposes = tuple(
+            p for p in catalog.purposes if any(e.purpose_id == p.id for e in source_entries)
+        )
+    else:
+        purposes = tuple(catalog.purposes)
     if purpose_id:
         processes = tuple(
             p
             for p in catalog.processes_for_purpose(purpose_id)
             if any(
                 e.process_id == p.id and e.purpose_id == purpose_id
-                for e in catalog.entries
+                for e in source_entries
             )
         )
     else:
         processes = tuple(
-            p for p in catalog.processes if any(e.process_id == p.id for e in catalog.entries)
+            p for p in catalog.processes if any(e.process_id == p.id for e in source_entries)
         )
     if process_id and not any(p.id == process_id for p in processes):
         process_id = None
-    entries = catalog.entries_for(
-        purpose_id=purpose_id or None,
-        process_id=process_id or None,
+    entries = tuple(
+        e
+        for e in source_entries
+        if (not purpose_id or e.purpose_id == purpose_id)
+        and (not process_id or e.process_id == process_id)
     )
     materials_map: dict[str, MaterialEntry] = {}
     for entry in entries:
@@ -620,7 +652,7 @@ def guided_options(
     if material_id:
         resolved = catalog.resolve_material(material_id)
         wanted_material = resolved.id if resolved is not None else str(material_id)
-        entries = [e for e in entries if e.material_id == wanted_material]
+        entries = tuple(e for e in entries if e.material_id == wanted_material)
         materials = tuple(m for m in materials if m.id == wanted_material)
     entries_sorted = tuple(
         sorted(

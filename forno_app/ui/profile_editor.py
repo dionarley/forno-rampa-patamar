@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import Any, Mapping
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
@@ -31,7 +32,18 @@ from PySide6.QtWidgets import (
 
 import copy
 
-from ..core.geometry import WorkpieceSpec
+from ..core.catalog import (
+    MATERIAL_FAMILY_LABELS_PT,
+    MATERIAL_FAMILY_ORDER,
+    OpenCatalog,
+    default_catalog,
+)
+from ..core.geometry import (
+    MATERIAL_APPLICATION_LABELS_PT,
+    MATERIAL_APPLICATION_ORDER,
+    WorkpieceSpec,
+    normalize_material_key,
+)
 from ..core.load_profiles import LoadGainProfile
 from ..core.profile import PROFILE_SCHEMA_VERSION, Profile, RateUnit, Segment
 from ..core.profile_scaler import (
@@ -295,9 +307,17 @@ class ProfileEditorWidget(QWidget):
         self._scaling_policy: ScalingPolicy = ScalingPolicy()
         self._gain_profiles: list[LoadGainProfile] = []
         self._carburizing = None
+        self._catalog: OpenCatalog | None = None
+        self._profiles_by_file: dict[str, Profile] = {}
+        self._blank_new_profile = True
+        self.last_saved_path: Path | None = None
         self._build_ui()
-        self._add_row()
-        self._update_validation_label()
+        try:
+            catalog = default_catalog()
+        except Exception:
+            catalog = None
+        self.set_catalog(catalog, {})
+        self.new_profile_for_material("SAE 4140")
 
     # ---- construção da UI ---------------------------------------------------
     def _build_ui(self) -> None:
@@ -310,7 +330,21 @@ class ProfileEditorWidget(QWidget):
         grid = QGridLayout(info_box)
         self.name_edit = QLineEdit("Novo perfil")
         self.desc_edit = QLineEdit()
-        self.material_edit = QLineEdit("SAE 4140")
+        self.material_combo = QComboBox()
+        self.material_combo.setEditable(True)
+        self.material_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.material_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.material_combo.setMinimumContentsLength(14)
+        self.material_combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.material_combo.setToolTip(
+            "Material do perfil. Escolha um dos materiais do catálogo aberto "
+            "(agrupados por família/aplicação) ou digite um nome personalizado."
+        )
+        # Alias compatível com código/testes que acessavam o campo de texto.
+        self.material_edit = self.material_combo.lineEdit()
+        self.material_combo.currentTextChanged.connect(self._on_material_text_changed)
         self.max_temp_spin = QDoubleSpinBox()
         self.max_temp_spin.setRange(50.0, 1200.0)
         self.max_temp_spin.setDecimals(1)
@@ -325,7 +359,7 @@ class ProfileEditorWidget(QWidget):
         grid.addWidget(QLabel("Nome:"), 0, 0)
         grid.addWidget(self.name_edit, 0, 1, 1, 2)
         grid.addWidget(QLabel("Material:"), 1, 0)
-        grid.addWidget(self.material_edit, 1, 1, 1, 2)
+        grid.addWidget(self.material_combo, 1, 1, 1, 2)
         grid.addWidget(QLabel("Descrição:"), 2, 0)
         grid.addWidget(self.desc_edit, 2, 1, 1, 2)
         grid.addWidget(QLabel("Temp. máx. do perfil:"), 3, 0)
@@ -335,6 +369,56 @@ class ProfileEditorWidget(QWidget):
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(2, 1)
         root.addWidget(info_box)
+
+        # Metadados do material do catálogo aberto + ações de perfil por material.
+        material_box = QGroupBox("Material do catálogo aberto")
+        material_layout = QGridLayout(material_box)
+        self.material_meta_label = QLabel("")
+        self.material_meta_label.setWordWrap(True)
+        self.material_meta_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.material_meta_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.material_meta_label.setStyleSheet("color: #cbd5e1; font-size: 11px;")
+        material_layout.addWidget(self.material_meta_label, 0, 0, 1, 3)
+        self.material_warnings_label = QLabel("")
+        self.material_warnings_label.setWordWrap(True)
+        self.material_warnings_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.material_warnings_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.material_warnings_label.setStyleSheet("color: #ffd43b; font-size: 11px;")
+        material_layout.addWidget(self.material_warnings_label, 1, 0, 1, 3)
+
+        material_layout.addWidget(QLabel("Perfis existentes:"), 2, 0)
+        self.existing_profile_combo = QComboBox()
+        self.existing_profile_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.existing_profile_combo.setMinimumContentsLength(12)
+        self.existing_profile_combo.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.existing_profile_combo.setToolTip(
+            "Perfis do repositório associados ao material selecionado."
+        )
+        material_layout.addWidget(self.existing_profile_combo, 2, 1)
+        self.load_existing_btn = QPushButton("Carregar perfil existente")
+        self.load_existing_btn.setToolTip(
+            "Carrega no editor o perfil existente selecionado para este material."
+        )
+        self.load_existing_btn.clicked.connect(self._on_load_existing_profile)
+        material_layout.addWidget(self.load_existing_btn, 2, 2)
+
+        self.create_new_btn = QPushButton("Criar novo perfil para este material")
+        self.create_new_btn.setToolTip(
+            "Abre o editor em branco apenas com a identidade do material; "
+            "não sugere temperaturas, taxas nem patamares."
+        )
+        self.create_new_btn.clicked.connect(self._on_create_new_profile)
+        material_layout.addWidget(self.create_new_btn, 3, 0, 1, 3)
+        material_layout.setColumnStretch(1, 1)
+        root.addWidget(material_box)
 
         # Tabela de segmentos
         self.table = QTableWidget(0, 9)
@@ -407,6 +491,301 @@ class ProfileEditorWidget(QWidget):
         self.status_label.setStyleSheet("color: #51cf66;")
         root.addWidget(self.status_label)
 
+    # ---- catálogo aberto e material -------------------------------------------
+    def set_catalog(
+        self,
+        catalog: OpenCatalog | None,
+        profiles: Mapping[str, Profile] | None = None,
+    ) -> None:
+        """Atualiza o catálogo de materiais e os perfis existentes disponíveis."""
+        self._catalog = catalog
+        self._profiles_by_file = dict(profiles or {})
+        current_text = self.material_edit.text().strip() if hasattr(self, "material_edit") else ""
+        self._loading = True
+        try:
+            self.material_combo.blockSignals(True)
+            self.material_combo.clear()
+            if catalog is not None:
+                by_family: dict[str, list[Any]] = {}
+                for material in catalog.materials:
+                    by_family.setdefault(material.material_family, []).append(material)
+                model = self.material_combo.model()
+                for family_key in MATERIAL_FAMILY_ORDER:
+                    materials = by_family.get(family_key) or []
+                    if not materials:
+                        continue
+                    self.material_combo.addItem(
+                        f"— {MATERIAL_FAMILY_LABELS_PT.get(family_key, family_key)} —", None
+                    )
+                    header = self.material_combo.count() - 1
+                    item = model.item(header) if model is not None and hasattr(model, "item") else None
+                    if item is not None:
+                        item.setEnabled(False)
+                        item.setSelectable(False)
+                    by_app: dict[str, list[Any]] = {}
+                    for material in materials:
+                        by_app.setdefault(material.application_group, []).append(material)
+                    for app_key in MATERIAL_APPLICATION_ORDER:
+                        group = by_app.get(app_key) or []
+                        if not group:
+                            continue
+                        self.material_combo.addItem(
+                            f"   {MATERIAL_APPLICATION_LABELS_PT.get(app_key, app_key)}", None
+                        )
+                        app_header = self.material_combo.count() - 1
+                        app_item = (
+                            model.item(app_header)
+                            if model is not None and hasattr(model, "item")
+                            else None
+                        )
+                        if app_item is not None:
+                            app_item.setEnabled(False)
+                            app_item.setSelectable(False)
+                        for material in sorted(group, key=lambda m: (m.canonical_name.lower(), m.id)):
+                            self.material_combo.addItem(material.canonical_name, material.id)
+                            idx = self.material_combo.count() - 1
+                            self.material_combo.setItemData(
+                                idx,
+                                f"{material.canonical_name} ({material.id})\n"
+                                f"Família: {material.material_family_label_pt}\n"
+                                f"Aplicação: {MATERIAL_APPLICATION_LABELS_PT.get(material.application_group, material.application_group)}\n"
+                                f"Densidade nominal: {material.nominal_density_kg_m3:g} kg/m³\n"
+                                f"Faixa típica indicativa: {material.temp_min_c:g}–{material.temp_max_c:g} °C",
+                                Qt.ItemDataRole.ToolTipRole,
+                            )
+            if current_text:
+                self.material_combo.setEditText(current_text)
+        finally:
+            self.material_combo.blockSignals(False)
+            self._loading = False
+        self._refresh_material_context()
+
+    def _resolved_material(self):
+        catalog = self._catalog
+        text = self.material_edit.text().strip() if hasattr(self, "material_edit") else ""
+        if catalog is None or not text:
+            return None
+        return catalog.resolve_material(text)
+
+    def _profile_material_matches(self, profile: Profile, material_text: str, resolved: Any) -> bool:
+        profile_material = ""
+        if profile.workpiece is not None and getattr(profile.workpiece, "material_liga", ""):
+            profile_material = str(profile.workpiece.material_liga).strip()
+        if not profile_material:
+            profile_material = str(profile.material or "").strip()
+        if not profile_material or not material_text:
+            return False
+        catalog = self._catalog
+        if resolved is not None and catalog is not None:
+            profile_resolved = catalog.resolve_material(profile_material)
+            if profile_resolved is not None:
+                return profile_resolved.id == resolved.id
+            return normalize_material_key(profile_material) == normalize_material_key(
+                resolved.canonical_name
+            )
+        return normalize_material_key(profile_material) == normalize_material_key(material_text)
+
+    def _on_material_text_changed(self, _text: str) -> None:
+        if self._loading:
+            return
+        self._refresh_material_context()
+
+    def _refresh_existing_profiles(self, material_text: str, resolved: Any) -> None:
+        previous_key = self.existing_profile_combo.currentData()
+        self.existing_profile_combo.blockSignals(True)
+        try:
+            self.existing_profile_combo.clear()
+            matches: list[tuple[str, Profile]] = []
+            for key, profile in self._profiles_by_file.items():
+                if not isinstance(profile, Profile):
+                    continue
+                if self._profile_material_matches(profile, material_text, resolved):
+                    matches.append((str(key), profile))
+            matches.sort(
+                key=lambda item: (
+                    str(item[1].name).casefold(),
+                    Path(item[0]).name if item[0] and not item[0].startswith("restored:") else item[0],
+                )
+            )
+            for key, profile in matches:
+                label = profile.name
+                if key and not key.startswith("restored:"):
+                    label = f"{profile.name}  ({Path(key).name})"
+                self.existing_profile_combo.addItem(label, key)
+                self.existing_profile_combo.setItemData(
+                    self.existing_profile_combo.count() - 1,
+                    f"Arquivo: {Path(key).name if key and not key.startswith('restored:') else 'restaurado/em memória'}\n"
+                    f"Material: {profile.material or '—'}\n"
+                    f"Segmentos: {len(profile.segments)}\n"
+                    f"Temperatura máxima: {profile.max_temp_c:g} °C",
+                    Qt.ItemDataRole.ToolTipRole,
+                )
+            if matches:
+                if previous_key is not None:
+                    idx = self.existing_profile_combo.findData(previous_key)
+                    if idx >= 0:
+                        self.existing_profile_combo.setCurrentIndex(idx)
+                if self.existing_profile_combo.currentIndex() < 0:
+                    self.existing_profile_combo.setCurrentIndex(0)
+            else:
+                self.existing_profile_combo.addItem(
+                    "(sem perfil existente para este material)" if material_text else "(selecione um material)",
+                    None,
+                )
+                model = self.existing_profile_combo.model()
+                item = model.item(0) if model is not None and hasattr(model, "item") else None
+                if item is not None:
+                    item.setEnabled(False)
+                    item.setSelectable(False)
+                self.existing_profile_combo.setCurrentIndex(0)
+            self.load_existing_btn.setEnabled(bool(matches))
+            self.create_new_btn.setEnabled(bool(material_text))
+        finally:
+            self.existing_profile_combo.blockSignals(False)
+
+    def _refresh_material_context(self) -> None:
+        text = self.material_edit.text().strip() if hasattr(self, "material_edit") else ""
+        resolved = self._resolved_material()
+        if resolved is not None:
+            app_label = MATERIAL_APPLICATION_LABELS_PT.get(
+                resolved.application_group, resolved.application_group
+            )
+            status = "indicativo — requer validação do usuário"
+            if not resolved.is_indicative and resolved.requires_user_validation:
+                status = "requer validação do usuário"
+            elif not resolved.is_indicative and not resolved.requires_user_validation:
+                status = "verificado no catálogo"
+            source_short = resolved.source_name
+            if len(source_short) > 180:
+                source_short = source_short[:177].rstrip() + "…"
+            meta = (
+                f"Família: {resolved.material_family_label_pt} · Aplicação: {app_label}\n"
+                f"Densidade nominal: {resolved.nominal_density_kg_m3:g} kg/m³ · "
+                f"Faixa típica: {resolved.temp_min_c:g}–{resolved.temp_max_c:g} °C\n"
+                f"Proveniência: catálogo aberto {self._catalog.catalog_version if self._catalog else ''} · "
+                f"{resolved.license} · {status}\n"
+                f"Fonte: {source_short}"
+            )
+            self.material_meta_label.setText(meta)
+            self.material_meta_label.setToolTip(
+                f"Material: {resolved.canonical_name} ({resolved.id})\n"
+                f"Família: {resolved.material_family_label_pt}\n"
+                f"Aplicação: {app_label}\n"
+                f"Densidade nominal: {resolved.nominal_density_kg_m3:g} kg/m³\n"
+                f"Faixa típica indicativa: {resolved.temp_min_c:g}–{resolved.temp_max_c:g} °C\n"
+                f"Fonte: {resolved.source_name}\n"
+                f"Referência: {resolved.standard_ref}\n"
+                f"Licença: {resolved.license}\n"
+                f"Notas: {resolved.notes}"
+            )
+            warnings: list[str] = []
+            if resolved.material_family == "nonmetal":
+                warnings.append(
+                    "Material não metálico/vidro: o catálogo aberto não define perfil de "
+                    "referência; temperaturas, taxas e patamares não são sugeridos. "
+                    "Use dados do fabricante/norma e valide antes de usar."
+                )
+            warnings.extend(str(w) for w in resolved.safety_warnings if str(w).strip())
+            if not warnings:
+                warnings.append(
+                    "Dados indicativos do catálogo aberto — valide temperaturas, taxas e "
+                    "patamares em norma/fabricante antes de usar no forno."
+                )
+            if resolved.requires_user_validation:
+                warnings.append(
+                    "Este material exige validação do usuário e das normas aplicáveis; "
+                    "o catálogo não certifica o processo."
+                )
+            self.material_warnings_label.setText("⚠ " + "\n⚠ ".join(warnings))
+            self.material_warnings_label.setToolTip("\n".join(f"• {w}" for w in warnings))
+        elif text:
+            self.material_meta_label.setText(
+                "Material fora do catálogo aberto — sem densidade, faixa ou proveniência "
+                "catalogada. Dados personalizados exigem validação do usuário."
+            )
+            self.material_meta_label.setToolTip(self.material_meta_label.text())
+            self.material_warnings_label.setText(
+                "⚠ Material personalizado: nenhuma temperatura, taxa ou patamar é sugerido "
+                "pelo editor; informe e valide todos os valores."
+            )
+            self.material_warnings_label.setToolTip(self.material_warnings_label.text())
+        else:
+            self.material_meta_label.setText(
+                "Selecione um material do catálogo aberto ou digite um nome personalizado."
+            )
+            self.material_meta_label.setToolTip("")
+            self.material_warnings_label.setText("")
+            self.material_warnings_label.setToolTip("")
+        self._refresh_existing_profiles(text, resolved)
+
+    def _on_load_existing_profile(self) -> None:
+        key = self.existing_profile_combo.currentData()
+        if not key:
+            return
+        profile = self._profiles_by_file.get(str(key))
+        if profile is None:
+            return
+        self.load_profile(profile)
+
+    def _on_create_new_profile(self) -> None:
+        material = self.material_edit.text().strip()
+        self.new_profile_for_material(material)
+
+    def new_profile_for_material(self, material: str) -> None:
+        """Abre o editor em branco apenas com a identidade do material.
+
+        Não preenche temperaturas, taxas, patamares nem segmentos: esses dados
+        precisam vir do usuário, do fabricante ou da norma aplicável.
+        """
+        material_text = str(material or "").strip()
+        resolved = self._resolved_material_for_text(material_text)
+        display = resolved.canonical_name if resolved is not None else material_text
+        self._workpiece = None
+        self._scaling_policy = ScalingPolicy()
+        self._gain_profiles = []
+        self._carburizing = None
+        self._taxonomy_path = None
+        self._catalog_version = None
+        self._data_source_ref = None
+        self._cooling_medium = None
+        self._atmosphere = None
+        self._soak_rule_min_per_mm = None
+        self._blank_new_profile = True
+        self.last_saved_path = None
+        self._loading = True
+        try:
+            self.name_edit.setText("")
+            self.desc_edit.setText("")
+            self.material_combo.blockSignals(True)
+            self.material_combo.setEditText(display)
+            self.material_combo.blockSignals(False)
+            self.max_temp_spin.setSpecialValueText("—")
+            self.max_temp_spin.setValue(self.max_temp_spin.minimum())
+            self.unit_combo.blockSignals(True)
+            self.unit_combo.setCurrentIndex(0)  # °C/h
+            self.unit_combo.blockSignals(False)
+            self._unit = RateUnit.C_PER_H
+            self.table.setHorizontalHeaderItem(COL_RATE, QTableWidgetItem("Taxa rampa (°C/h)"))
+            self.table.setHorizontalHeaderItem(COL_COOL_RATE, QTableWidgetItem("Taxa resfr. (°C/h)"))
+            self.table.setRowCount(0)
+        finally:
+            self._loading = False
+        self._update_cooling_cells()
+        self._refresh_material_context()
+        self._update_validation_label()
+        label = display or "material personalizado"
+        self.status_label.setStyleSheet("color: #8ea1b5;")
+        self.status_label.setText(
+            f"Novo perfil em branco para {label} — informe nome, temperatura máxima, "
+            "segmentos, taxas e patamares."
+        )
+
+    def _resolved_material_for_text(self, material_text: str):
+        catalog = self._catalog
+        if catalog is None or not material_text:
+            return None
+        return catalog.resolve_material(material_text)
+
     # ---- conversão de unidade -------------------------------------------------
     def _on_unit_changed(self, _index: int) -> None:
         new_unit: RateUnit = self.unit_combo.currentData()
@@ -456,7 +835,36 @@ class ProfileEditorWidget(QWidget):
         item.setFlags(flags)
         return item
 
+    def _add_blank_row(self) -> int:
+        """Adiciona linha vazia: o usuário informa alvo, taxa e patamar."""
+        self._loading = True
+        try:
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            name_item = self._make_item(f"Segmento {row + 1}")
+            self.table.setItem(row, COL_NAME, name_item)
+            self.table.setItem(row, COL_TARGET, self._make_item(""))
+            self.table.setItem(row, COL_RATE, self._make_item(""))
+            self.table.setItem(row, COL_SOAK, self._make_item(""))
+            ctrl = self._make_item("")
+            ctrl.setFlags(ctrl.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            ctrl.setCheckState(Qt.CheckState.Unchecked)
+            self.table.setItem(row, COL_CONTROLLED, ctrl)
+            self.table.setItem(row, COL_COOL_RATE, self._make_item(""))
+            self.table.setItem(row, COL_COOL_END, self._make_item(""))
+            scale_item = self._make_item("fixed")
+            scale_item.setToolTip("'fixed' = override explícito (não escalonar); 'geometry' = escalonar pela peça ativa")
+            self.table.setItem(row, COL_SCALE, scale_item)
+            self.table.setItem(row, COL_DELAY, self._make_item("0"))
+        finally:
+            self._loading = False
+        self._update_cooling_cells()
+        self._update_validation_label()
+        return row
+
     def _add_row(self, segment: Segment | None = None) -> int:
+        if segment is None and self._blank_new_profile:
+            return self._add_blank_row()
         seg = segment or Segment(
             name=f"Segmento {self.table.rowCount() + 1}",
             target_c=min(500.0, float(self.max_temp_spin.value())),
@@ -682,6 +1090,7 @@ class ProfileEditorWidget(QWidget):
         return profile
 
     def load_profile(self, profile: Profile) -> None:
+        self.last_saved_path = None
         self._workpiece = copy.deepcopy(profile.workpiece)
         self._scaling_policy = copy.deepcopy(profile.scaling_policy) if profile.scaling_policy is not None else ScalingPolicy()
         self._gain_profiles = copy.deepcopy(list(profile.gain_profiles or []))
@@ -696,8 +1105,12 @@ class ProfileEditorWidget(QWidget):
         try:
             self.name_edit.setText(profile.name)
             self.desc_edit.setText(profile.description)
-            self.material_edit.setText(profile.material)
+            self.material_combo.blockSignals(True)
+            self.material_combo.setEditText(profile.material)
+            self.material_combo.blockSignals(False)
+            self.max_temp_spin.setSpecialValueText("")
             self.max_temp_spin.setValue(profile.max_temp_c)
+            self._blank_new_profile = False
             self.unit_combo.blockSignals(True)
             self.unit_combo.setCurrentIndex(0)  # °C/h
             self.unit_combo.blockSignals(False)
@@ -710,7 +1123,9 @@ class ProfileEditorWidget(QWidget):
         for seg in profile.segments:
             self._add_row(seg)
         self._update_cooling_cells()
+        self._refresh_material_context()
         self._update_validation_label()
+        self.status_label.setStyleSheet("color: #51cf66;")
         self.status_label.setText(f"Perfil carregado: {profile.name}")
 
     def current_profile_or_none(self) -> Profile | None:
@@ -800,6 +1215,11 @@ class ProfileEditorWidget(QWidget):
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Salvar perfil", f"Falha ao salvar:\n{exc}")
             return
+        self.last_saved_path = Path(path)
+        self._blank_new_profile = False
+        if self.max_temp_spin.specialValueText():
+            self.max_temp_spin.setSpecialValueText("")
+            self.max_temp_spin.setValue(float(profile.max_temp_c))
         self.status_label.setStyleSheet("color: #51cf66;")
         self.status_label.setText(f"Salvo em: {path}")
         self.profileSaved.emit(profile)

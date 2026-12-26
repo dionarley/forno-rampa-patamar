@@ -2,6 +2,38 @@
 
 ## [Não lançado]
 
+- **Gerenciar perfis…**: nova janela (`ui/profile_manager.py`) com busca, filtros
+  Todos/Visíveis/Ocultos/Favoritos, árvore Família → Aplicação → Perfil e colunas
+  Perfil/Material/Origem/★ Favorito para marcar visibilidade e favoritos, além de
+  Marcar todos, Desmarcar todos, Restaurar padrão e Aplicar/Cancelar. **Ocultar não
+  exclui**: nenhum botão de exclusão, arquivos em `profiles/` e `catalog.json`
+  permanecem intactos. Preferências (apenas deltas `hidden`/`favorites`) persistem em
+  `data_dir()/profile_list.json` (fora do repositório, fora do catálogo) via
+  `storage/profile_list.py` com escrita atômica e reset seguro para JSON
+  ausente/corrompido/versão desconhecida; favorito implica visível, ocultar remove a
+  estrela e chaves desconhecidas não apagam arquivos. O combo principal ganha a seção
+  **— ★ Favoritos —** no topo (seguida de **— Demais perfis —**) e estado vazio com
+  **Nenhum perfil visível**; seletor guiado e árvore filtram perfis ocultos em
+  `taxonomy.py` (`guided_options`/`build_taxonomy_tree`) e `catalog_widgets.py`,
+  podam ramos vazios, recalculam contagens/busca e oferecem **Gerenciar perfis…** no
+  estado vazio. Ocultar o perfil atual escolhe o primeiro visível; árvore/atalhos não
+  ativam perfis ocultos; botões de gerenciamento/novo perfil só ficam habilitados em
+  `IDLE`/`DONE`.
+- **Editor de perfis ciente do catálogo aberto**: combo editável de **Material** com
+  os 109 materiais agrupados por família/aplicação (e fallback para nome
+  personalizado), bloco de família/aplicação/densidade/faixa típica, proveniência
+  (origem/licença/fonte/referência) e avisos de segurança/validação; lista de perfis
+  existentes do material (inclusive ocultos) com **Carregar perfil existente** e
+  **Criar novo perfil para este material**. Criar perfil abre o editor em branco
+  apenas com a identidade do material (0 segmentos, nome vazio, temperatura máxima
+  `—`, linhas novas sem 500/300/30); vidros/não metálicos mantêm aviso explícito de que
+  o catálogo não sugere temperaturas, taxas nem patamares. Salvar gera arquivo local
+  sem alterar `catalog.json`: chave nova fica visível e sem favorito (perfil existente
+  salvo volta a ficar visível preservando favorito). Botão **Criar novo perfil para o
+  material** na Visão geral reutiliza a liga selecionada. Testes novos em
+  `tests/test_profile_visibility.py`; `tests/test_catalog_ui.py` e
+  `tests/test_ui_smoke.py` isolam `XDG_DATA_HOME`; `docs/uso.md`,
+  `docs/recursos.md`, `docs/arquitetura.md` e este changelog atualizados.
 - Classificação ampla de materiais em **ferrosos**, **não ferrosos** e **outros /
   não metais** (`material_family` em `data/alloys_open/catalog.json`,
   `schema.json`, `MaterialEntry`/`OpenCatalog` e `geometry.py`), refletida em

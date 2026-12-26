@@ -36,6 +36,18 @@ norma de referência, licença e versão do catálogo; o aviso em amarelo indica
 incompatibilidades (aqui, seção crítica que pede óleo aquecido/agitado) sem bloquear a
 operação. Dados do catálogo são **indicativos** e exigem validação do usuário.
 
+Use **Gerenciar perfis…** (na lateral, na Visão geral ou no aviso de perfis
+ocultos) para escolher quais perfis aparecem no combo principal, no seletor guiado
+e no catálogo em árvore. A janela agrupa os perfis por família e aplicação e oferece
+busca e filtros **Todos / Visíveis / Ocultos / Favoritos**; marque **★ Favorito**
+para fixar um perfil na seção **— ★ Favoritos —** no topo do combo. Desmarcar a
+visibilidade apenas **oculta** o perfil da interface: nenhum arquivo é apagado,
+a janela não tem botão de exclusão e o editor continua podendo carregá-lo. Favoritar
+um perfil oculto o torna visível; ocultar um favorito remove a estrela. As escolhas
+ficam em `~/.local/share/forno-rampa-patamar/profile_list.json` (fora do
+repositório), e **Restaurar padrão** volta a mostrar todos os perfis sem favoritos.
+Perfis novos salvos pelo editor entram visíveis e sem favorito.
+
 ### 3. Catálogo em árvore e busca
 
 ![Catálogo em árvore filtrado por 'Têmpera 4140', com ramo expandido e detalhe do perfil](img/08-catalogo-arvore.png)
@@ -81,6 +93,21 @@ Use **Editor de perfis** para editar nome, material, temperatura máxima, unidad
 taxas e segmentos (alvo, rampa, patamar, resfriamento, ajuste e atraso). Os botões
 permitem adicionar/remover/reordenar segmentos, validar, abrir a prévia da curva,
 salvar no repositório e importar/exportar JSON.
+
+O campo **Material** é um combo editável com os **109 materiais** do catálogo aberto,
+agrupados por família (Ferrosos, Não ferrosos, Outros / não metais) e aplicação; também
+aceita um nome personalizado. Ao escolher um material, o bloco **Material do catálogo
+aberto** mostra família, aplicação, densidade nominal, faixa típica, proveniência
+(origem, licença, fonte e referência em tooltip) e avisos de segurança/validação. Para
+materiais com perfis cadastrados, selecione o perfil em **Perfis existentes** e use
+**Carregar perfil existente** (inclusive perfis ocultos). Para materiais sem perfil
+(65 ligas de alumínio e os 2 vidros) ou para criar outra receita, use **Criar novo
+perfil para este material**: o editor abre em branco, apenas com a identidade do
+material, sem sugerir temperaturas, taxas ou patamares — em especial para vidros, o
+catálogo não define perfil. Ao salvar, o perfil vira um arquivo local em `profiles/`
+(ex.: junto da instalação local em `~/Documentos/forno-rampa-patamar/profiles/`) e
+aparece visível e sem favorito; `catalog.json` não é alterado. **Criar novo perfil para
+o material** na Visão geral abre o mesmo editor em branco com a liga selecionada.
 
 ### 8. Configuração de bancada
 
@@ -134,11 +161,13 @@ forno-rampa-patamar/
 │   │   ├── csv_logger.py      # CSV append-only (8 colunas) + metadados laterais .meta.json
 │   │   ├── report_store.py    # leitura CSV+rotações+sidecar, escrita atômica de ficha/relatório
 │   │   ├── profile_store.py   # repositório de perfis JSON (atômico)
+│   │   ├── profile_list.py    # preferências de visibilidade/favoritos (fora do repo)
 │   │   └── state_store.py     # snapshot de sessão + detecção de interrupção
 │   └── ui/                    # PySide6
 │       ├── app.py             # main() / ponto de entrada
 │       ├── main_window.py     # janela principal, telemetria, controles
 │       ├── profile_editor.py  # editor de perfis + prévia da curva
+│       ├── profile_manager.py # janela de favoritos/visibilidade (sem exclusão)
 │       ├── catalog_widgets.py # seletor guiado (4 etapas) e árvore navegável do catálogo
 │       ├── plot.py            # gráfico ao vivo em QPainter (zoom/pan/marcadores)
 │       ├── cad_preview.py     # prévia 2D de contornos CAD em QPainter
