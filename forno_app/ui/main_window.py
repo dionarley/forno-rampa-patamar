@@ -2503,13 +2503,14 @@ class MainWindow(QMainWindow):
     def _material_option_names(self) -> list[str]:
         current = self._current_material() if hasattr(self, "geom_material_combo") else ""
         names = set(self._material_profiles) | set(self._extra_materials) | {"SAE_4140"}
-        # Materiais do catálogo fora do grupo metálico (ex.: vidros) ficam
-        # disponíveis como material de peça mesmo sem perfil de forno.
+        # Todos os materiais do catálogo aberto ficam disponíveis como material
+        # da peça, inclusive os que ainda não têm perfil de forno (65 ligas de
+        # alumínio e 2 vidros): densidade/massa e avisos vêm do catálogo, e o
+        # usuário pode criar um perfil local pelo editor.
         catalog = self._get_open_catalog()
         if catalog is not None:
             for material in catalog.materials:
-                if material.material_family == "nonmetal":
-                    names.add(material.id)
+                names.add(material.id)
         if current:
             names.add(current)
         return sorted(names)
@@ -2620,6 +2621,11 @@ class MainWindow(QMainWindow):
                         tip += "\nPerfis: " + ", ".join(profile_names[:8])
                         if len(profile_names) > 8:
                             tip += f" (+{len(profile_names) - 8})"
+                    else:
+                        tip += (
+                            "\nSem perfil cadastrado — use “Criar novo perfil para o material” "
+                            "ou o editor para criar um perfil local."
+                        )
                     btn.setToolTip(tip)
                     btn.clicked.connect(
                         lambda _checked=False, m=material: self._on_material_shortcut(m)

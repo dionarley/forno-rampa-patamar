@@ -183,7 +183,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   recolhida), o
   **preview da curva do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado),
   o bloco **Peça e escalonamento** com resumo integrado (massa/seção), combo de liga
-  editável, geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
+  editável (todos os 109 materiais do catálogo, inclusive os 67 sem perfil, mais ligas
+  personalizadas; atalhos sem perfil trazem o aviso **Sem perfil cadastrado** no
+  tooltip), geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
   de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão 2D,
   fator de forma e corpo STEP, preview) e **Parâmetros avançados** recolhidos com
   paredes, volume, densidade, massa e patamares, além das seções recolhidas por

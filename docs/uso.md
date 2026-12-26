@@ -48,6 +48,15 @@ ficam em `~/.local/share/forno-rampa-patamar/profile_list.json` (fora do
 repositório), e **Restaurar padrão** volta a mostrar todos os perfis sem favoritos.
 Perfis novos salvos pelo editor entram visíveis e sem favorito.
 
+Na **Peça e escalonamento**, o combo **Liga** e os atalhos listam **todos os 109
+materiais do catálogo aberto**, inclusive os 67 que ainda não têm perfil de forno (as 65
+ligas de alumínio e os 2 vidros). Ao escolher um material sem perfil, o cartão
+**Material** mostra família, aplicação, densidade nominal, proveniência e avisos de
+segurança, com **Nenhum perfil cadastrado**; o tooltip do atalho também indica
+**Sem perfil cadastrado**. Para criar uma receita local para essa liga use **Criar novo
+perfil para o material** (Visão geral) ou o editor de perfis — nada é inventado nem
+gravado em `catalog.json`.
+
 ### 3. Catálogo em árvore e busca
 
 ![Catálogo em árvore filtrado por 'Têmpera 4140', com ramo expandido e detalhe do perfil](img/08-catalogo-arvore.png)

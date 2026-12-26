@@ -226,9 +226,12 @@ Voltar ao [README](../README.md).
   bloquear nem esconder a inspeção. O cartão de material mostra a família ampla,
   a aplicação, o badge de origem/licença junto à densidade nominal e os avisos de
   segurança/validação; o seletor guiado e a árvore também exibem a família nos
-  itens/tooltips. Vidros não têm perfil e ficam fora do seletor guiado/árvore,
-  mas podem ser escolhidos como material da peça no combo/atalhos para
-  massa/densidade, com avisos explícitos. O schema do dataset fica em
+  itens/tooltips. Vidros e as 65 ligas de alumínio sem perfil ficam fora do seletor
+  guiado/árvore (não há perfis), mas **todos os 109 materiais do catálogo** aparecem
+  no combo **Liga** e nos atalhos da peça, com densidade nominal, proveniência e avisos
+  explícitos; os 67 materiais sem perfil exibem **Nenhum perfil cadastrado** no cartão
+  e **Sem perfil cadastrado** no tooltip do atalho, e podem originar um perfil local
+  pelo editor ou por **Criar novo perfil para o material**. O schema do dataset fica em
   `data/alloys_open/schema.json` e a validação de integridade roda em
   `tests/test_catalog_taxonomy.py` (`validate_catalog_dataset()`).
 - **Editor de perfis sob demanda** em tabela editável (`nome`, `temp_alvo_c`,

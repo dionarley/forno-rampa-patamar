@@ -2,6 +2,17 @@
 
 ## [Não lançado]
 
+- **Materiais sem perfil selecionáveis na peça**: o combo **Liga** e os atalhos por
+  família/aplicação da Visão geral passam a listar todos os **109 materiais** do
+  catálogo aberto, incluindo as **65 ligas de alumínio** e os **2 vidros** que ainda
+  não têm perfil de forno (antes só os materiais com perfil e os vidros apareciam).
+  Selecionar um deles atualiza densidade nominal, massa, família/aplicação,
+  proveniência e avisos no cartão **Material**, mostrando **Nenhum perfil cadastrado**;
+  o atalho indica **Sem perfil cadastrado** no tooltip e o botão **Criar novo perfil
+  para o material** abre o editor em branco com a identidade da liga. Teste novo em
+  `tests/test_ui_smoke.py` (67 materiais sem perfil no combo/atalhos e fluxo
+  AA_7050 → perfil em branco) e expectativa de opções atualizada; `docs/uso.md`,
+  `docs/recursos.md` e `docs/arquitetura.md` atualizados.
 - **Gerenciar perfis…**: nova janela (`ui/profile_manager.py`) com busca, filtros
   Todos/Visíveis/Ocultos/Favoritos, árvore Família → Aplicação → Perfil e colunas
   Perfil/Material/Origem/★ Favorito para marcar visibilidade e favoritos, além de
