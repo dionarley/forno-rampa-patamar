@@ -870,6 +870,8 @@ class UiSmokeTests(unittest.TestCase):
             "section_geom_advanced",
             "section_cad_options",
             "section_material_shortcuts",
+            "section_scaling_details",
+            "section_process_description",
         ):
             self.assertTrue(hasattr(w, attr), attr)
 
@@ -897,12 +899,15 @@ class UiSmokeTests(unittest.TestCase):
         self.assertFalse(w.section_pid.is_expanded())
         self.assertFalse(w.section_manual.is_expanded())
         self.assertFalse(w.section_log.is_expanded())
-        self.assertTrue(w.section_profile_selection.is_expanded())
+        self.assertFalse(w.section_profile_selection.is_expanded())
+        self.assertFalse(w.section_profile_selection.content.isVisible())
         self.assertTrue(w.section_workpiece.is_expanded())
         self.assertTrue(w.section_cad.is_expanded())
         self.assertFalse(w.section_geom_advanced.is_expanded())
         self.assertFalse(w.section_cad_options.is_expanded())
         self.assertFalse(w.section_material_shortcuts.is_expanded())
+        self.assertFalse(w.section_scaling_details.is_expanded())
+        self.assertFalse(w.section_process_description.is_expanded())
 
         # A conexão detalhada fica na aba Configuração e continua recolhível.
         w._show_view("config")

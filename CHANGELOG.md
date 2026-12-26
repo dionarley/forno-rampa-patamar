@@ -2,6 +2,26 @@
 
 ## [Não lançado]
 
+- Reformulação visual e estrutural da UI com **tema escuro de IHM industrial**
+  (`forno_app/ui/theme.py`): fundo grafite, painéis com moldura metálica, botões
+  biselados com variantes `primary`/`start`/`danger`/`danger-soft`/`subtle`/`link`,
+  campos/tabelas escuros, checkboxes/rádios próprios em SVG, leituras numéricas
+  monoespaçadas na telemetria (PV/SP/Duty/erro/estado coloridos) e gráficos
+  `QPainter` (`plot.py`, `profile_editor.py`, `cad_preview.py`) coerentes com o tema.
+  A lateral esquerda perdeu o botão **Configurar** duplicado; os botões de execução
+  ficam contextuais ao estado (em `IDLE`, só **Iniciar**; em ciclo ativo, Pausar/
+  Retomar, Avançar, Concluir e Abortar; em `FAULT`, Resetar falha) e o antigo cartão
+  **Próximo passo / contexto** virou nota contextual discreta. Na **Visão geral**, os
+  cartões foram renomeados para **Material** e **Processo** (descrição do processo
+  recolhida), o preview da curva foi promovido para logo após os cartões, a peça virou
+  o bloco **Peça e escalonamento** (CAD integrado; densidade/massa em **Parâmetros
+  avançados**), a seleção virou a seção recolhida **Escolher perfil e preparação** e
+  metadados CAD ficam ocultos sem CAD carregado. Badge de proveniência, avisos de
+  segurança/validação e metadados do catálogo foram compactados com detalhes em
+  tooltip em `main_window.py` e `catalog_widgets.py`. Testes de UI e documentação
+  (`docs/uso.md`, `docs/recursos.md`, `docs/arquitetura.md`, `docs/seguranca.md`,
+  capturas em `docs/img/`) atualizados.
+
 - Catálogo `2026.12-open.7` (107 ligas, 88 perfis, 15 processos): cadastra 65
   ligas de alumínio citadas na página técnica de contexto (Infomet) **sem criar
   perfis nem incorporar temperaturas**: 1XXX (3), 2XXX (15), 3XXX (3), 5XXX (12),

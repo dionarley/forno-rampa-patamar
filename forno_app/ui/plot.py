@@ -47,12 +47,12 @@ def _axis_time(seconds: float, span_s: float) -> str:
 
 
 class FurnacePlot(QWidget):
-    COLOR_PV = QColor("#d9480f")
-    COLOR_SP = QColor("#1971c2")
-    COLOR_DUTY = QColor("#2b8a3e")
-    COLOR_GRID = QColor("#e7edf3")
-    COLOR_AXIS = QColor("#475569")
-    COLOR_TEXT = QColor("#1e293b")
+    COLOR_PV = QColor("#ff922b")
+    COLOR_SP = QColor("#4da3ff")
+    COLOR_DUTY = QColor("#51cf66")
+    COLOR_GRID = QColor("#1b2a3a")
+    COLOR_AXIS = QColor("#7f96ad")
+    COLOR_TEXT = QColor("#c4d2e0")
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -245,31 +245,31 @@ class FurnacePlot(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor("#eef2f7"))
+        painter.fillRect(self.rect(), QColor("#0a0f17"))
         card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         card_path = QPainterPath()
-        card_path.addRoundedRect(card, 12, 12)
-        painter.fillPath(card_path, QColor("#ffffff"))
-        painter.setPen(QPen(QColor("#dbe3ec"), 1))
+        card_path.addRoundedRect(card, 4, 4)
+        painter.fillPath(card_path, QColor("#111923"))
+        painter.setPen(QPen(QColor("#22303f"), 1))
         painter.drawPath(card_path)
         plot = self._plot_rect()
         plot_path = QPainterPath()
-        plot_path.addRoundedRect(plot, 8, 8)
+        plot_path.addRoundedRect(plot, 3, 3)
 
         font = QFont(painter.font())
         font.setPointSizeF(8.5)
         painter.setFont(font)
 
         if not self._t:
-            painter.fillPath(plot_path, QColor("#f8fafc"))
-            painter.setPen(QPen(QColor("#e2e8f0"), 1))
+            painter.fillPath(plot_path, QColor("#080e15"))
+            painter.setPen(QPen(QColor("#1d2c3c"), 1))
             painter.drawPath(plot_path)
 
             title_font = QFont(self.font())
             title_font.setPointSizeF(10.5)
             title_font.setBold(True)
             painter.setFont(title_font)
-            painter.setPen(QPen(QColor("#475569")))
+            painter.setPen(QPen(QColor("#8ea1b5")))
             center_y = plot.center().y()
             painter.drawText(
                 QRectF(plot.left(), center_y - 28, plot.width(), 24),
@@ -279,7 +279,7 @@ class FurnacePlot(QWidget):
             sub_font = QFont(self.font())
             sub_font.setPointSizeF(8.5)
             painter.setFont(sub_font)
-            painter.setPen(QPen(QColor("#94a3b8")))
+            painter.setPen(QPen(QColor("#5d7186")))
             painter.drawText(
                 QRectF(plot.left() + 24, center_y + 2, plot.width() - 48, 22),
                 int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
@@ -302,7 +302,7 @@ class FurnacePlot(QWidget):
             return plot.bottom() - max(0.0, min(100.0, duty)) / 100.0 * plot.height()
 
         # Fundo da área de plot
-        painter.fillPath(plot_path, QColor("#f8fafc"))
+        painter.fillPath(plot_path, QColor("#080e15"))
 
         # Grade e eixos
         grid_pen = QPen(self.COLOR_GRID, 1)
@@ -336,7 +336,7 @@ class FurnacePlot(QWidget):
         painter.setPen(duty_pen)
         for pct in (0, 25, 50, 75, 100):
             y = yd_of(pct)
-            painter.setPen(QPen(QColor(43, 138, 62, 90)))
+            painter.setPen(QPen(QColor(81, 207, 102, 90)))
             painter.drawLine(QPointF(plot.right(), y), QPointF(plot.right() + 4, y))
             painter.setPen(QPen(self.COLOR_DUTY))
             painter.drawText(
@@ -374,10 +374,10 @@ class FurnacePlot(QWidget):
             y_lo = y_of(max(0.0, target - tol))
             band_rect = QRectF(x0, y_hi, max(1.0, x1 - x0), max(1.0, y_lo - y_hi))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(25, 113, 194, 26))
+            painter.setBrush(QColor(77, 163, 255, 28))
             painter.drawRect(band_rect)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            band_pen = QPen(QColor(25, 113, 194, 110), 1, Qt.PenStyle.DotLine)
+            band_pen = QPen(QColor(77, 163, 255, 120), 1, Qt.PenStyle.DotLine)
             painter.setPen(band_pen)
             painter.drawRect(band_rect)
 
@@ -410,10 +410,10 @@ class FurnacePlot(QWidget):
                 fill_path.lineTo(last_x, plot.bottom())
                 fill_path.closeSubpath()
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(43, 138, 62, 34))
+                painter.setBrush(QColor(81, 207, 102, 34))
                 painter.drawPath(fill_path)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setPen(QPen(QColor(43, 138, 62, 170), 1.2))
+                painter.setPen(QPen(QColor(81, 207, 102, 175), 1.2))
                 painter.drawPath(line_path)
 
         def draw_series(values: Sequence[float], color: QColor, width: float, dashed: bool) -> None:
@@ -463,13 +463,13 @@ class FurnacePlot(QWidget):
                 x = x_of(tm)
                 upper = label.upper()
                 if "FALHA" in upper or "FAULT" in upper:
-                    marker_color = QColor("#c92a2a")
+                    marker_color = QColor("#ff6b6b")
                 elif "HOLD" in upper:
-                    marker_color = QColor("#e8590c")
+                    marker_color = QColor("#ff922b")
                 elif "ALARME" in upper or "LOG" in upper:
-                    marker_color = QColor("#b08900")
+                    marker_color = QColor("#ffd43b")
                 else:
-                    marker_color = QColor("#868e96")
+                    marker_color = QColor("#7f96ad")
                 pen = QPen(marker_color, 1, Qt.PenStyle.DashLine)
                 painter.setPen(pen)
                 painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
@@ -496,9 +496,9 @@ class FurnacePlot(QWidget):
         box_h = 18
         y = plot.top() + 20
         legend_rect = QRectF(plot.left() + 2, y - 4, box_w * len(legend_items) + 12, box_h)
-        painter.setPen(QPen(QColor("#e2e8f0"), 1))
-        painter.setBrush(QColor(255, 255, 255, 235))
-        painter.drawRoundedRect(legend_rect, 8, 8)
+        painter.setPen(QPen(QColor("#1d2c3c"), 1))
+        painter.setBrush(QColor(11, 18, 27, 235))
+        painter.drawRoundedRect(legend_rect, 3, 3)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         x = plot.left() + 10
         for text, color, dashed in legend_items:
@@ -511,7 +511,7 @@ class FurnacePlot(QWidget):
             painter.drawText(QPointF(x + 23, y + 10), text)
             x += box_w
 
-        painter.setPen(QPen(QColor("#dbe3ec")))
+        painter.setPen(QPen(QColor("#2a3c50")))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(plot_path)
         painter.end()

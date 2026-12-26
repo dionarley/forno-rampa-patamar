@@ -158,31 +158,36 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 - `app.py`: `main()` — cria `QApplication`, aplica estilo Fusion, abre a janela e
   agenda `check_interrupted_session()`.
-- `main_window.py`: painel esquerdo enxuto (~300–380 px) com **Conexão** compacta
-  (`conn_status_label`, `connect_btn` e `open_config_btn`), perfil selecionado
-  (`profile_combo`), bloco **Execução** e o cartão **Próximo passo / contexto**
-  (`context_label` + ação única: configurar conexão, abrir pré-voo, ver telemetria,
-  ajustar override, abrir documentos ou revisar preparação). A área principal é um
-  **viewport** (`QStackedWidget`) com barra de abas: **Visão geral** (padrão),
-  **Telemetria** (habilitada apenas quando há contexto operacional: backend conectado,
-  estado ativo/falha ou dados no gráfico), **Editor de perfis** (apenas em
-  `IDLE`/`DONE`) e **Configuração** (sempre acessível). A Visão geral contém o pré-voo
-  de cementação contextual (visível apenas para perfis de cementação), os cartões do
-  material selecionado (liga, aplicação, densidade nominal/em uso e perfis) e do
-  processo (etapas, descrição/norma), a seção **Perfil e preparação** (rádios **Todos**
-  / **Por material** / **Material + peça** que filtram o combo pelo material e, no
-  último modo, priorizam perfis adequados à geometria/tamanho e ativam o
-  escalonamento; recarregar e editar no editor), o **preview geral do ciclo**
-  (`PreviewPlot`, curva teórica do perfil escalonado), a seção de peça com combo de liga
-  editável e atalhos dinâmicos agrupados por aplicação (recolhidos em subseção),
-  campos básicos de geometria/densidade/massa, **Parâmetros avançados** recolhidos com
-  paredes/volume/patamares, subgrupo CAD (importar/remover ou cancelar, arquivo,
-  indicador de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão
-  2D, fator de forma e corpo STEP, preview), o resumo da peça e a seção recolhida
-  **Documentos do ciclo (opcional)** com formato HTML/Markdown e geração sob demanda
-  da ficha de processo e do relatório de rampas (diálogos de salvar/selecionar CSV;
-  erros e cancelamentos aparecem no rótulo de status/barra de status, sem modal e sem
-  gravar). A página **Telemetria** exibe os 8 campos + `FurnacePlot` e o rótulo com o
+- `main_window.py`: painel esquerdo enxuto (~300–380 px) com cartão compacto de
+  **Conexão** (`conn_status_label` e `connect_btn`; não há botão dedicado de
+  configuração na lateral), perfil selecionado (`profile_combo`), bloco **Execução**
+  com botões contextuais em `_refresh_controls` (em `IDLE`, **Iniciar**; em ciclo ativo,
+  Pausar/Retomar, Avançar segmento, Concluir ciclo e Abortar; em `FAULT`, **Resetar
+  falha**) e uma nota contextual discreta (`context_label` + ação única: configurar
+  conexão, abrir pré-voo, ver telemetria, ajustar override, abrir documentos ou revisar
+  preparação). A área principal é um **viewport** (`QStackedWidget`) com barra de
+  abas: **Visão geral** (padrão), **Telemetria** (habilitada apenas quando há contexto
+  operacional: backend conectado, estado ativo/falha ou dados no gráfico), **Editor de
+  perfis** (apenas em `IDLE`/`DONE`) e **Configuração** (sempre acessível). A Visão
+  geral contém o pré-voo de cementação contextual (visível apenas para perfis de
+  cementação), os cartões do material selecionado (liga, aplicação, densidade
+  nominal/em uso, perfis, badge compacto de proveniência e avisos de segurança com
+  detalhes em tooltip) e do processo (etapas e descrição/norma recolhida), o
+  **preview da curva do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado),
+  o bloco **Peça e escalonamento** com resumo integrado (massa/seção), combo de liga
+  editável, geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
+  de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão 2D,
+  fator de forma e corpo STEP, preview) e **Parâmetros avançados** recolhidos com
+  paredes, volume, densidade, massa e patamares, além das seções recolhidas por
+  padrão **Escolher perfil e preparação** (rádios **Todos** / **Por material** /
+  **Material + peça** que filtram o combo pelo material e, no último modo, priorizam
+  perfis adequados à geometria/tamanho e ativam o escalonamento; recarregar, editar no
+  editor e seletor guiado), **Catálogo em árvore** e **Documentos do ciclo (opcional)**
+  com formato HTML/Markdown e geração sob demanda da ficha de processo e do relatório
+  de rampas (diálogos de salvar/selecionar CSV; erros e cancelamentos aparecem no
+  rótulo de status/barra de status, sem modal e sem gravar). A página **Telemetria**
+  exibe os 8 campos em estilo de instrumento (`telemCaption`/`telemValue`, valores
+  monoespaçados com cores PV/SP/Duty/erro/estado) + `FurnacePlot` e o rótulo com o
   caminho do log CSV ativo e o status de espaço em disco (alerta destacado quando
   livre < 200 MB ou < 2× o CSV estimado do ciclo). A aba **Configuração** reúne os
   grupos colapsáveis **Conexão / hardware** (incluindo testar comunicação, testar beep
@@ -214,10 +219,12 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 - `collapsible.py`: `CollapsibleSection` — cabeçalho clicável que recolhe/expande o
   conteúdo e persiste o estado em `QSettings` (`sections/<chave>`); usado nos grupos do
   painel esquerdo, nas seções à direita (Visão geral e Configuração) e no subgrupo CAD.
-- `theme.py`: paleta e QSS global (`apply_theme`), incluindo cartões, campos, setas
-  SVG próprias de combo/spin, tabelas, barras de rolagem e variantes de botão
-  (`primary`, `start`, `danger`, `danger-soft`); `app.py` e `MainWindow` aplicam o tema
-  de forma idempotente.
+- `theme.py`: paleta e QSS global de **IHM industrial escura** (`apply_theme`),
+  incluindo cartões com moldura aço, campos/tabelas escuros, setas SVG próprias de
+  combo/spin, indicadores de checkbox/rádio em SVG, barras de rolagem, estilos de
+  leitura (`hmiTitle`, `telemCaption`, `telemValue`) e variantes de botão (`primary`,
+  `start`, `danger`, `danger-soft`, `subtle`, `link`); `app.py` e `MainWindow` aplicam
+  o tema de forma idempotente.
 - `audio_alerts.py`: padrões de beep por prioridade (`danger`/`warning`/`notice`,
   `AlertPattern`, `validate_pattern`, `generate_tone_wav`) e `AudioAlertPlayer(QObject)`
   não bloqueante com `QTimer`, fila temporal de pulsos, reconhecimento (`acknowledge`),

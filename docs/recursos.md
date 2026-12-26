@@ -116,29 +116,35 @@ Voltar ao [README](../README.md).
     diretório + `fsync` + `os.replace`). CSV ausente/vazio/Sem as 8 colunas ou sem
     amostras válidas (ex.: `elapsed_s` `nan`) mostra erro claro no rótulo de status e
     na barra de status, **sem diálogo modal e sem gravar arquivo**.
-- **Lateral enxuta + painel direito em abas**: o painel esquerdo (~300–380 px) mantém
-  sempre visíveis apenas a **Conexão** compacta (status, **Conectar/Desconectar** e
-  **Configurar**), o seletor de perfil e o bloco **Execução** (Iniciar, Pausar/Retomar,
-  Avançar segmento, Concluir ciclo, Abortar e Resetar falha), além de um cartão
-  **Próximo passo / contexto** que muda conforme o estado (desconectado, pré-voo de
-  cementação pendente/completo, override manual, ciclo ativo, `DONE` ou `FAULT`) com
-  uma ação única. O hardware detalhado, teste de comunicação, teste de beep e
-  sinalizadores físicos, PID/SSR, override manual e log/recuperação ficam na aba
-  **Configuração**, sempre acessível. A área principal é um **viewport** com abas:
-  **Visão geral** (padrão), **Telemetria** (contextual, só aparece com backend
-  conectado, ciclo ativo/falha ou histórico), **Editor de perfis** (habilitado apenas
-  em `IDLE`/`DONE`) e **Configuração**. A Visão geral traz o pré-voo de cementação
-  (visível apenas quando o perfil selecionado é de cementação), os cartões de material
-  e processo selecionados, a seção **Perfil e preparação** (método de seleção, recarregar
-  e editar no editor), o **preview geral da curva do ciclo**, a seção **Peça: geometria,
-  massa e escalonamento** (campos básicos à vista; atalhos de ligas, opções CAD e
-  parâmetros avançados recolhidos por padrão) e os documentos opcionais do ciclo. Ao
-  iniciar ou retomar um ciclo a UI vai automaticamente para **Telemetria**, sem forçar
-  troca de aba em `DONE`/`FAULT`; a Telemetria também exibe o caminho do **log CSV
-  ativo** e o status de espaço em disco (com alerta destacado se livre < 200 MB ou
-  < 2× o CSV estimado). As seções colapsáveis lembram o estado expandido/recolhido em
-  `QSettings`. O tema visual (`ui/theme.py`) unifica cartões, campos, setas de
-  combo/spin, tabelas e gráficos em toda a aplicação.
+- **Lateral enxuta + painel direito em abas (IHM industrial)**: o painel esquerdo
+  (~300–380 px) mantém sempre visíveis apenas o cartão compacto de **Conexão** (status
+  e **Conectar/Desconectar**), o seletor de perfil e o bloco **Execução**, cujos
+  botões mudam conforme o estado (em `IDLE`, **Iniciar**; em ciclo ativo,
+  Pausar/Retomar, Avançar segmento, Concluir ciclo e Abortar; em `FAULT`, **Resetar
+  falha**), além de uma nota contextual discreta com uma ação única que muda conforme
+  o estado (desconectado, pré-voo de cementação pendente/completo, override manual,
+  ciclo ativo, `DONE` ou `FAULT`). O hardware detalhado, teste de comunicação, teste
+  de beep e sinalizadores físicos, PID/SSR, override manual e log/recuperação ficam na
+  aba **Configuração**, sempre acessível pela barra de abas. A área principal é um
+  **viewport** com abas: **Visão geral** (padrão), **Telemetria** (contextual, só
+  aparece com backend conectado, ciclo ativo/falha ou histórico), **Editor de perfis**
+  (habilitado apenas em `IDLE`/`DONE`) e **Configuração**. A Visão geral traz o
+  pré-voo de cementação (visível apenas quando o perfil selecionado é de cementação),
+  os cartões **Material** e **Processo** (descrição longa recolhida), o **preview da
+  curva do ciclo** logo em seguida, o bloco **Peça e escalonamento** (campos básicos à
+  vista, CAD integrado; atalhos de ligas, opções CAD e parâmetros avançados, incluindo
+  densidade/massa, recolhidos por padrão) e as seções recolhidas **Escolher perfil e
+  preparação** (método de seleção, recarregar/editar e seletor guiado), **Catálogo em
+  árvore** e **Documentos do ciclo**. Ao iniciar ou retomar um ciclo a UI vai
+  automaticamente para **Telemetria**, sem forçar troca de aba em `DONE`/`FAULT`; a
+  Telemetria exibe leituras em estilo de instrumento (valores monoespaçados com PV/SP/
+  Duty/erro coloridos) e o caminho do **log CSV ativo** com o status de espaço em
+  disco (alerta destacado se livre < 200 MB ou < 2× o CSV estimado). As seções
+  colapsáveis lembram o estado expandido/recolhido em `QSettings`. O tema visual
+  (`ui/theme.py`) usa **IHM industrial escura** (fundo grafite, painéis com moldura
+  aço, botões biselados, variantes `primary`/`start`/`danger`/`danger-soft`/`subtle`/
+  `link`, campos e tabelas escuros, checkboxes/rádios próprios, setas SVG e gráficos
+  QPainter coerentes) em toda a aplicação.
 - **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
   com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
   **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100,
@@ -156,7 +162,7 @@ Voltar ao [README](../README.md).
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
-- **Seleção de perfil por rádio**: na seção **Perfil e preparação** (Visão geral), escolha o método
+- **Seleção de perfil por rádio**: na seção recolhível **Escolher perfil e preparação** (Visão geral), escolha o método
   **Todos** (catálogo completo), **Por material** (filtra pela liga da seção de peça) ou
   **Material + peça** (filtra pela liga, prioriza perfis com `workpiece`/escalonamento
   compatíveis com a geometria/tamanho informados e ativa o escalonamento pela peça ao
@@ -199,7 +205,7 @@ Voltar ao [README](../README.md).
   `resfriamento_controlado`, taxa e temperatura final de resfriamento), com validação,
   prévia da curva teórica, importação/exportação JSON e repositório em `profiles/`.
   Abre pelo botão **Editor de perfis** no viewport (ou **Editar no editor** na seção
-  Perfil e preparação da Visão geral), habilitado apenas em `IDLE`/`DONE`; em ciclo
+  Escolher perfil e preparação da Visão geral), habilitado apenas em `IDLE`/`DONE`; em ciclo
   ativo o viewport volta ao contexto operacional.
 - **Telemetria ao vivo sob demanda**: o botão **Telemetria** só aparece quando há
   contexto operacional (backend conectado, ciclo ativo/falha ou dados no histórico) e

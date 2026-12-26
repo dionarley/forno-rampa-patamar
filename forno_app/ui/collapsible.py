@@ -39,17 +39,10 @@ class CollapsibleSection(QWidget):
                 expanded = str(stored).strip().lower() in ("1", "true", "yes", "on")
 
         self.toggle_button = QPushButton(self)
+        self.toggle_button.setObjectName("sectionHeader")
         self.toggle_button.setCheckable(True)
         self.toggle_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.toggle_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.toggle_button.setStyleSheet(
-            "QPushButton {"
-            " background-color: #f8fafc; color: #334155; border: 1px solid #e2e8f0;"
-            " border-radius: 9px; font-weight: 700; padding: 7px 10px; text-align: left;"
-            "}"
-            "QPushButton:hover { background-color: #eef4fb; border-color: #c7d9ee; color: #1864ab; }"
-            "QPushButton:checked { background-color: #eef4fb; border-color: #c7d9ee; color: #1864ab; }"
-        )
         self.toggle_button.clicked.connect(self._on_header_clicked)
 
         self._body = QWidget(self)

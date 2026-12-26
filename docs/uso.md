@@ -13,18 +13,23 @@ nas seções seguintes.
 
 ![Visão geral com cartões de material e processo, controles de execução e preview do ciclo](img/01-visao-geral.png)
 
-Use a coluna esquerda para **Conectar**, escolher o **Perfil de tratamento**,
-controlar a execução e acompanhar o cartão **Próximo passo / contexto**. Na área
-principal, os cartões mostram a liga e o processo selecionados (incluindo avisos de
-segurança e origem do dado), o preview teórico da curva e, mais abaixo, a peça e o
-escalonamento.
+A interface usa tema escuro de **IHM industrial** (fundo grafite, painéis com moldura
+metálica, leituras numéricas monoespaçadas e cores de estado). Use a coluna esquerda
+para **Conectar**, escolher o **Perfil de tratamento** e operar a execução: os botões
+do bloco **Execução** aparecem conforme o estado (em `IDLE`, só **Iniciar**; em ciclo
+ativo, Pausar/Retomar, Avançar segmento, Concluir ciclo e Abortar; em `FAULT`,
+**Resetar falha**). Logo abaixo fica uma nota contextual discreta que resume o próximo
+passo. Na área principal, os cartões **Material** e **Processo** (com a descrição
+longa recolhida) vêm seguidos do preview teórico da curva e do bloco **Peça e
+escalonamento** (geometria, massa e CAD). As seções **Escolher perfil e preparação**,
+**Catálogo em árvore** e **Documentos do ciclo** ficam recolhidas por padrão.
 
 ### 2. Seletor guiado pelo catálogo aberto
 
 ![Seletor guiado com quatro etapas e origem do perfil na Visão geral](img/07-catalogo-seletor-guiado.png)
 
-Em **Perfil e preparação**, o seletor guiado percorre **1. Finalidade → 2. Processo →
-3. Liga → 4. Perfil recomendado**. Escolher uma liga atualiza o cartão de material e
+Na seção recolhível **Escolher perfil e preparação**, o seletor guiado percorre
+**1. Finalidade → 2. Processo → 3. Liga → 4. Perfil recomendado**. Escolher uma liga atualiza o cartão de material e
 as compatibilidades com a peça atual; **Aplicar ao perfil e escalonamento** carrega o
 perfil, seleciona a liga e ativa o escalonamento. A linha de origem mostra fonte,
 norma de referência, licença e versão do catálogo; o aviso em amarelo indica
@@ -235,8 +240,8 @@ script de novo apenas se mover a pasta do projeto.
 
 Fluxo típico:
 
-1. **Conexão**: na aba **Configuração** (ou pelo botão **Configurar** no cartão
-   **Conexão** da lateral esquerda) escolha a **família** (`Simulação / bancada`,
+1. **Conexão**: na aba **Configuração** (ou no cartão compacto de conexão da lateral
+   esquerda, para conectar/desconectar direto) escolha a **família** (`Simulação / bancada`,
    `Microcontrolador (MCU)` ou `Controladora PID dedicada`), o **modelo/perfil**, o
    **papel** (`FULL_LOOP`, `SUPERVISED_DUTY` ou `READ_ONLY_MONITOR`) e, conforme o
    enlace, porta/baud/paridade/slave-ID ou host/porta TCP. Use **Testar comunicação**
@@ -248,21 +253,22 @@ Fluxo típico:
    30×, 60×) — o worker subdivide o passo para manter PID e segurança na mesma
    resolução de 1 s.
 2. **Perfil e viewport**: selecione um perfil no combo da lateral esquerda ou na seção
-   **Perfil e preparação** da **Visão geral**; a Visão geral atualiza os cartões de
-   material e processo (etapas, descrição/norma) e o preview geral da curva. Para
-   editar, abra o botão **Editor de perfis** (valide e veja a **Prévia da curva**) ou
-   importe/exporte JSON; use **Visão geral** para voltar. Na seção **Peça: geometria,
-   massa e escalonamento** (Visão geral) informe liga/geometria/dimensões
+   recolhível **Escolher perfil e preparação** da **Visão geral**; a Visão geral
+   atualiza os cartões **Material** e **Processo** (etapas e descrição/norma recolhida)
+   e o preview da curva logo em seguida. Para editar, abra **Editor de perfis**
+   (valide e veja a **Prévia da curva**) ou importe/exporte JSON; use **Visão geral**
+   para voltar. No bloco **Peça e escalonamento** (Visão geral) informe
+   liga/geometria/dimensões
    (ou use o `workpiece` do JSON) ou clique em **Importar CAD (STEP/STL/DXF/SVG)** para
    calcular volume, área superficial, bbox, S/V, massa e seção crítica (unidade de
    entrada, extrusão 2D e demais opções no subgrupo recolhível **Opções CAD**; o
    indicador mostra **calculado via CAD** ou **override manual**; use **Remover CAD**
    para desfazer uma importação). A liga pode ser escolhida no combo (com as ligas
-   separadas por aplicação) ou nos atalhos agrupados por aplicação; paredes, volume e
-   parâmetros de patamar ficam em **Parâmetros avançados**. Ative o escalonamento e
+   separadas por aplicação) ou nos atalhos agrupados por aplicação; paredes, volume,
+   densidade, massa e parâmetros de patamar ficam em **Parâmetros avançados**. Ative o escalonamento e
    confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
-   Para escolher pelo catálogo aberto, use o **seletor guiado** em **Perfil e
-   preparação** (`Finalidade → Processo → Liga → Perfil recomendado`) e o botão
+   Para escolher pelo catálogo aberto, use o **seletor guiado** em **Escolher perfil
+   e preparação** (`Finalidade → Processo → Liga → Perfil recomendado`) e o botão
    **Aplicar ao perfil e escalonamento** (que também seleciona a liga e ativa o
    escalonamento), ou a seção recolhível **Catálogo em árvore** na **Visão geral**:
    a busca filtra os três níveis (`Processo → Finalidade → Liga/Perfil`), o duplo
