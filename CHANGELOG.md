@@ -1,6 +1,6 @@
 # Changelog
 
-## [Não lançado]
+## [0.9.0] — 2026-12-26
 
 - Reformulação visual e estrutural da UI com **tema escuro de IHM industrial**
   (`forno_app/ui/theme.py`): fundo grafite, painéis com moldura metálica, botões
@@ -115,3 +115,5 @@ Primeira versão pública do controlador de rampa/patamar.
   permanecem sem dados extraídos.
 
 [0.8.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.8.0
+
+[0.9.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.0
