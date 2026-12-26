@@ -25,11 +25,26 @@ from typing import Any, Iterable
 
 CATALOG_SCHEMA_VERSION = 1
 SUPPORTED_CATALOG_SCHEMA_VERSIONS = (1,)
-DEFAULT_CATALOG_VERSION = "2026.12-open.7"
+DEFAULT_CATALOG_VERSION = "2026.12-open.8"
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "alloys_open"
 DEFAULT_CATALOG_PATH = DATA_DIR / "catalog.json"
 DEFAULT_SCHEMA_PATH = DATA_DIR / "schema.json"
 DEFAULT_PROFILES_DIR = Path(__file__).resolve().parents[2] / "profiles"
+
+MATERIAL_FAMILY_FERROUS = "ferrous"
+MATERIAL_FAMILY_NONFERROUS = "nonferrous"
+MATERIAL_FAMILY_NONMETAL = "nonmetal"
+MATERIAL_FAMILIES: tuple[str, ...] = (
+    MATERIAL_FAMILY_FERROUS,
+    MATERIAL_FAMILY_NONFERROUS,
+    MATERIAL_FAMILY_NONMETAL,
+)
+MATERIAL_FAMILY_ORDER: tuple[str, ...] = MATERIAL_FAMILIES
+MATERIAL_FAMILY_LABELS_PT: dict[str, str] = {
+    MATERIAL_FAMILY_FERROUS: "Ferrosos",
+    MATERIAL_FAMILY_NONFERROUS: "Não ferrosos",
+    MATERIAL_FAMILY_NONMETAL: "Outros / não metais",
+}
 
 REQUIRED_PROVENANCE_KEYS: tuple[str, ...] = (
     "source_name",
@@ -45,6 +60,7 @@ REQUIRED_MATERIAL_KEYS: tuple[str, ...] = (
     "canonical_name",
     "aliases",
     "application_group",
+    "material_family",
     *REQUIRED_PROVENANCE_KEYS,
     "requires_user_validation",
 )
@@ -104,6 +120,7 @@ class MaterialEntry:
     canonical_name: str
     aliases: tuple[str, ...]
     application_group: str
+    material_family: str
     nominal_density_kg_m3: float
     typical_temp_range_c: tuple[float, float]
     source_name: str
@@ -114,6 +131,10 @@ class MaterialEntry:
     requires_user_validation: bool
     source_id: str = ""
     safety_warnings: tuple[str, ...] = ()
+
+    @property
+    def material_family_label_pt(self) -> str:
+        return MATERIAL_FAMILY_LABELS_PT.get(self.material_family, self.material_family)
 
     @property
     def temp_min_c(self) -> float:
@@ -242,6 +263,10 @@ class OpenCatalog:
     def application_group_for(self, name_or_alias: Any) -> str | None:
         material = self.resolve_material(name_or_alias)
         return material.application_group if material is not None else None
+
+    def material_family_for(self, name_or_alias: Any) -> str | None:
+        material = self.resolve_material(name_or_alias)
+        return material.material_family if material is not None else None
 
     def entry_for_profile_file(self, filename: str) -> CatalogEntry | None:
         return self._entry_by_profile_file.get(Path(str(filename)).name)
@@ -443,6 +468,11 @@ def validate_catalog_data(
         for key in ("id", "canonical_name", "application_group", "notes"):
             if key in mat and not _is_nonempty_str(mat.get(key)):
                 errors.append(f"{tag}: '{key}' deve ser string não vazia")
+        if "material_family" in mat and mat.get("material_family") not in MATERIAL_FAMILIES:
+            errors.append(
+                f"{tag}: material_family inválida ({mat.get('material_family')!r}; "
+                f"esperado um de {MATERIAL_FAMILIES})"
+            )
         for key in ("source_name", "standard_ref", "license"):
             if key in mat and not _is_nonempty_str(mat.get(key)):
                 errors.append(f"{tag}: '{key}' obrigatório (proveniência)")
@@ -601,6 +631,7 @@ def _parse_catalog(data: dict[str, Any]) -> OpenCatalog:
                 canonical_name=str(m["canonical_name"]),
                 aliases=tuple(str(a) for a in m.get("aliases", [])),
                 application_group=str(m["application_group"]),
+                material_family=str(m["material_family"]),
                 nominal_density_kg_m3=float(m["nominal_density_kg_m3"]),
                 typical_temp_range_c=(
                     float(m["typical_temp_range_c"][0]),
@@ -739,13 +770,28 @@ def provenance_fields(material: MaterialEntry) -> tuple[str, ...]:
 
 
 def materials_by_application(catalog: OpenCatalog) -> dict[str, list[MaterialEntry]]:
-    """Agrupa as ligas do catálogo por ``application_group``."""
+    """Agrupa os materiais do catálogo por ``application_group``."""
     groups: dict[str, list[MaterialEntry]] = {}
     for material in catalog.materials:
         groups.setdefault(material.application_group, []).append(material)
     for items in groups.values():
         items.sort(key=lambda m: (m.canonical_name.lower(), m.id))
     return groups
+
+
+def materials_by_family(catalog: OpenCatalog) -> dict[str, list[MaterialEntry]]:
+    """Agrupa os materiais do catálogo pela família ampla (ferrosos/não ferrosos/não metais)."""
+    groups: dict[str, list[MaterialEntry]] = {family: [] for family in MATERIAL_FAMILY_ORDER}
+    for material in catalog.materials:
+        groups.setdefault(material.material_family, []).append(material)
+    for items in groups.values():
+        items.sort(key=lambda m: (m.canonical_name.lower(), m.id))
+    return groups
+
+
+def material_family_label_pt(family: str) -> str:
+    """Rótulo em português da família ampla (com fallback para o próprio valor)."""
+    return MATERIAL_FAMILY_LABELS_PT.get(str(family), str(family))
 
 
 def profile_id_from_filename(filename: str) -> str:

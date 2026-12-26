@@ -27,7 +27,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core.catalog import CatalogEntry, OpenCatalog
+from ..core.catalog import (
+    MATERIAL_FAMILY_LABELS_PT,
+    MATERIAL_FAMILY_ORDER,
+    CatalogEntry,
+    OpenCatalog,
+)
 from ..core.profile import Profile
 from ..core.taxonomy import (
     Compatibility,
@@ -287,12 +292,38 @@ class GuidedProfileSelector(QWidget):
         process_id = self.process_combo.currentData()
         options = guided_options(catalog, purpose_id=purpose_id, process_id=process_id)
         self.material_combo.clear()
+        by_family: dict[str, list] = {}
         for material in options.materials:
-            self.material_combo.addItem(material.id, material.id)
+            by_family.setdefault(material.material_family, []).append(material)
+        model = self.material_combo.model()
+        for family_key in MATERIAL_FAMILY_ORDER:
+            materials = by_family.get(family_key) or []
+            if not materials:
+                continue
+            self.material_combo.addItem(
+                f"— {MATERIAL_FAMILY_LABELS_PT.get(family_key, family_key)} —", None
+            )
+            header_idx = self.material_combo.count() - 1
+            item = model.item(header_idx) if model is not None and hasattr(model, "item") else None
+            if item is not None:
+                item.setEnabled(False)
+                item.setSelectable(False)
+            for material in materials:
+                self.material_combo.addItem(material.id, material.id)
+                self.material_combo.setItemData(
+                    self.material_combo.count() - 1,
+                    f"{material.canonical_name}\n"
+                    f"Família: {material.material_family_label_pt}\n"
+                    f"Aplicação: {material.application_group}",
+                    Qt.ItemDataRole.ToolTipRole,
+                )
         if previous:
             self._select_data(self.material_combo, previous.get("material_id"))
-        if self.material_combo.currentIndex() < 0 and self.material_combo.count():
-            self.material_combo.setCurrentIndex(0)
+        if self.material_combo.currentData() is None:
+            for idx in range(self.material_combo.count()):
+                if self.material_combo.itemData(idx) is not None:
+                    self.material_combo.setCurrentIndex(idx)
+                    break
         self._populate_profiles(previous)
 
     def _populate_profiles(self, previous: dict[str, Any] | None = None) -> None:
@@ -445,12 +476,14 @@ class GuidedProfileSelector(QWidget):
         if entry is not None and material is not None:
             provenance = (
                 f"Origem: catálogo {entry.catalog_version} · "
-                f"{material.canonical_name} ({material.id})"
+                f"{material.canonical_name} ({material.id}) · "
+                f"Família: {material.material_family_label_pt}"
             )
             if material.is_indicative or material.requires_user_validation:
                 provenance += " · indicativo — requer validação do usuário"
             self.provenance_label.setText(provenance)
             self.provenance_label.setToolTip(
+                f"Família: {material.material_family_label_pt}\n"
                 f"Fonte: {material.source_name}\n"
                 f"Referência: {material.standard_ref}\n"
                 f"Licença: {material.license}\n"
@@ -680,6 +713,7 @@ class CatalogTreeWidget(QWidget):
         ]
         if leaf.material is not None:
             parts.extend(leaf.material.aliases)
+            parts.append(leaf.material.material_family_label_pt)
         return _fold(" ".join(parts))
 
     @staticmethod
@@ -695,6 +729,7 @@ class CatalogTreeWidget(QWidget):
         if leaf.data_source_ref:
             lines.append(f"Fonte: {leaf.data_source_ref}")
         if leaf.material is not None:
+            lines.append(f"Família: {leaf.material.material_family_label_pt}")
             lines.append(
                 f"Densidade nominal: {leaf.material.nominal_density_kg_m3:g} kg/m³ · "
                 f"faixa típica {leaf.material.temp_min_c:g}–{leaf.material.temp_max_c:g} °C"
@@ -886,8 +921,14 @@ class CatalogTreeWidget(QWidget):
             self.detail_label.setText(str(data.get("provenance_badge") or ""))
             return
         warnings = leaf.material.safety_warnings if leaf.material is not None else ()
+        family_text = (
+            f"Família: {leaf.material.material_family_label_pt}\n"
+            if leaf.material is not None
+            else ""
+        )
         text = (
             f"{leaf.taxonomy_path}\n"
+            f"{family_text}"
             f"{leaf.provenance_badge}\n"
             f"Compatibilidade da peça: {leaf.compatibility.summary_pt()}"
         )

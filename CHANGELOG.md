@@ -1,5 +1,32 @@
 # Changelog
 
+## [Não lançado]
+
+- Classificação ampla de materiais em **ferrosos**, **não ferrosos** e **outros /
+  não metais** (`material_family` em `data/alloys_open/catalog.json`,
+  `schema.json`, `MaterialEntry`/`OpenCatalog` e `geometry.py`), refletida em
+  primeiro nível no combo de material, nos atalhos da peça, no seletor guiado, na
+  árvore e no cartão **Material** (com a família também nos tooltips/badges). Os
+  107 materiais anteriores foram mapeados (25 ferrosos, 82 não ferrosos; A286 é
+  ferroso e Inconel 718 não ferroso) e materiais personalizados/desconhecidos
+  ficam em **Outros / não metais**.
+- Catálogo `2026.12-open.8` (109 materiais, 88 perfis, 15 processos e 10
+  finalidades): acrescenta os vidros **soda-lima (float)** e **borossilicato 3.3**
+  como referência indicativa de alívio de tensões (fonte
+  `livros-normas-vidros-ceramicas`: ASM Engineered Materials Handbook Vol. 4,
+  ASTM C336/C598, ISO 7884-4/7884-7 e ISO 3585), com densidade nominal e região
+  típica de annealing/strain apenas indicativas e avisos explícitos de
+  fragilidade/choque térmico. **Nenhum perfil de forno foi criado para vidros**:
+  eles não entram no seletor guiado/árvore, mas podem ser escolhidos como
+  material da peça no combo/atalhos para densidade e massa, com aviso de que não
+  há receita cadastrada.
+- Documentação e testes atualizados: `docs/catalogo-mestre.md`,
+  `docs/referencias.md`, `docs/recursos.md`, `docs/arquitetura.md`,
+  `docs/uso.md`, `docs/seguranca.md`, `docs/esquemas.md`, `README.md`,
+  `data/alloys_open/README.md`, `tests/test_catalog_taxonomy.py`,
+  `tests/test_profile_state.py`, `tests/test_catalog_ui.py` e
+  `tests/test_ui_smoke.py`.
+
 ## [0.9.0] — 2026-12-26
 
 - Reformulação visual e estrutural da UI com **tema escuro de IHM industrial**

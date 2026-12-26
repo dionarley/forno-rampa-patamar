@@ -35,9 +35,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 
 | Módulo | Responsabilidade |
 |---|---|
-| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais e a classificação das ligas por aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) usada para agrupar combo e atalhos da UI. |
+| `geometry.py` | `WorkpieceSpec`: volume/massa calculada ou sobrescrita, espessura/seção crítica (mm → pol) e massa térmica relativa para cilindro sólido, tubo oco, bloco e custom; para peças CAD guarda origem (`source_type`, `source_path`, `hash_sha256`), unidade de entrada, extrusão, área 2D, área superficial, bbox, fator de forma e deriva `volume_cm3`, `razao_sv_cm`, `secao_critica_estimada_mm`/`secao_critica_mm` (com override manual em `espessura_secao_mm`). Também mantém as densidades nominais (incluindo vidros), o grupo de aplicação (`material_application_key`, `material_application_label`, `group_materials_by_application`) e a família ampla (`material_family_key`, `material_family_label`, `group_materials_by_family`, `group_materials_by_family_and_application`: ferrosos, não ferrosos, outros/não metais; custom cai em não metais), usados para agrupar combo e atalhos da UI. |
 | `profile.py` | `Profile`/`Segment` (dataclasses), validação de limites, conversão °C/h ↔ °C/min, JSON (`schema_version=2`, lê v1), blocos `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`, campos de patamar exato/estratégia/supervisão, `preview_curve()`, `max_target_c` (maior `target_c` dos segmentos, usado na compatibilidade) e metadados opcionais do catálogo/processo (`taxonomy_path`, `catalog_version`, `data_source_ref`, `cooling_medium`, `atmosphere`, `soak_rule_min_per_mm`) só serializados quando presentes. |
-| `catalog.py` | Catálogo aberto local/versionado (`data/alloys_open/catalog.json`, schema `1`, versão `2026.12-open.7`, 107 ligas — 65 delas sem perfil próprio, 88 entradas, 15 processos e 10 finalidades): `OpenCatalog`, `load_catalog()`, `default_catalog()`, proveniência explícita por liga (`source_name`, `standard_ref`, `license`, densidade nominal, faixa térmica típica, notas, `is_indicative`, `requires_user_validation`, avisos), resolução normalizada de IDs/aliases, `data_source_ref`, validação sem rede (`validate_catalog_data()`/`validate_catalog_dataset()`) e helpers de agrupamento. Todo o dataset é indicativo. |
+| `catalog.py` | Catálogo aberto local/versionado (`data/alloys_open/catalog.json`, schema `1`, versão `2026.12-open.8`, 109 materiais — 107 ligas metálicas, das quais 65 sem perfil próprio, e 2 vidros sem perfil; 25 ferrosos, 82 não ferrosos e 2 não metais; 88 entradas, 15 processos e 10 finalidades): `OpenCatalog`, `load_catalog()`, `default_catalog()`, proveniência explícita por material (`source_name`, `standard_ref`, `license`, densidade nominal, faixa térmica típica, notas, `is_indicative`, `requires_user_validation`, avisos, `application_group` e `material_family` com constantes/rótulos `MATERIAL_FAMILIES`/`MATERIAL_FAMILY_LABELS_PT`), resolução normalizada de IDs/aliases (ignorando acentos), `data_source_ref`, validação sem rede (`validate_catalog_data()`/`validate_catalog_dataset()`) e helpers de agrupamento (`materials_by_application`, `materials_by_family`). Todo o dataset é indicativo. |
 | `taxonomy.py` | `PieceState`, `Compatibility`, `check_compatibility()` (sinaliza `t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga` usando `max_target_c`, `revenido_fragilizacao` em revenido 250–350 °C no processo `tempera_revenimento`, `secao_exige_oleo`, `massa_fora_faixas_ganhos`, `massa_distante_referencia` sem bloquear), `build_taxonomy_tree()` (Processo → Finalidade → Liga/Perfil; ramos sem perfis omitidos; personalizados em `Outros / não classificados`) e `guided_options()` para as quatro etapas do seletor. |
 | `signaling.py` | Lógica pura de sinalização física: `SignalCommand(mode, buzzer, beacon)` com LEDs derivados por prioridade (`led_red`/`led_amber`/`led_green`, `bitmask()` para o registro Modbus, `to_wire()` para o comando JSON `signal`), `signal_for_alert()`, `silence_signal()` (mantém LED + baliza em perigo/aviso, desliga só o buzzer), modos silenciosos `run` (verde em `RAMP`/`SOAK`/`COOL`/`DONE` mantido) e `hold` (laranja em `HOLD` sem alarme) e `automatic_signal_for_sample()` (`FAULT:*` → danger, `GUARD:*` → warning, `DONE` com `profile_complete` → notice, execução normal → run). Sem Qt, relógio ou hardware. |
 | `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque (regra `soak_min_per_in` ou, se `soak_min_per_mm > 0`, prioridade `soak_min_per_mm × espessura_mm`), tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e metadados do perfil e recalcula `soak_duration_s` ao escalonar. |
@@ -170,9 +170,10 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   operacional: backend conectado, estado ativo/falha ou dados no gráfico), **Editor de
   perfis** (apenas em `IDLE`/`DONE`) e **Configuração** (sempre acessível). A Visão
   geral contém o pré-voo de cementação contextual (visível apenas para perfis de
-  cementação), os cartões do material selecionado (liga, aplicação, densidade
-  nominal/em uso, perfis, badge compacto de proveniência e avisos de segurança com
-  detalhes em tooltip) e do processo (etapas e descrição/norma recolhida), o
+  cementação), os cartões do material selecionado (liga, aplicação, família ampla,
+  densidade nominal/em uso, perfis, badge compacto de proveniência e avisos de
+  segurança com detalhes em tooltip) e do processo (etapas e descrição/norma
+  recolhida), o
   **preview da curva do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado),
   o bloco **Peça e escalonamento** com resumo integrado (massa/seção), combo de liga
   editável, geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
@@ -202,15 +203,17 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   densidade sugerida, sem sobrescrever valores explícitos do JSON.
 - `catalog_widgets.py`: `GuidedProfileSelector` (quatro etapas encadeadas
   `Finalidade → Processo → Liga → Perfil recomendado`, aviso de proveniência,
-  compatibilidade da peça e botão **Aplicar ao perfil e escalonamento**) e
+  compatibilidade da peça e botão **Aplicar ao perfil e escalonamento**; a lista de
+  ligas é agrupada por família ampla com cabeçalhos desabilitados) e
   `CatalogTreeWidget` (`QTreeWidget` de três níveis com busca textual sem acento,
   expansão por processo, cor/estado de compatibilidade, duplo clique para carregar e
-  menu contextual com carregar, aplicar + escalonamento, abrir no editor e usar liga);
-  tooltips e detalhe exibem o resumo dos metadados de processo (`_profile_process_metadata_text`)
-  quando o perfil os declara.
+  menu contextual com carregar, aplicar + escalonamento, abrir no editor e usar liga;
+  a busca também encontra a família); tooltips e detalhe exibem família, proveniência
+  e o resumo dos metadados de processo (`_profile_process_metadata_text`) quando o
+  perfil os declara.
   Ambos consomem apenas `core/catalog.py`/`core/taxonomy.py` locais, sem rede, e são
-  integrados à **Visão geral** de `main_window.py`; o cartão de material exibe badge
-  de origem/licença e avisos de segurança.
+  integrados à **Visão geral** de `main_window.py`; o cartão de material exibe
+  família, badge de origem/licença e avisos de segurança.
 - `cad_worker.py`: `CadLoadWorker(QThread)` — inspeciona/carrega CAD fora da thread
   da UI; para 2D sem extrusão emite `inspected` (aguarda o campo de extrusão), senão
   `loaded` com `CadLoadResult` ou `failed` com a mensagem de erro.

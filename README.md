@@ -4,8 +4,8 @@ Aplicação desktop Linux (Python + PySide6) com interface de **IHM industrial e
 para controlar rampas e patamares de fornos elétricos de tratamento térmico:
 normalização, recozimento, têmpera, revenido, cementação em caixa, nitretação, alívio
 de tensões pós-solda, ferros fundidos, magnésio, zinco, ligas de alumínio,
-cobre-berílio e aços especiais. Funciona offline, com simulador embutido e catálogo
-aberto indicativo. Versão atual: **v0.9.0**.
+cobre-berílio, aços especiais e vidros (alívio de tensões, apenas referência). Funciona
+offline, com simulador embutido e catálogo aberto indicativo. Versão atual: **v0.9.0**.
 
 ![Visão geral da aplicação com o simulador conectado](docs/img/01-visao-geral.png)
 
@@ -21,10 +21,12 @@ aberto indicativo. Versão atual: **v0.9.0**.
 - **Controle PID + SSR zero-crossing** com anti-windup, derivada na medição e
   time-proportioning; máquina de estados `IDLE → RAMP → SOAK → COOL → DONE`, `HOLD` e
   `FAULT` travado até reset manual.
-- **Catálogo aberto e taxonomia navegável**: 107 ligas (65 delas cadastradas apenas
-  como referência, sem perfil próprio), 88 perfis, 15 processos e 10 finalidades, com
-  seletor guiado (`Finalidade → Processo → Liga → Perfil`), árvore com busca e
-  proveniência explícita. Dados **indicativos**: validar em norma/certificado.
+- **Catálogo aberto, famílias e taxonomia navegável**: 109 materiais — 107 ligas
+  metálicas (65 delas cadastradas apenas como referência, sem perfil próprio) e 2
+  vidros sem perfil — classificados em **ferrosos**, **não ferrosos** e **outros/não
+  metais**; 88 perfis, 15 processos e 10 finalidades, com seletor guiado
+  (`Finalidade → Processo → Liga → Perfil`), árvore com busca e proveniência
+  explícita. Dados **indicativos**: validar em norma/certificado.
 - **Segurança e sinalização**: supervisão de sensor, runaway, sobretemperatura e
   comunicação; LEDs, baliza e buzzer com teste de bancada e watchdogs locais.
 - **Peça, CAD e escalonamento**: geometria/massa, seção crítica, importação

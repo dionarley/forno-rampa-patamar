@@ -106,10 +106,10 @@ corte físico independente nem sirene/baliza certificadas.
 forno-rampa-patamar/
 ├── forno_app/
 │   ├── core/                  # sem Qt: regras de controle e segurança
-│   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, massa térmica relativa
+│   │   ├── geometry.py        # WorkpieceSpec: massa, seção crítica, famílias amplas e densidades
 │   │   ├── signaling.py       # LEDs/baliza/buzzer por prioridade (puro, sem Qt/hardware)
 │   │   ├── profile.py         # Profile/Segment, validação, JSON (v2 + legado v1), preview_curve
-│   │   ├── catalog.py         # catálogo aberto versionado, proveniência, aliases e validação
+│   │   ├── catalog.py         # catálogo aberto versionado, proveniência, famílias, aliases e validação
 │   │   ├── taxonomy.py        # árvore de 3 níveis, opções guiadas e compatibilidade da peça
 │   │   ├── carburizing.py     # cementação em caixa: supervisor multiponto, estratégias de patamar, camada e checklist
 │   │   ├── profile_scaler.py  # ScalingPolicy, scale_profile, diffs, alerta de têmpera
@@ -263,9 +263,14 @@ Fluxo típico:
    calcular volume, área superficial, bbox, S/V, massa e seção crítica (unidade de
    entrada, extrusão 2D e demais opções no subgrupo recolhível **Opções CAD**; o
    indicador mostra **calculado via CAD** ou **override manual**; use **Remover CAD**
-   para desfazer uma importação). A liga pode ser escolhida no combo (com as ligas
-   separadas por aplicação) ou nos atalhos agrupados por aplicação; paredes, volume,
-   densidade, massa e parâmetros de patamar ficam em **Parâmetros avançados**. Ative o escalonamento e
+   para desfazer uma importação). O material pode ser escolhido no combo ou nos
+   atalhos, ambos agrupados primeiro por família ampla (**Ferrosos**, **Não
+   ferrosos**, **Outros / não metais**) e depois por aplicação; paredes, volume,
+   densidade, massa e parâmetros de patamar ficam em **Parâmetros avançados**. O
+   cartão **Material** mostra a família e os avisos do catálogo; os dois vidros
+   cadastrados aparecem em **Outros / não metais** com densidade nominal indicativa
+   e avisos de fragilidade/choque térmico, mas **sem perfil de forno** (não são
+   receitas de annealing). Ative o escalonamento e
    confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
    Para escolher pelo catálogo aberto, use o **seletor guiado** em **Escolher perfil
    e preparação** (`Finalidade → Processo → Liga → Perfil recomendado`) e o botão
@@ -398,9 +403,11 @@ banda/`HOLD`/desvio, falhas agrupadas, status `ok`/`atencao`/`falha`/`incompleto
 múltiplos ciclos e `cycle_index`, metadados laterais), a leitura de CSV com rotações e
 sidecar, a escrita atômica e a geração opcional na UI (seção recolhida, log ativo,
 cancelamento e erros sem gravar nem abrir diálogo modal). `tests/test_catalog_taxonomy.py`
-e `tests/test_catalog_ui.py` cobrem o catálogo aberto, a taxonomia em três níveis, o
-seletor guiado, os metadados opcionais de processo, a compatibilidade por
-`max_target_c`/`revenido_fragilizacao` e a seleção guiada/tree na UI.
+e `tests/test_catalog_ui.py` cobrem o catálogo aberto, a classificação por família
+ampla (ferrosos, não ferrosos e não metais), os vidros sem perfil e seu
+comportamento na UI, a taxonomia em três níveis, o seletor guiado, os metadados
+opcionais de processo, a compatibilidade por `max_target_c`/`revenido_fragilizacao`
+e a seleção guiada/tree na UI.
 
 
 ---

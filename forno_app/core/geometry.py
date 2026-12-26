@@ -23,8 +23,18 @@ cm² e kg).
 from __future__ import annotations
 
 import math
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Iterable
+
+from .catalog import (
+    MATERIAL_FAMILY_FERROUS,
+    MATERIAL_FAMILY_NONFERROUS,
+    MATERIAL_FAMILY_NONMETAL,
+    MATERIAL_FAMILY_ORDER,
+    MATERIAL_FAMILIES,
+    MATERIAL_FAMILY_LABELS_PT,
+)
 
 INCH_MM = 25.4
 DEFAULT_DENSITY_KG_M3 = 7850.0  # aços liga / aço-carbono
@@ -112,7 +122,21 @@ _KNOWN_MATERIAL_DENSITIES_KG_M3: dict[str, float] = {
     "AZ31B": 1770.0,
     "AZ91D": 1810.0,
     "ZAMAK3": 6600.0,
-    # Ligas de alumínio citadas sem perfil (catálogo 2026.12-open.7).
+    # Vidros (não metais) — densidades nominais indicativas.
+    "VIDROSODALIME": 2500.0,
+    "VIDROSODALIMAFLOAT": 2500.0,
+    "VIDROSODALIMA": 2500.0,
+    "VIDROSODACALCARIO": 2500.0,
+    "SODALIMEGLASS": 2500.0,
+    "FLOATGLASS": 2500.0,
+    "VIDROBOROSILICATO33": 2230.0,
+    "VIDROBOROSSILICATO33": 2230.0,
+    "BOROSILICATO33": 2230.0,
+    "BOROSILICATEGLASS33": 2230.0,
+    "BORO33": 2230.0,
+    "PYREX7740": 2230.0,
+    "DURAN": 2230.0,
+    # Ligas de alumínio citadas sem perfil (catálogo 2026.12-open.7; mantidas em 2026.12-open.8).
     "AA1060": 2700.0,
     "1060": 2700.0,
     "AA1100": 2700.0,
@@ -292,7 +316,7 @@ _MATERIAL_APPLICATIONS: dict[str, str] = {
     "AZ31B": "magnesium",
     "AZ91D": "magnesium",
     "ZAMAK3": "zinc",
-    # Ligas de alumínio citadas sem perfil (catálogo 2026.12-open.7).
+    # Ligas de alumínio citadas sem perfil (catálogo 2026.12-open.7; mantidas em 2026.12-open.8).
     "AA1060": "aluminio_geral",
     "1060": "aluminio_geral",
     "AA1100": "aluminio_geral",
@@ -423,6 +447,79 @@ _MATERIAL_APPLICATIONS: dict[str, str] = {
     "3560": "aluminio_fundido",
     "AAALCLAD7475": "aero_aluminum",
     "ALCLAD7475": "aero_aluminum",
+    # Vidros e outros não metais (catálogo 2026.12-open.8).
+    "VIDROSODALIME": "vidros",
+    "VIDROSODALIMAFLOAT": "vidros",
+    "VIDROSODALIMA": "vidros",
+    "VIDROSODACALCARIO": "vidros",
+    "SODALIMEGLASS": "vidros",
+    "FLOATGLASS": "vidros",
+    "VIDROBOROSILICATO33": "vidros",
+    "VIDROBOROSSILICATO33": "vidros",
+    "BOROSILICATO33": "vidros",
+    "BOROSILICATEGLASS33": "vidros",
+    "BORO33": "vidros",
+    "PYREX7740": "vidros",
+    "DURAN": "vidros",
+}
+
+# Mapa grupo de aplicação -> família ampla; casos ambíguos (naval e
+# superligas) e aliases sem grupo de aplicação ficam em overrides explícitos.
+_APPLICATION_FAMILIES: dict[str, str] = {
+    "industrial": MATERIAL_FAMILY_FERROUS,
+    "tool": MATERIAL_FAMILY_FERROUS,
+    "special_steel": MATERIAL_FAMILY_FERROUS,
+    "cast_iron": MATERIAL_FAMILY_FERROUS,
+    "aero_steel": MATERIAL_FAMILY_FERROUS,
+    "aero_superalloy": MATERIAL_FAMILY_NONFERROUS,
+    "aero_aluminum": MATERIAL_FAMILY_NONFERROUS,
+    "aluminio_geral": MATERIAL_FAMILY_NONFERROUS,
+    "aluminio_fundido": MATERIAL_FAMILY_NONFERROUS,
+    "aero_titanium": MATERIAL_FAMILY_NONFERROUS,
+    "naval": MATERIAL_FAMILY_NONFERROUS,
+    "cobre_berilio": MATERIAL_FAMILY_NONFERROUS,
+    "magnesium": MATERIAL_FAMILY_NONFERROUS,
+    "zinc": MATERIAL_FAMILY_NONFERROUS,
+    "vidros": MATERIAL_FAMILY_NONMETAL,
+    "custom": MATERIAL_FAMILY_NONMETAL,
+}
+
+# Overrides explícitos por chave normalizada (material/alias -> família ampla).
+_MATERIAL_FAMILY_OVERRIDES: dict[str, str] = {
+    # ferrous
+    "100CR6": MATERIAL_FAMILY_FERROUS, "13343": MATERIAL_FAMILY_FERROUS, "17131": MATERIAL_FAMILY_FERROUS,
+    "18NI300": MATERIAL_FAMILY_FERROUS, "2205": MATERIAL_FAMILY_FERROUS, "2507": MATERIAL_FAMILY_FERROUS,
+    "316L": MATERIAL_FAMILY_FERROUS, "42CRMO4": MATERIAL_FAMILY_FERROUS, "654512": MATERIAL_FAMILY_FERROUS,
+    "8620": MATERIAL_FAMILY_FERROUS, "8640": MATERIAL_FAMILY_FERROUS, "A286": MATERIAL_FAMILY_FERROUS,
+    "AISI1020": MATERIAL_FAMILY_FERROUS, "AISI1045": MATERIAL_FAMILY_FERROUS, "AISI316L": MATERIAL_FAMILY_FERROUS,
+    "AISI4140": MATERIAL_FAMILY_FERROUS, "AISI4340": MATERIAL_FAMILY_FERROUS, "AISI5160": MATERIAL_FAMILY_FERROUS,
+    "AISI52100": MATERIAL_FAMILY_FERROUS, "AISI8620": MATERIAL_FAMILY_FERROUS, "AISI8640": MATERIAL_FAMILY_FERROUS,
+    "AISIM2ACORAPIDO": MATERIAL_FAMILY_FERROUS, "ALLOYA286": MATERIAL_FAMILY_FERROUS, "AMS6514": MATERIAL_FAMILY_FERROUS,
+    "AMS6515": MATERIAL_FAMILY_FERROUS, "ASTMA48CLASS40": MATERIAL_FAMILY_FERROUS, "ASTMA536654512": MATERIAL_FAMILY_FERROUS,
+    "ASTMA600": MATERIAL_FAMILY_FERROUS, "C300": MATERIAL_FAMILY_FERROUS, "D2": MATERIAL_FAMILY_FERROUS,
+    "D2TOOLSTEEL": MATERIAL_FAMILY_FERROUS, "DUCTILEIRON654512": MATERIAL_FAMILY_FERROUS, "DUPLEX2205": MATERIAL_FAMILY_FERROUS,
+    "FERROFUNDIDOCINZAFC250": MATERIAL_FAMILY_FERROUS, "FERROFUNDIDONODULARFCD450": MATERIAL_FAMILY_FERROUS, "G2500": MATERIAL_FAMILY_FERROUS,
+    "GGG45": MATERIAL_FAMILY_FERROUS, "GRAYIRON40": MATERIAL_FAMILY_FERROUS, "H13": MATERIAL_FAMILY_FERROUS,
+    "H13TOOLSTEEL": MATERIAL_FAMILY_FERROUS, "HS652": MATERIAL_FAMILY_FERROUS, "HY100": MATERIAL_FAMILY_FERROUS,
+    "HY80": MATERIAL_FAMILY_FERROUS, "M2": MATERIAL_FAMILY_FERROUS, "MARAGING30018NI": MATERIAL_FAMILY_FERROUS,
+    "O1": MATERIAL_FAMILY_FERROUS, "O1TOOLSTEEL": MATERIAL_FAMILY_FERROUS, "SKH51": MATERIAL_FAMILY_FERROUS,
+    "SUPERDUPLEX2507": MATERIAL_FAMILY_FERROUS, "UNSK44220": MATERIAL_FAMILY_FERROUS, "UNSS15500": MATERIAL_FAMILY_FERROUS,
+    "UNSS17400": MATERIAL_FAMILY_FERROUS, "UNSS31603": MATERIAL_FAMILY_FERROUS, "UNSS32205": MATERIAL_FAMILY_FERROUS,
+    "UNSS32750": MATERIAL_FAMILY_FERROUS, "UNSS66286": MATERIAL_FAMILY_FERROUS, "X2NICOMO1895": MATERIAL_FAMILY_FERROUS,
+    # nonferrous
+    "2024": MATERIAL_FAMILY_NONFERROUS, "5083": MATERIAL_FAMILY_NONFERROUS, "6061": MATERIAL_FAMILY_NONFERROUS,
+    "6063": MATERIAL_FAMILY_NONFERROUS, "7075": MATERIAL_FAMILY_NONFERROUS, "ALCU4MG1": MATERIAL_FAMILY_NONFERROUS,
+    "ALMGSI05": MATERIAL_FAMILY_NONFERROUS, "ASTMB86": MATERIAL_FAMILY_NONFERROUS, "BRONZEALUMINIONIQUEL": MATERIAL_FAMILY_NONFERROUS,
+    "C4640": MATERIAL_FAMILY_NONFERROUS, "C9580": MATERIAL_FAMILY_NONFERROUS, "CN70": MATERIAL_FAMILY_NONFERROUS,
+    "CN90": MATERIAL_FAMILY_NONFERROUS, "CUBE": MATERIAL_FAMILY_NONFERROUS, "CUBE2": MATERIAL_FAMILY_NONFERROUS,
+    "CUBE20": MATERIAL_FAMILY_NONFERROUS, "CUNI7030": MATERIAL_FAMILY_NONFERROUS, "CUNI9010": MATERIAL_FAMILY_NONFERROUS,
+    "IN718": MATERIAL_FAMILY_NONFERROUS, "K500": MATERIAL_FAMILY_NONFERROUS, "LATAONAVAL": MATERIAL_FAMILY_NONFERROUS,
+    "M11311": MATERIAL_FAMILY_NONFERROUS, "M11916": MATERIAL_FAMILY_NONFERROUS, "MAGNESIOAZ31B": MATERIAL_FAMILY_NONFERROUS,
+    "MAGNESIOAZ91D": MATERIAL_FAMILY_NONFERROUS, "NAVALBRASS": MATERIAL_FAMILY_NONFERROUS, "TI64": MATERIAL_FAMILY_NONFERROUS,
+    "UNSC17200": MATERIAL_FAMILY_NONFERROUS, "UNSM11311": MATERIAL_FAMILY_NONFERROUS, "UNSM11916": MATERIAL_FAMILY_NONFERROUS,
+    "UNSN04400": MATERIAL_FAMILY_NONFERROUS, "UNSN05500": MATERIAL_FAMILY_NONFERROUS, "UNSN07718": MATERIAL_FAMILY_NONFERROUS,
+    "UNSR56400": MATERIAL_FAMILY_NONFERROUS, "UNSZ35531": MATERIAL_FAMILY_NONFERROUS, "Z35531": MATERIAL_FAMILY_NONFERROUS,
+    "ZAMAK3ZNAL": MATERIAL_FAMILY_NONFERROUS, "ZNAL4": MATERIAL_FAMILY_NONFERROUS,
 }
 
 MATERIAL_APPLICATION_LABELS_PT: dict[str, str] = {
@@ -440,6 +537,7 @@ MATERIAL_APPLICATION_LABELS_PT: dict[str, str] = {
     "cobre_berilio": "Cobre-berílio (Cu-Be) — molas/contatos",
     "magnesium": "Magnésio e ligas",
     "zinc": "Zinco e ligas",
+    "vidros": "Vidros — alívio de tensões",
     "custom": "Outras ligas / personalizadas",
 }
 
@@ -458,13 +556,16 @@ MATERIAL_APPLICATION_ORDER: tuple[str, ...] = (
     "cobre_berilio",
     "magnesium",
     "zinc",
+    "vidros",
     "custom",
 )
 
 
 def normalize_material_key(name: str) -> str:
     """Normaliza uma liga para comparação (ex.: ``SAE 4140`` → ``SAE4140``)."""
-    return "".join(ch for ch in str(name).upper() if ch.isalnum())
+    text = unicodedata.normalize("NFKD", str(name))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    return "".join(ch for ch in text.upper() if ch.isalnum())
 
 
 def known_material_density_kg_m3(name: str) -> float | None:
@@ -480,6 +581,69 @@ def material_application_key(name: str) -> str:
 def material_application_label(name: str) -> str:
     """Rótulo em português do grupo de aplicação da liga."""
     return MATERIAL_APPLICATION_LABELS_PT[material_application_key(name)]
+
+
+def material_family_key(name: str) -> str:
+    """Família ampla do material: ferrosos, não ferrosos ou outros/não metais.
+
+    Casos conhecidos (incluindo aliases e vidros) retornam a família explícita;
+    materiais personalizados/desconhecidos caem em ``nonmetal`` (outros/não metais).
+    """
+    key = normalize_material_key(name)
+    if key in _MATERIAL_FAMILY_OVERRIDES:
+        return _MATERIAL_FAMILY_OVERRIDES[key]
+    app_key = _MATERIAL_APPLICATIONS.get(key, "custom")
+    return _APPLICATION_FAMILIES.get(app_key, MATERIAL_FAMILY_NONMETAL)
+
+
+def material_family_label(name: str) -> str:
+    """Rótulo em português da família ampla do material."""
+    return MATERIAL_FAMILY_LABELS_PT.get(material_family_key(name), material_family_key(name))
+
+
+def group_materials_by_family(materials: Iterable[str]) -> list[tuple[str, str, list[str]]]:
+    """Agrupa materiais pela família ampla na ordem de exibição da UI.
+
+    Retorna ``[(family_key, label_pt, [materiais...]), ...]``, omitindo grupos
+    vazios e ordenando os materiais dentro de cada grupo.
+    """
+    buckets: dict[str, set[str]] = {key: set() for key in MATERIAL_FAMILY_ORDER}
+    for material in materials:
+        text = str(material).strip()
+        if not text:
+            continue
+        buckets[material_family_key(text)].add(text)
+    groups: list[tuple[str, str, list[str]]] = []
+    for key in MATERIAL_FAMILY_ORDER:
+        if buckets[key]:
+            label = MATERIAL_FAMILY_LABELS_PT[key]
+            groups.append((key, label, sorted(buckets[key])))
+    return groups
+
+
+def group_materials_by_family_and_application(
+    materials: Iterable[str],
+) -> list[tuple[str, str, list[tuple[str, str, list[str]]]]]:
+    """Agrupa materiais por família ampla e, dentro dela, por aplicação.
+
+    Retorna ``[(family_key, family_label, [(app_key, app_label, [materiais...]), ...]), ...]``.
+    """
+    by_family: dict[str, list[str]] = {key: [] for key in MATERIAL_FAMILY_ORDER}
+    for material in materials:
+        text = str(material).strip()
+        if text:
+            by_family[material_family_key(text)].append(text)
+    result: list[tuple[str, str, list[tuple[str, str, list[str]]]]] = []
+    for family_key in MATERIAL_FAMILY_ORDER:
+        names = by_family.get(family_key) or []
+        if not names:
+            continue
+        result.append((
+            family_key,
+            MATERIAL_FAMILY_LABELS_PT[family_key],
+            group_materials_by_application(names),
+        ))
+    return result
 
 
 def group_materials_by_application(materials: Iterable[str]) -> list[tuple[str, str, list[str]]]:

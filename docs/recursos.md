@@ -145,20 +145,25 @@ Voltar ao [README](../README.md).
   aço, botões biselados, variantes `primary`/`start`/`danger`/`danger-soft`/`subtle`/
   `link`, campos e tabelas escuros, checkboxes/rádios próprios, setas SVG e gráficos
   QPainter coerentes) em toda a aplicação.
-- **Ligas agrupadas por aplicação**: combo de liga editável preenchido dinamicamente
-  com os materiais de todos os perfis e atalhos clicáveis para cada liga, ambos
-  **agrupados por aplicação**: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100,
-  SAE 8620/8640 e 16MnCr5), aços ferramenta (AISI D2/H13/O1 e aço rápido M2),
-  aços especiais (Maraging 300), ferros fundidos (FC 250 e FCD 450), aeronáutica — alumínio
-  (AA 2024/6061/7075), alumínio geral/extrusão (AA 6063), aços PH e 300M
-  (15-5PH/17-4PH/300M), superligas (A286, Inconel 718) e titânio (Ti-6Al-4V), cobre-
-  berílio (C17200), naval (AA 5083, C70600/C71500, C46400, C95800, duplex 2205,
-  superduplex 2507, 316L, HY-80, HY-100, Monel 400 e Monel K-500), magnésio
-  (AZ31B/AZ91D) e zinco (Zamak 3); ligas personalizadas ficam em
-  **Outras ligas / personalizadas**. No combo os cabeçalhos de grupo são itens
-  desabilitados/não selecionáveis, e os mesmos grupos aparecem como títulos no painel
-  de atalhos. Ao escolher uma liga conhecida, a densidade nominal é sugerida
-  automaticamente e continua editável.
+- **Materiais agrupados por família ampla e aplicação**: combo de liga editável
+  preenchido dinamicamente com os materiais de todos os perfis, com os vidros do
+  catálogo (sem perfil) e com atalhos clicáveis para cada material, ambos
+  **agrupados primeiro pela família ampla** — **Ferrosos**, **Não ferrosos** e
+  **Outros / não metais** — e, dentro dela, por aplicação:
+  ferrosos: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100, SAE 8620/8640 e
+  16MnCr5), aços ferramenta (AISI D2/H13/O1 e aço rápido M2), aços especiais
+  (Maraging 300), ferros fundidos (FC 250 e FCD 450), aços PH e 300M
+  (15-5PH/17-4PH/300M), superligas (A286) e naval (316L, Duplex 2205, Superduplex
+  2507, HY-80 e HY-100); não ferrosos: aeronáutica — alumínio (AA 2024/6061/7075),
+  alumínio geral/extrusão (AA 6063), superligas (Inconel 718), titânio (Ti-6Al-4V),
+  naval (AA 5083, C70600/C71500, C46400, C95800, Monel 400 e Monel K-500), cobre-
+  berílio (C17200), magnésio (AZ31B/AZ91D) e zinco (Zamak 3); outros/não metais:
+  vidros — alívio de tensões (`Vidro_SodaLime` e `Vidro_Borosilicato_3_3`, sem
+  perfil de forno) e ligas personalizadas (**Outras ligas / personalizadas**). No
+  combo os cabeçalhos de família e de grupo são itens desabilitados/não
+  selecionáveis, e os mesmos títulos aparecem no painel de atalhos. Ao escolher um
+  material conhecido, a densidade nominal é sugerida automaticamente e continua
+  editável; o cartão **Material** exibe a família ampla e os avisos do catálogo.
 - **Ganhos e segurança por carga**: perfis de ganho PID/SSR por faixa de massa/liga/
   geometria (`gain_profiles`, com padrões internos) e limites de sensor congelado/
   runaway proporcionais à massa/inércia da peça ativa.
@@ -169,14 +174,18 @@ Voltar ao [README](../README.md).
   carregar). O filtro reage à troca de liga/dimensões e o combo mostra as anotações de
   referência/escalonamento.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
-  (`schema_version = 1`, `catalog_version = 2026.12-open.7`) reúne 107 ligas (65
-  delas apenas como referência, sem perfil próprio), 88 entradas de perfil, 15
-  processos e 10 finalidades com proveniência explícita por
-  liga e/ou fonte (`source_name`, `standard_ref`, `license`,
+  (`schema_version = 1`, `catalog_version = 2026.12-open.8`) reúne 109 materiais
+  classificados por família ampla `material_family` (`ferrous`, `nonferrous` ou
+  `nonmetal`: 25 ferrosos, 82 não ferrosos e 2 vidros), sendo 107 ligas metálicas
+  (65 delas apenas como referência, sem perfil próprio) e 2 vidros sem perfil,
+  além de 88 entradas de perfil, 15 processos e 10 finalidades com proveniência
+  explícita por material e/ou fonte (`source_name`, `standard_ref`, `license`,
   `nominal_density_kg_m3`, `typical_temp_range_c`, `notes`, `is_indicative`,
   `requires_user_validation`, `safety_warnings`), incluindo as fontes
-  `livros-normas-metalurgia` e `aluminio-normas-oficiais` (livros, handbooks e normas). Todo o dataset é marcado como **indicativo** e requer
-  validação do usuário em norma/certificado; não há acesso à rede em runtime.
+  `livros-normas-metalurgia`, `aluminio-normas-oficiais` e
+  `livros-normas-vidros-ceramicas` (livros, handbooks e normas). Todo o dataset é
+  marcado como **indicativo** e requer validação do usuário em
+  norma/certificado; não há acesso à rede em runtime.
   Perfis podem declarar metadados opcionais de processo (`cooling_medium`,
   `atmosphere`, `soak_rule_min_per_mm`), somente serializados quando presentes e
   resumidos no tooltip/detalhe da árvore e no seletor guiado. `core/catalog.py` valida
@@ -196,8 +205,12 @@ Voltar ao [README](../README.md).
   (`t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga` via `max_target_c`,
   `revenido_fragilizacao` em 250–350 °C no processo de têmpera e revenimento,
   `secao_exige_oleo`, `massa_fora_faixas_ganhos`, `massa_distante_referencia`) sem
-  bloquear nem esconder a inspeção. O cartão de material mostra o badge de origem/licença junto à densidade
-  nominal e os avisos de segurança/validação. O schema do dataset fica em
+  bloquear nem esconder a inspeção. O cartão de material mostra a família ampla,
+  a aplicação, o badge de origem/licença junto à densidade nominal e os avisos de
+  segurança/validação; o seletor guiado e a árvore também exibem a família nos
+  itens/tooltips. Vidros não têm perfil e ficam fora do seletor guiado/árvore,
+  mas podem ser escolhidos como material da peça no combo/atalhos para
+  massa/densidade, com avisos explícitos. O schema do dataset fica em
   `data/alloys_open/schema.json` e a validação de integridade roda em
   `tests/test_catalog_taxonomy.py` (`validate_catalog_dataset()`).
 - **Editor de perfis sob demanda** em tabela editável (`nome`, `temp_alvo_c`,

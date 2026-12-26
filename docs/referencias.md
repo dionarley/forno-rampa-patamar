@@ -19,6 +19,7 @@ referência está em [`catalogo-mestre.md`](catalogo-mestre.md).
 | `repo-profiles-indicative` | Perfis de tratamento térmico do próprio repositório | Classificação inicial de ligas, processos, finalidades e perfis já existentes; nomes SAE/AISI/AA/UNS e faixas típicas indicativas baseadas em ASM Handbook, Heat Treater's Guide e ASM Specialty Handbooks. |
 | `livros-normas-metalurgia` | **ASM Handbook Vol. 4 (1991) e Vol. 4A–4F**; **Heat Treater's Guide: Practices and Procedures for Irons and Steels** (Chandler, 2. ed., 1995) e **for Nonferrous Alloys** (Chandler, 1996); **ASM Specialty Handbooks** (Aluminum, Copper, Nickel/Cobalt, Magnesium, Stainless Steels, Tool Materials, Cast Irons, Carbon and Alloy Steels, Heat-Resistant Materials); **Chiaverini, Aços e Ferros Fundidos**; normas ASTM, SAE AMS, ISO, EN, ABNT, ASME e AWS aplicáveis | Faixas típicas de cementação de aços (SAE 8620, 16MnCr5), têmpera e revenido (SAE 8640, aço rápido AISI M2), nitretação gasosa, alívio de tensões pós-solda (PWHT), solubilização/envelhecimento de Cu-Be (C17200) e maraging 300, ferros fundidos (FC 250, FCD 450), magnésio (AZ31B, AZ91D) e estabilização de Zamak 3. |
 | `aluminio-normas-oficiais` | The Aluminum Association **Teal Sheets (dez/2025)**; **SAE AMS 2770R/2772H/2771F/2658E/2750H**; **ASTM B918/B917, B209/B211/B221/B247, B557, E18, E1004**; **ISO 209:2007** e **ISO 2107:2023**; **EN 573-3:2026** e **EN 515:2017**; **ABNT NBR 12315:2020**; **ASM Handbook Vol. 4E (2016)**; **Heat Treater's Guide: Nonferrous Alloys (Chandler, 1996)**; **ASM Specialty Handbook: Aluminum (Davis, 1993)**; **ANSI H35.1/H35.2** e **ASTM B917/B917M** para fundidos | Conferência de designação, densidade nominal, faixas típicas de solubilização/envelhecimento, limites de segurança e rastreabilidade das ligas de alumínio (AA 2024, 5083, 6061, 6063 e 7075) e cadastro nominal, sem valores térmicos, das demais ligas citadas em material técnico de contexto (65 ligas sem perfil). |
+| `livros-normas-vidros-ceramicas` | **ASM Engineered Materials Handbook Vol. 4: Ceramics and Glasses (1991)**; **ASTM C336** e **ASTM C598** (annealing point e strain point de vidros); **ISO 7884-4** e **ISO 7884-7**; **ISO 3585** (vidro borossilicato 3.3) | Referência qualitativa e faixas típicas indicativas de densidade e região de annealing/strain para os vidros soda-lima e borossilicato 3.3, **sem criar perfis de forno**: os valores dependem da composição, geometria e fabricante e exigem validação. |
 
 As referências foram usadas de forma **parafraseada**: o repositório guarda apenas
 faixas e notas resumidas, sem transcrição integral de tabelas ou receitas
@@ -44,6 +45,7 @@ qualquer decisão de engenharia.
 | **ASM Specialty Handbook: Tool Materials** | J. R. Davis (ed.), ASM International, 1995 | Aços-ferramenta, endurecimento, revenimento, revestimentos e seleção. |
 | **ASM Specialty Handbook: Heat-Resistant Materials** | J. R. Davis (ed.), ASM International, 1997 | Aços e ligas resistentes a quente e superligas. |
 | **ASM Specialty Handbook** — série (Stainless Steels; Cast Irons; Carbon and Alloy Steels; Nickel, Cobalt and Their Alloys; Magnesium and Magnesium Alloys) | J. R. Davis (ed.), ASM International | Obras de consulta por família de material; usadas como referência de conferência, sem transcrição de tabelas. |
+| **ASM Engineered Materials Handbook, Vol. 4 — Ceramics and Glasses** | ASM International, 1991; ISBN 978-0-87170-282-1 | Vidros e cerâmicas: estrutura, propriedades, recozimento/alívio de tensões e pontos fixos de viscosidade; referência de conferência para os vidros do catálogo, sem transcrição de tabelas. |
 | **Chiaverini, Vicente — Aços e Ferros Fundidos: características gerais, tratamentos térmicos, principais tipos** | 7. ed., São Paulo: ABM, 2005 | Obra clássica brasileira de aços e ferros fundidos; referência bibliográfica de conferência. |
 | **Chiaverini, Vicente — Tecnologia Mecânica: processos de fabricação e tratamento** | 2. ed., São Paulo: McGraw-Hill | Obra clássica de processos de fabricação e tratamento; referência bibliográfica de conferência. |
 | **Chiaverini, Vicente — Tratamento Térmico das Ligas Metálicas** | São Paulo: ABM, 2003/2008, 272 p.; ISBN 85-86778-62-1 / 8586778621 | Referência bibliográfica geral. O exemplar completo não foi obtido; ver ressalva abaixo. |
@@ -109,6 +111,23 @@ identificar nomes de ligas candidatas: as 65 ligas acrescentadas ao catálogo
 entraram sem perfil e sem valores térmicos, com aviso explícito de que os
 números da página (como a faixa de solubilização atribuída ao 7050) não foram
 conferidos nem incorporados.
+
+### Vidros e não metais
+
+| Norma/fonte | Escopo | Observação |
+|---|---|---|
+| **ASTM C336** | *Standard Test Method for Annealing Point and Strain Point of Glass by Fiber Elongation* — determinação dos pontos de recozimento (annealing) e de strain por alongamento de fibra. | Usada como referência de método/norma para a região típica dos vidros; confirmar edição vigente. |
+| **ASTM C598** | *Standard Test Method for Annealing Point and Strain Point of Glass by Beam Bending* — determinação por flexão de viga. | Alternativa à C336; confirmar edição vigente e aplicabilidade ao vidro. |
+| **ISO 7884-4:1987** | *Glass — Viscosity and viscometric fixed points — Part 4: Determination of viscosity by beam bending*. | Referência de viscosidade/pontos fixos; conferir edição e escopo. |
+| **ISO 7884-7:1987** | *Glass — Viscosity and viscometric fixed points — Part 7: Determination of annealing point and strain point by beam bending*. | Referência para annealing/strain point; usada de forma indicativa. |
+| **ISO 3585** | *Borosilicate glass 3.3 — Properties*. | Propriedades típicas do vidro borossilicato 3.3; confirmar edição vigente e ficha do fabricante. |
+
+Os valores de densidade e as regiões típicas de annealing/strain dos dois vidros
+do catálogo (`Vidro_SodaLime` e `Vidro_Borosilicato_3_3`) são **indicativos** e
+não constituem receita de forno: não há perfil cadastrado, e qualquer ciclo exige
+validação em ASM Engineered Materials Handbook Vol. 4, ASTM C336/C598, ISO
+7884-7/ISO 3585, certificado/ficha do fabricante e teste em amostra devido ao
+risco de choque térmico/trinca.
 
 ### Aços, ferros fundidos, ligas não ferrosas e processos
 
@@ -226,6 +245,13 @@ conferidos nem incorporados.
   AISI M2: austenitização 1190–1220 °C com pré-aquecimentos (perfil 1190 °C, teto
   duro de 1200 °C), têmpera em óleo/ar/sal e revenido 540–560 °C por ~2 h repetido
   2–3× (perfil 550 °C/2 h).
+- **Vidros e não metais** (`Vidro_SodaLime`, `Vidro_Borosilicato_3_3`): **ASM
+  Engineered Materials Handbook Vol. 4: Ceramics and Glasses**, **ASTM C336/C598**,
+  **ISO 7884-4/7884-7** e **ISO 3585** — densidades nominais indicativas de 2500 e
+  2230 kg/m³ e regiões típicas de annealing/strain (~530–560/500–510 °C para
+  soda-lima; ~560/510 °C e amolecimento ~820 °C para borossilicato 3.3), sem criar
+  perfis nem taxas. Os avisos destacam fragilidade, risco de trinca por choque
+  térmico e necessidade de validar composição/ficha do fabricante.
 
 ## Limitações
 
@@ -242,6 +268,9 @@ conferidos nem incorporados.
   e planejamento; a validação final exige metalografia/ensaio, certificado do
   material, norma aplicável e comissionamento em bancada com corte físico
   independente (ver [`seguranca.md`](seguranca.md)).
-- O `catalog_version` atual é `2026.12-open.7` (107 ligas, das quais 65 apenas
-  cadastradas sem perfil, 88 perfis, 15 processos e 10 finalidades). Alterações futuras devem atualizar o dataset e os testes em
+- O `catalog_version` atual é `2026.12-open.8` (109 materiais: 25 ferrosos, 82
+  não ferrosos e 2 vidros/não metais; 107 ligas metálicas, das quais 65 apenas
+  cadastradas sem perfil, 88 perfis, 15 processos e 10 finalidades). Os valores
+  numéricos dos vidros são indicativos e não há perfis de forno para não metais.
+  Alterações futuras devem atualizar o dataset e os testes em
   `tests/test_catalog_taxonomy.py`.

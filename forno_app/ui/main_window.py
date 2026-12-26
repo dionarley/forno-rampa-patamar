@@ -55,8 +55,10 @@ from ..core.geometry import (
     UNIT_LABELS_PT,
     WorkpieceSpec,
     group_materials_by_application,
+    group_materials_by_family_and_application,
     known_material_density_kg_m3,
     material_application_label,
+    material_family_label,
     normalize_material_key,
 )
 from ..core.load_profiles import resolve_load_tuning
@@ -209,8 +211,12 @@ class MainWindow(QMainWindow):
         self._material_profiles: dict[str, list[str]] = {}
         self._extra_materials: set[str] = set()
         self._material_groups: list[tuple[str, str, list[str]]] = []
+        self._material_family_groups: list[
+            tuple[str, str, list[tuple[str, str, list[str]]]]
+        ] = []
         self._material_buttons: list[QPushButton] = []
         self._material_group_labels: list[QLabel] = []
+        self._material_family_labels: list[QLabel] = []
         # Catálogo completo de perfis (para filtrar por material / material+peça).
         self._profile_catalog: list[dict[str, Any]] = []
         self._populating_profiles = False
@@ -2201,6 +2207,13 @@ class MainWindow(QMainWindow):
     def _material_option_names(self) -> list[str]:
         current = self._current_material() if hasattr(self, "geom_material_combo") else ""
         names = set(self._material_profiles) | set(self._extra_materials) | {"SAE_4140"}
+        # Materiais do catálogo fora do grupo metálico (ex.: vidros) ficam
+        # disponíveis como material de peça mesmo sem perfil de forno.
+        catalog = self._get_open_catalog()
+        if catalog is not None:
+            for material in catalog.materials:
+                if material.material_family == "nonmetal":
+                    names.add(material.id)
         if current:
             names.add(current)
         return sorted(names)
@@ -2217,27 +2230,25 @@ class MainWindow(QMainWindow):
         return -1
 
     def _rebuild_material_options(self, current: str | None = None) -> None:
-        """Reconstrói combo e atalhos com as ligas separadas por aplicação."""
+        """Reconstrói combo e atalhos agrupados por família ampla e aplicação."""
         if not hasattr(self, "geom_material_combo"):
             return
         text = (current if current is not None else self._current_material()).strip() or "SAE_4140"
         ordered = self._material_option_names()
+        self._material_family_groups = group_materials_by_family_and_application(ordered)
         self._material_groups = group_materials_by_application(ordered)
         self.geom_material_combo.blockSignals(True)
         try:
             self.geom_material_combo.clear()
             model = self.geom_material_combo.model()
-            for _key, label, names in self._material_groups:
-                # Cabeçalho desabilitado separa os grupos no dropdown sem poder
-                # ser escolhido como se fosse uma liga.
-                self.geom_material_combo.addItem(f"— {label} —")
-                idx = self.geom_material_combo.count() - 1
-                item = model.item(idx) if model is not None and hasattr(model, "item") else None
-                if item is not None:
-                    item.setEnabled(False)
-                    item.setSelectable(False)
-                for material in names:
-                    self.geom_material_combo.addItem(material)
+            for _family_key, family_label, app_groups in self._material_family_groups:
+                self._add_disabled_combo_header(f"— {family_label} —", model)
+                for _key, label, names in app_groups:
+                    # Cabeçalho desabilitado separa os grupos no dropdown sem poder
+                    # ser escolhido como se fosse um material.
+                    self._add_disabled_combo_header(f"— {label} —", model)
+                    for material in names:
+                        self.geom_material_combo.addItem(material)
             idx = self._find_material_index(text)
             if idx >= 0:
                 self.geom_material_combo.setCurrentIndex(idx)
@@ -2246,6 +2257,15 @@ class MainWindow(QMainWindow):
         finally:
             self.geom_material_combo.blockSignals(False)
         self._rebuild_material_buttons(ordered)
+
+    def _add_disabled_combo_header(self, text: str, model: Any) -> None:
+        combo = self.geom_material_combo
+        combo.addItem(text)
+        idx = combo.count() - 1
+        item = model.item(idx) if model is not None and hasattr(model, "item") else None
+        if item is not None:
+            item.setEnabled(False)
+            item.setSelectable(False)
 
     def _update_material_options(self, material_map: dict[str, list[str]]) -> None:
         """Recarrega as opções de liga e os botões atalho a partir dos perfis."""
@@ -2266,35 +2286,52 @@ class MainWindow(QMainWindow):
                 widget.deleteLater()
         self._material_buttons = []
         self._material_group_labels = []
+        self._material_family_labels = []
         columns = 3
         row = 0
-        for _app_key, app_label, group_materials in group_materials_by_application(materials):
-            header = QLabel(app_label)
-            header.setStyleSheet(
-                "color: #7f96ad; font-size: 11px; font-weight: 700; padding-top: 4px;"
+        if not self._material_family_groups:
+            self._material_family_groups = group_materials_by_family_and_application(materials)
+        for _family_key, family_label, app_groups in self._material_family_groups:
+            family_header = QLabel(family_label)
+            family_header.setStyleSheet(
+                "color: #7dd3fc; font-size: 11px; font-weight: 800; padding-top: 6px;"
             )
-            header.setToolTip(f"Aplicação: {app_label}")
-            layout.addWidget(header, row, 0, 1, columns)
-            self._material_group_labels.append(header)
+            family_header.setToolTip(f"Família ampla: {family_label}")
+            layout.addWidget(family_header, row, 0, 1, columns)
+            self._material_family_labels.append(family_header)
             row += 1
-            for index, material in enumerate(group_materials):
-                btn = QPushButton(material)
-                btn.setCheckable(True)
-                btn.setMinimumWidth(0)
-                btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-                btn.setObjectName("materialShortcut")
-                profile_names = self._material_profiles.get(material) or []
-                tip = f"Selecionar a liga {material}\nAplicação: {app_label}"
-                if profile_names:
-                    tip += "\nPerfis: " + ", ".join(profile_names[:8])
-                    if len(profile_names) > 8:
-                        tip += f" (+{len(profile_names) - 8})"
-                btn.setToolTip(tip)
-                btn.clicked.connect(lambda _checked=False, m=material: self._on_material_shortcut(m))
-                layout.addWidget(btn, row + index // columns, index % columns)
-                self._material_buttons.append(btn)
-            if group_materials:
-                row += (len(group_materials) + columns - 1) // columns
+            for _app_key, app_label, group_materials in app_groups:
+                header = QLabel(app_label)
+                header.setStyleSheet(
+                    "color: #7f96ad; font-size: 11px; font-weight: 700; padding-top: 4px;"
+                )
+                header.setToolTip(f"Aplicação: {app_label}")
+                layout.addWidget(header, row, 0, 1, columns)
+                self._material_group_labels.append(header)
+                row += 1
+                for index, material in enumerate(group_materials):
+                    btn = QPushButton(material)
+                    btn.setCheckable(True)
+                    btn.setMinimumWidth(0)
+                    btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                    btn.setObjectName("materialShortcut")
+                    profile_names = self._material_profiles.get(material) or []
+                    tip = (
+                        f"Selecionar o material {material}\n"
+                        f"Família: {family_label}\nAplicação: {app_label}"
+                    )
+                    if profile_names:
+                        tip += "\nPerfis: " + ", ".join(profile_names[:8])
+                        if len(profile_names) > 8:
+                            tip += f" (+{len(profile_names) - 8})"
+                    btn.setToolTip(tip)
+                    btn.clicked.connect(
+                        lambda _checked=False, m=material: self._on_material_shortcut(m)
+                    )
+                    layout.addWidget(btn, row + index // columns, index % columns)
+                    self._material_buttons.append(btn)
+                if group_materials:
+                    row += (len(group_materials) + columns - 1) // columns
         for col in range(columns):
             layout.setColumnStretch(col, 1)
         idle_like = self._current_state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
@@ -3304,10 +3341,13 @@ class MainWindow(QMainWindow):
             profile = self.current_profile()
         material = self._current_material()
         app_label = material_application_label(material)
+        family_label = material_family_label(material)
         nominal = known_material_density_kg_m3(material)
         used = float(self.geom_density_spin.value())
         catalog = self._get_open_catalog()
         catalog_material = catalog.resolve_material(material) if catalog is not None else None
+        if catalog_material is not None:
+            family_label = catalog_material.material_family_label_pt
         display_material = html_escape(material)
         if catalog_material is not None and catalog_material.canonical_name:
             canonical = catalog_material.canonical_name.strip()
@@ -3321,6 +3361,9 @@ class MainWindow(QMainWindow):
             f"<span style='font-size:15px; font-weight:700; color:#f1f5f9;'>{display_material}</span>"
             f" <span style='color:#9fb3c8;'>·</span> "
             f"<span style='color:#7dd3fc; font-weight:600;'>{html_escape(app_label)}</span>"
+            f" <span style='color:#9fb3c8;'>·</span> "
+            f"<span style='color:#94a3b8;'>Família:</span> "
+            f"<span style='color:#cbd5e1; font-weight:600;'>{html_escape(family_label)}</span>"
         ]
         if nominal is None:
             lines.append(
@@ -3361,6 +3404,7 @@ class MainWindow(QMainWindow):
             )
             self.overview_provenance_badge.setText(badge)
             self.overview_provenance_badge.setToolTip(
+                f"Família: {catalog_material.material_family_label_pt}\n"
                 f"Fonte: {catalog_material.source_name}\n"
                 f"Referência: {catalog_material.standard_ref}\n"
                 f"Licença: {catalog_material.license}\n"
