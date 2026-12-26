@@ -1,10 +1,11 @@
 # Forno Rampa/Patamar — Controlador PID para forno elétrico
 
-Aplicação desktop Linux (Python + PySide6) para controlar rampas e patamares de fornos
-elétricos de tratamento térmico: normalização, recozimento, têmpera, revenido,
-cementação em caixa, nitretação, alívio de tensões pós-solda, ferros fundidos,
-magnésio, zinco, ligas de alumínio, cobre-berílio e aços especiais. Funciona offline,
-com simulador embutido e catálogo aberto indicativo.
+Aplicação desktop Linux (Python + PySide6) com interface de **IHM industrial escura**
+para controlar rampas e patamares de fornos elétricos de tratamento térmico:
+normalização, recozimento, têmpera, revenido, cementação em caixa, nitretação, alívio
+de tensões pós-solda, ferros fundidos, magnésio, zinco, ligas de alumínio,
+cobre-berílio e aços especiais. Funciona offline, com simulador embutido e catálogo
+aberto indicativo. Versão atual: **v0.9.0**.
 
 ![Visão geral da aplicação com o simulador conectado](docs/img/01-visao-geral.png)
 
@@ -30,17 +31,23 @@ com simulador embutido e catálogo aberto indicativo.
   STL/DXF/SVG/STEP, ajuste de patamares/rampas e prévia com diffs antes de iniciar.
 - **Cementação em caixa** com pré-voo, supervisão multiponto, estimativa de camada,
   checkpoint e retomada manual; ficha de processo HTML/Markdown e relatório CSV.
+- **Interface de IHM industrial**: tema escuro de painel de controle (fundo grafite,
+  molduras aço e leituras numéricas monoespaçadas), telemetria em estilo de
+  instrumento, botões de execução contextuais ao estado, seções recolhíveis e nota
+  contextual de próximo passo; tema centralizado em `forno_app/ui/theme.py`.
 - **Drivers** para MCU JSON, Modbus RTU/TCP, simulador e HIL; telemetria CSV com
-  rotação/retenção e UI responsiva em abas.
+  rotação/retenção e viewport responsivo em abas (Visão geral, Telemetria, Editor de
+  perfis e Configuração).
 
 Detalhes em [`docs/recursos.md`](docs/recursos.md).
 
 ## Capturas e guia de uso
 
 O [tour visual e guia de uso](docs/uso.md#tour-visual-e-capturas-de-tela) traz
-capturas reais da aplicação (Visão geral, catálogo guiado e árvore, cementação,
-telemetria, editor de perfis, configuração e bancada de sinalização) e explica o
-fluxo passo a passo, incluindo CAD, simulação offline e testes.
+capturas reais da aplicação com o tema de IHM industrial (Visão geral, catálogo
+guiado e árvore, cementação, telemetria, editor de perfis, configuração e bancada de
+sinalização) e explica o fluxo passo a passo, incluindo CAD, simulação offline e
+testes.
 
 ## Início rápido
 
