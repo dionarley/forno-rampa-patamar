@@ -32,6 +32,12 @@ def profile_list_key(filename: str = "", profile_name: str = "") -> str:
     return f"restored:{str(profile_name or '').strip()}"
 
 
+def material_list_key(material_id: str) -> str:
+    """Chave estável de exibição para um material do catálogo sem perfil."""
+    ident = str(material_id or "").strip()
+    return f"material:{ident}" if ident else ""
+
+
 def _clean_keys(values: object) -> set[str]:
     if not isinstance(values, (list, tuple, set)):
         return set()
@@ -44,10 +50,16 @@ def _clean_keys(values: object) -> set[str]:
 
 @dataclass
 class ProfileListPreferences:
-    """Estado de apresentação: ocultos e favoritos (favorito implica visível)."""
+    """Estado de apresentação: ocultos e favoritos (favorito implica visível).
+
+    ``hidden`` guarda chaves de perfis ocultos explicitamente. Materiais do
+    catálogo sem perfil são ocultos por padrão e, quando o usuário escolhe
+    exibi-los, a chave entra em ``visible_overrides``.
+    """
 
     hidden: set[str] = field(default_factory=set)
     favorites: set[str] = field(default_factory=set)
+    visible_overrides: set[str] = field(default_factory=set)
 
     @classmethod
     def load(cls, path: str | os.PathLike[str]) -> "ProfileListPreferences":
@@ -67,7 +79,12 @@ class ProfileListPreferences:
             return cls()
         hidden = _clean_keys(data.get("hidden"))
         favorites = _clean_keys(data.get("favorites")) - hidden
-        return cls(hidden=hidden, favorites=favorites)
+        visible_overrides = _clean_keys(data.get("visible_overrides")) - hidden
+        return cls(
+            hidden=hidden,
+            favorites=favorites,
+            visible_overrides=visible_overrides,
+        )
 
     def save(self, path: str | os.PathLike[str]) -> None:
         target = Path(path)
@@ -76,6 +93,7 @@ class ProfileListPreferences:
             "schema_version": PROFILE_LIST_SCHEMA_VERSION,
             "hidden": sorted(self.hidden),
             "favorites": sorted(self.favorites),
+            "visible_overrides": sorted(self.visible_overrides),
         }
         tmp = target.with_suffix(target.suffix + ".tmp")
         with open(tmp, "w", encoding="utf-8") as fh:
@@ -86,19 +104,38 @@ class ProfileListPreferences:
         os.replace(tmp, target)
 
     def copy(self) -> "ProfileListPreferences":
-        return ProfileListPreferences(hidden=set(self.hidden), favorites=set(self.favorites))
+        return ProfileListPreferences(
+            hidden=set(self.hidden),
+            favorites=set(self.favorites),
+            visible_overrides=set(self.visible_overrides),
+        )
 
-    def is_hidden(self, key: str) -> bool:
-        return str(key) in self.hidden
+    def is_hidden(self, key: str, *, default_hidden: bool = False) -> bool:
+        return not self.is_visible(key, default_hidden=default_hidden)
 
-    def is_visible(self, key: str) -> bool:
-        return str(key) not in self.hidden
+    def is_visible(self, key: str, *, default_hidden: bool = False) -> bool:
+        key = str(key)
+        if key in self.hidden:
+            return False
+        if default_hidden:
+            return key in self.visible_overrides or key in self.favorites
+        return True
 
     def is_favorite(self, key: str) -> bool:
         return str(key) in self.favorites
 
-    def set_visible(self, key: str, visible: bool) -> None:
+    def set_visible(self, key: str, visible: bool, *, default_hidden: bool = False) -> None:
         key = str(key)
+        if default_hidden:
+            self.hidden.discard(key)
+            if visible:
+                self.visible_overrides.add(key)
+            else:
+                self.visible_overrides.discard(key)
+                # Invalidação recíproca: ocultar remove o favorito.
+                self.favorites.discard(key)
+            return
+        self.visible_overrides.discard(key)
         if visible:
             self.hidden.discard(key)
         else:
@@ -106,12 +143,22 @@ class ProfileListPreferences:
             # Invalidação recíproca: favorito implica visível.
             self.favorites.discard(key)
 
-    def set_favorite(self, key: str, favorite: bool) -> None:
+    def set_favorite(
+        self,
+        key: str,
+        favorite: bool,
+        *,
+        default_hidden: bool = False,
+    ) -> None:
         key = str(key)
         if favorite:
             self.favorites.add(key)
-            # Marcar favorito traz o perfil de volta à lista principal.
-            self.hidden.discard(key)
+            # Marcar favorito traz o perfil/material de volta à lista principal.
+            if default_hidden:
+                self.hidden.discard(key)
+                self.visible_overrides.add(key)
+            else:
+                self.hidden.discard(key)
         else:
             self.favorites.discard(key)
 
@@ -121,3 +168,4 @@ class ProfileListPreferences:
     def reset_defaults(self) -> None:
         self.hidden.clear()
         self.favorites.clear()
+        self.visible_overrides.clear()

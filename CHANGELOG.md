@@ -2,23 +2,28 @@
 
 ## [Não lançado]
 
-- **Materiais sem perfil selecionáveis na peça**: o combo **Liga** e os atalhos por
-  família/aplicação da Visão geral passam a listar todos os **109 materiais** do
-  catálogo aberto, incluindo as **65 ligas de alumínio** e os **2 vidros** que ainda
-  não têm perfil de forno (antes só os materiais com perfil e os vidros apareciam).
-  Selecionar um deles atualiza densidade nominal, massa, família/aplicação,
-  proveniência e avisos no cartão **Material**, mostrando **Nenhum perfil cadastrado**;
-  o atalho indica **Sem perfil cadastrado** no tooltip e o botão **Criar novo perfil
-  para o material** abre o editor em branco com a identidade da liga. Teste novo em
-  `tests/test_ui_smoke.py` (67 materiais sem perfil no combo/atalhos e fluxo
-  AA_7050 → perfil em branco) e expectativa de opções atualizada; `docs/uso.md`,
-  `docs/recursos.md` e `docs/arquitetura.md` atualizados.
+- **Materiais sem perfil em Ocultos**: os 67 materiais do catálogo aberto sem perfil
+  de forno (**65 ligas de alumínio** e **2 vidros**) agora aparecem em **Gerenciar
+  perfis…** no filtro **Ocultos**, ocultos por padrão; marcar **Na lista principal**
+  os exibe no combo **Liga** e nos atalhos por família/aplicação da Visão geral (e
+  desmarcar os devolve a **Ocultos**). Com eles visíveis, selecionar um material sem
+  perfil atualiza densidade nominal, massa, família/aplicação, proveniência e avisos
+  no cartão **Material**, mostrando **Nenhum perfil cadastrado**; o atalho indica
+  **Sem perfil cadastrado** no tooltip e **Criar novo perfil para o material** abre o
+  editor em branco com a identidade da liga. As preferências ganham
+  `visible_overrides` (`material:<id>`) para persistir os materiais exibidos sem
+  alterar o padrão de perfis visíveis; **Restaurar padrão** mantém os materiais sem
+  perfil em **Ocultos**. Testes novos/ajustados em `tests/test_profile_visibility.py`
+  e `tests/test_ui_smoke.py` (ocultos por padrão, filtro Ocultos, exibir/ocultar e
+  persistência, fluxo AA_7050 → perfil em branco); `docs/uso.md`, `docs/recursos.md`
+  e `docs/arquitetura.md` atualizados.
 - **Gerenciar perfis…**: nova janela (`ui/profile_manager.py`) com busca, filtros
   Todos/Visíveis/Ocultos/Favoritos, árvore Família → Aplicação → Perfil e colunas
   Perfil/Material/Origem/★ Favorito para marcar visibilidade e favoritos, além de
   Marcar todos, Desmarcar todos, Restaurar padrão e Aplicar/Cancelar. **Ocultar não
   exclui**: nenhum botão de exclusão, arquivos em `profiles/` e `catalog.json`
-  permanecem intactos. Preferências (apenas deltas `hidden`/`favorites`) persistem em
+  permanecem intactos. Preferências (`hidden`, `favorites` e `visible_overrides` para
+  materiais sem perfil) persistem em
   `data_dir()/profile_list.json` (fora do repositório, fora do catálogo) via
   `storage/profile_list.py` com escrita atômica e reset seguro para JSON
   ausente/corrompido/versão desconhecida; favorito implica visível, ocultar remove a

@@ -151,13 +151,16 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   nada.
 - `profile_store.py`: repositório de perfis com escrita atômica (`tmp` + `fsync` +
   `os.replace`), importação/exportação; preserva os metadados opcionais do catálogo.
-- `profile_list.py`: `ProfileListPreferences` com `hidden` e `favorites` (deltas em
-  relação ao padrão, chave = nome do arquivo em `profiles/` ou `restored:<nome>`,
-  JSON com `schema_version` 1 em `data_dir()/profile_list.json`), `load/save` atômico
-  (`tmp` + `fsync` + `os.replace`), `set_visible`/`set_favorite` com as invariantes
-  (favorito implica visível; ocultar remove favorito), `reset_defaults` e `copy`.
-  Arquivo ausente/corrompido/versão desconhecida volta ao padrão; chaves
-  desconhecidas são preservadas sem apagar arquivos.
+- `profile_list.py`: `ProfileListPreferences` com `hidden` e `favorites` para perfis
+  (chave = nome do arquivo em `profiles/` ou `restored:<nome>`) e
+  `visible_overrides` para materiais do catálogo sem perfil (chave
+  `material:<id>` via `material_list_key()`, ocultos por padrão). JSON com
+  `schema_version` 1 em `data_dir()/profile_list.json`; `load/save` atômico
+  (`tmp` + `fsync` + `os.replace`); `set_visible`/`set_favorite` aceitam
+  `default_hidden` e mantêm as invariantes (favorito implica visível; ocultar remove
+  favorito), além de `reset_defaults` e `copy`. Arquivo ausente/corrompido/versão
+  desconhecida volta ao padrão; chaves desconhecidas são preservadas sem apagar
+  arquivos.
 - `state_store.py`: snapshot atômico da sessão e `load_interrupted()` (snapshot com
   estado ativo e perfil presente).
 
@@ -183,9 +186,10 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   recolhida), o
   **preview da curva do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado),
   o bloco **Peça e escalonamento** com resumo integrado (massa/seção), combo de liga
-  editável (todos os 109 materiais do catálogo, inclusive os 67 sem perfil, mais ligas
-  personalizadas; atalhos sem perfil trazem o aviso **Sem perfil cadastrado** no
-  tooltip), geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
+  editável (por padrão os 42 materiais do catálogo com perfil; os 67 sem perfil ficam
+  em **Ocultos** no gerenciador até serem exibidos por `visible_overrides`, e então
+  entram no combo/atalhos com o aviso **Sem perfil cadastrado** no tooltip; ligas
+  personalizadas continuam aceitas), geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
   de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão 2D,
   fator de forma e corpo STEP, preview) e **Parâmetros avançados** recolhidos com
   paredes, volume, densidade, massa e patamares, além das seções recolhidas por
@@ -291,7 +295,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   de visibilidade, estrela de favorito (invariantes via `ProfileListPreferences`),
   botões Marcar todos/Desmarcar todos (sobre o filtro atual), Restaurar padrão,
   Aplicar/Cancelar, resumo e aviso de que nada é excluído (sem botão de exclusão).
-  Trabalha sobre cópia (`preferences()`) até **Aplicar**.
+  Inclui os 67 materiais do catálogo sem perfil como entradas `default_hidden=True`,
+  exibidas em **Ocultos** por padrão. Trabalha sobre cópia (`preferences()`) até
+  **Aplicar**.
 - `worker.py`: `EngineWorker(QThread)` com fila thread-safe, subpassos de simulação,
   retomada/checkpoint, leitura multiponto (`read_channels()`) e sinais `audioAlert`,
   `guardRaised`, `signalChanged(command, enviado, detalhe)` e

@@ -22,7 +22,11 @@ except Exception:  # pragma: no cover - ambiente sem PySide6/display
 
 from forno_app.core.catalog import DEFAULT_CATALOG_PATH, default_catalog
 from forno_app.core.profile import Profile
-from forno_app.storage.profile_list import ProfileListPreferences, profile_list_key
+from forno_app.storage.profile_list import (
+    ProfileListPreferences,
+    material_list_key,
+    profile_list_key,
+)
 
 
 def _wait(app, condition, timeout: float = 10.0, step: float = 0.02) -> bool:  # type: ignore[no-untyped-def]
@@ -107,6 +111,40 @@ class ProfileListPreferencesTests(unittest.TestCase):
     def test_key_uses_filename_or_restored_name(self) -> None:
         self.assertEqual(profile_list_key("dir/meu_perfil.json", "Nome"), "meu_perfil.json")
         self.assertEqual(profile_list_key("", "  Perfil X  "), "restored:Perfil X")
+        self.assertEqual(material_list_key(" AA_7050 "), "material:AA_7050")
+        self.assertEqual(material_list_key(""), "")
+
+    def test_default_hidden_material_visible_overrides_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profile_list.json"
+            key = material_list_key("AA_7050")
+            prefs = ProfileListPreferences()
+            # Material sem perfil é oculto por padrão.
+            self.assertFalse(prefs.is_visible(key, default_hidden=True))
+            self.assertTrue(prefs.is_visible("perfil.json"))
+            prefs.set_visible(key, True, default_hidden=True)
+            self.assertTrue(prefs.is_visible(key, default_hidden=True))
+            self.assertIn(key, prefs.visible_overrides)
+            self.assertNotIn(key, prefs.hidden)
+            prefs.save(path)
+
+            loaded = ProfileListPreferences.load(path)
+            self.assertEqual(loaded.visible_overrides, {key})
+            self.assertTrue(loaded.is_visible(key, default_hidden=True))
+            # Favoritar também exibe; ocultar remove favorito e override.
+            loaded.set_favorite(key, True, default_hidden=True)
+            self.assertTrue(loaded.is_visible(key, default_hidden=True))
+            self.assertEqual(loaded.visible_overrides, {key})
+            loaded.set_visible(key, False, default_hidden=True)
+            self.assertFalse(loaded.is_visible(key, default_hidden=True))
+            self.assertFalse(loaded.is_favorite(key))
+            self.assertEqual(loaded.visible_overrides, set())
+            self.assertEqual(loaded.hidden, set())
+
+            loaded.reset_defaults()
+            self.assertEqual(loaded.visible_overrides, set())
+            self.assertEqual(loaded.favorites, set())
+            self.assertFalse(loaded.is_visible(key, default_hidden=True))
 
 
 @unittest.skipUnless(_HAS_QT, "PySide6 não disponível neste ambiente")
@@ -176,15 +214,26 @@ class ProfileVisibilityUiTests(unittest.TestCase):
     def test_manager_dialog_groups_filters_batches_and_has_no_delete(self) -> None:
         w = self.window
         dlg = w._create_profile_manager_dialog()
-        self.assertEqual(len(dlg._entries), 88)
-        self.assertEqual(len(dlg.shown_keys()), 88)
+        # 88 perfis + 67 materiais do catálogo sem perfil.
+        self.assertEqual(len(dlg._entries), 155)
+        self.assertEqual(len(dlg.shown_keys()), 155)
         self.assertEqual(
             {e.family for e in dlg._entries},
-            {"Ferrosos", "Não ferrosos"},
+            {"Ferrosos", "Não ferrosos", "Outros / não metais"},
         )
-        # Todos os favoritos/visíveis começam no padrão.
+        # Perfis começam visíveis; materiais sem perfil ficam em Ocultos.
         self.assertEqual(dlg.preferences().hidden, set())
         self.assertEqual(dlg.preferences().favorites, set())
+        self.assertEqual(dlg.preferences().visible_overrides, set())
+        hidden_idx = dlg.filter_combo.findData("hidden")
+        dlg.filter_combo.setCurrentIndex(hidden_idx)
+        self.app.processEvents()
+        hidden_shown = dlg.shown_keys()
+        self.assertEqual(len(hidden_shown), 67)
+        self.assertTrue(all(k.startswith("material:") for k in hidden_shown))
+        self.assertIn("67 oculto(s)", dlg.summary_label.text())
+        dlg.filter_combo.setCurrentIndex(dlg.filter_combo.findData("all"))
+        self.app.processEvents()
         # Não existe botão de exclusão/remoção na janela de gerenciamento.
         labels = [b.text().lower() for b in dlg.findChildren(QPushButton)]
         self.assertTrue(labels)
@@ -224,7 +273,7 @@ class ProfileVisibilityUiTests(unittest.TestCase):
         self.app.processEvents()
         shown = dlg.shown_keys()
         self.assertGreater(len(shown), 0)
-        self.assertLess(len(shown), 88)
+        self.assertLess(len(shown), 155)
         self.assertTrue(all("sae4140" in k for k in shown))
         fav_idx = dlg.filter_combo.findData("favorite")
         self.assertGreaterEqual(fav_idx, 0)
@@ -246,6 +295,8 @@ class ProfileVisibilityUiTests(unittest.TestCase):
         dlg.mark_all_btn.click()
         self.app.processEvents()
         self.assertEqual(dlg.preferences().hidden, set())
+        # Marcar todos exibiu os 67 materiais sem perfil via override.
+        self.assertEqual(len(dlg.preferences().visible_overrides), 67)
 
         dlg.set_visible("aa6061_envelhecimento_t6.json", False)
         dlg.set_favorite(key, True)
@@ -253,11 +304,81 @@ class ProfileVisibilityUiTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(dlg.preferences().hidden, set())
         self.assertEqual(dlg.preferences().favorites, set())
+        self.assertEqual(dlg.preferences().visible_overrides, set())
 
         # A cópia do diálogo não altera a janela principal antes de Aplicar.
         dlg.set_visible(key, False)
         self.assertEqual(w.profile_list_prefs.hidden, set())
         self.assertFalse(self.prefs_path.exists())
+
+    def test_materials_without_profile_are_hidden_by_default_and_can_be_shown(self) -> None:
+        w = self.window
+        catalog = self.catalog
+        no_profile = [
+            m for m in catalog.materials if not catalog.entries_for(material_id=m.id)
+        ]
+        self.assertEqual(len(no_profile), 67)
+        combo_items = {
+            w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())
+        }
+        buttons = {b.text() for b in w._material_buttons}
+        for material in no_profile:
+            self.assertNotIn(material.id, combo_items)
+            self.assertNotIn(material.id, buttons)
+            self.assertFalse(w._material_entry_is_visible(material.id))
+        # Materiais com perfil continuam disponíveis no combo/atalhos.
+        self.assertIn("AA_6061", combo_items)
+        self.assertIn("AA_6061", buttons)
+        self.assertEqual(len(w._material_buttons), 42)
+
+        dlg = w._create_profile_manager_dialog()
+        hidden_idx = dlg.filter_combo.findData("hidden")
+        dlg.filter_combo.setCurrentIndex(hidden_idx)
+        self.app.processEvents()
+        self.assertEqual(
+            set(dlg.shown_keys()),
+            {w._material_list_key(m.id) for m in no_profile},
+        )
+        self.assertIn("67 oculto(s)", dlg.summary_label.text())
+        key = w._material_list_key("AA_7050")
+        item = dlg.item_for_key(key)
+        self.assertIsNotNone(item)
+        assert item is not None
+        self.assertEqual(item.text(1), "AA 7050")
+        self.assertIn("sem perfil", item.toolTip(0).lower())
+
+        # Exibir pelo diálogo tira do filtro Ocultos e persiste no JSON.
+        dlg.set_visible(key, True)
+        self.assertNotIn(key, dlg.shown_keys())
+        dlg.filter_combo.setCurrentIndex(dlg.filter_combo.findData("all"))
+        self.app.processEvents()
+        self.assertIn(key, dlg.shown_keys())
+        w._apply_profile_manager_dialog(dlg)
+        self.app.processEvents()
+        self.assertTrue(w._material_entry_is_visible("AA_7050"))
+        combo_items = {
+            w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())
+        }
+        buttons = {b.text(): b for b in w._material_buttons}
+        self.assertIn("AA_7050", combo_items)
+        self.assertIn("AA_7050", buttons)
+        self.assertIn("Sem perfil cadastrado", buttons["AA_7050"].toolTip())
+        self.assertEqual(len(w._material_buttons), 43)
+        payload = json.loads(self.prefs_path.read_text(encoding="utf-8"))
+        self.assertEqual(payload["visible_overrides"], [key])
+        self.assertEqual(payload["hidden"], [])
+
+        # Ocultar de novo remove do combo/atalhos e do override.
+        dlg2 = w._create_profile_manager_dialog()
+        dlg2.set_visible(key, False)
+        w._apply_profile_manager_dialog(dlg2)
+        self.app.processEvents()
+        self.assertFalse(w._material_entry_is_visible("AA_7050"))
+        buttons = {b.text() for b in w._material_buttons}
+        self.assertNotIn("AA_7050", buttons)
+        self.assertEqual(len(w._material_buttons), 42)
+        payload = json.loads(self.prefs_path.read_text(encoding="utf-8"))
+        self.assertEqual(payload["visible_overrides"], [])
 
     def test_visibility_and_favorites_in_main_combo_and_persistence(self) -> None:
         w = self.window

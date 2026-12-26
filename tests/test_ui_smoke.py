@@ -55,9 +55,10 @@ class UiSmokeTests(unittest.TestCase):
             cls._settings_dir.name,
         )
         cls.app = QApplication.instance() or QApplication([])
-        from forno_app.ui.main_window import MainWindow
+        from forno_app.ui.main_window import MainWindow, data_dir
 
         cls.MainWindow = MainWindow
+        cls.data_dir = staticmethod(data_dir)
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -69,6 +70,9 @@ class UiSmokeTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
+        prefs_path = self.data_dir() / "profile_list.json"
+        if prefs_path.exists():
+            prefs_path.unlink()
         self.window = self.MainWindow()
         self.window._confirm = lambda *a, **k: True
         self.window.show()
@@ -573,9 +577,14 @@ class UiSmokeTests(unittest.TestCase):
         )
 
         catalog = default_catalog()
+        profiled_ids = {entry.material_id for entry in catalog.entries}
         expected_sequence: list[str] = []
         for family in MATERIAL_FAMILY_ORDER:
-            family_materials = [m for m in catalog.materials if m.material_family == family]
+            family_materials = [
+                m
+                for m in catalog.materials
+                if m.material_family == family and m.id in profiled_ids
+            ]
             if not family_materials:
                 continue
             expected_sequence.append(f"— {MATERIAL_FAMILY_LABELS_PT[family]} —")
@@ -587,8 +596,10 @@ class UiSmokeTests(unittest.TestCase):
                     continue
                 expected_sequence.append(f"— {MATERIAL_APPLICATION_LABELS_PT[application]} —")
                 expected_sequence.extend(ids)
+        # Por padrão só os materiais com perfil aparecem; os 67 sem perfil
+        # ficam em Ocultos no Gerenciar perfis.
         self.assertEqual(
-            sum(1 for t in expected_sequence if not t.startswith("—")), 109
+            sum(1 for t in expected_sequence if not t.startswith("—")), 42
         )
         self.assertEqual([text for text, _enabled, _selectable in entries], expected_sequence)
         headers = [text for text, enabled, selectable in entries if not (enabled and selectable)]
@@ -599,6 +610,7 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(expected_buttons, [b.text() for b in w._material_buttons])
         family_labels = {"Ferrosos", "Não ferrosos", "Outros / não metais"}
         expected_family_headers = [t.strip("— ") for t in expected_sequence if t.startswith("—") and t.strip("— ") in family_labels]
+        self.assertEqual(expected_family_headers, ["Ferrosos", "Não ferrosos"])
         expected_headers = [t.strip("— ") for t in expected_sequence if t.startswith("—") and t.strip("— ") not in family_labels]
         self.assertEqual(expected_headers, [lbl.text() for lbl in w._material_group_labels])
         self.assertEqual(expected_family_headers, [lbl.text() for lbl in w._material_family_labels])
@@ -681,6 +693,12 @@ class UiSmokeTests(unittest.TestCase):
     def test_material_family_headers_and_glass_without_profile(self) -> None:
         w = self.window
         combo = w.geom_material_combo
+        # Vidros sem perfil começam em Ocultos; exibir pelo diálogo os traz ao combo.
+        dlg = w._create_profile_manager_dialog()
+        dlg.set_visible(w._material_list_key("Vidro_SodaLime"), True)
+        dlg.set_visible(w._material_list_key("Vidro_Borosilicato_3_3"), True)
+        w._apply_profile_manager_dialog(dlg)
+        self.app.processEvents()
         items = [combo.itemText(i) for i in range(combo.count())]
         for header in ("— Ferrosos —", "— Não ferrosos —", "— Outros / não metais —"):
             idx = items.index(header)
@@ -744,6 +762,29 @@ class UiSmokeTests(unittest.TestCase):
             m for m in catalog.materials if not catalog.entries_for(material_id=m.id)
         ]
         self.assertEqual(len(no_profile), 67)
+        combo_items = {
+            w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())
+        }
+        buttons = {b.text(): b for b in w._material_buttons}
+        # Todos começam ocultos: aparecem em Ocultos no gerenciador, não no combo.
+        for material in no_profile:
+            self.assertNotIn(material.id, combo_items)
+            self.assertNotIn(material.id, buttons)
+        self.assertEqual(len(w._material_buttons), 42)
+
+        dlg = w._create_profile_manager_dialog()
+        hidden_idx = dlg.filter_combo.findData("hidden")
+        dlg.filter_combo.setCurrentIndex(hidden_idx)
+        self.app.processEvents()
+        self.assertEqual(
+            set(dlg.shown_keys()),
+            {w._material_list_key(m.id) for m in no_profile},
+        )
+        # "Marcar todos" no filtro Ocultos exibe os 67 materiais sem perfil.
+        dlg.mark_all_btn.click()
+        self.app.processEvents()
+        w._apply_profile_manager_dialog(dlg)
+        self.app.processEvents()
         combo_items = {
             w.geom_material_combo.itemText(i) for i in range(w.geom_material_combo.count())
         }

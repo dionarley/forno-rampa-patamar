@@ -43,14 +43,20 @@ busca e filtros **Todos / Visíveis / Ocultos / Favoritos**; marque **★ Favori
 para fixar um perfil na seção **— ★ Favoritos —** no topo do combo. Desmarcar a
 visibilidade apenas **oculta** o perfil da interface: nenhum arquivo é apagado,
 a janela não tem botão de exclusão e o editor continua podendo carregá-lo. Favoritar
-um perfil oculto o torna visível; ocultar um favorito remove a estrela. As escolhas
-ficam em `~/.local/share/forno-rampa-patamar/profile_list.json` (fora do
-repositório), e **Restaurar padrão** volta a mostrar todos os perfis sem favoritos.
-Perfis novos salvos pelo editor entram visíveis e sem favorito.
+um perfil oculto o torna visível; ocultar um favorito remove a estrela. Os 67
+materiais do catálogo sem perfil de forno (65 ligas de alumínio e 2 vidros) também
+aparecem nessa janela, em **Ocultos** por padrão; marcar **Na lista principal** os
+exibe no combo **Liga** e nos atalhos da peça, e desmarcar os devolve a **Ocultos**.
+As escolhas ficam em `~/.local/share/forno-rampa-patamar/profile_list.json` (fora do
+repositório), e **Restaurar padrão** volta a mostrar todos os perfis sem favoritos,
+mantendo os materiais sem perfil em **Ocultos**. Perfis novos salvos pelo editor
+entram visíveis e sem favorito.
 
-Na **Peça e escalonamento**, o combo **Liga** e os atalhos listam **todos os 109
-materiais do catálogo aberto**, inclusive os 67 que ainda não têm perfil de forno (as 65
-ligas de alumínio e os 2 vidros). Ao escolher um material sem perfil, o cartão
+Na **Peça e escalonamento**, o combo **Liga** e os atalhos listam por padrão os
+materiais do catálogo que têm perfil de forno (42 materiais) mais ligas
+personalizadas. Os 67 materiais sem perfil (as 65 ligas de alumínio e os 2 vidros)
+só entram no combo/atalhos quando são exibidos em **Gerenciar perfis…** (de **Ocultos**
+para **Na lista principal**). Ao exibir e escolher um material sem perfil, o cartão
 **Material** mostra família, aplicação, densidade nominal, proveniência e avisos de
 segurança, com **Nenhum perfil cadastrado**; o tooltip do atalho também indica
 **Sem perfil cadastrado**. Para criar uma receita local para essa liga use **Criar novo

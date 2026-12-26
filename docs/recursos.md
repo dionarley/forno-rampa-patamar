@@ -146,8 +146,9 @@ Voltar ao [README](../README.md).
   `link`, campos e tabelas escuros, checkboxes/rádios próprios, setas SVG e gráficos
   QPainter coerentes) em toda a aplicação.
 - **Materiais agrupados por família ampla e aplicação**: combo de liga editável
-  preenchido dinamicamente com os materiais de todos os perfis, com os vidros do
-  catálogo (sem perfil) e com atalhos clicáveis para cada material, ambos
+  preenchido dinamicamente com os materiais de todos os perfis e, quando exibidos
+  em **Gerenciar perfis…**, com os materiais do catálogo sem perfil (antes em
+  **Ocultos**), mais atalhos clicáveis para cada material visível, ambos
   **agrupados primeiro pela família ampla** — **Ferrosos**, **Não ferrosos** e
   **Outros / não metais** — e, dentro dela, por aplicação:
   ferrosos: aços carbono e liga (SAE 1020/1045/4140/4340/5160/52100, SAE 8620/8640 e
@@ -181,12 +182,16 @@ Voltar ao [README](../README.md).
   Visão geral e estado vazio do seletor/árvore; habilitado só em `IDLE`/`DONE`) abre
   uma janela com busca, filtros **Todos / Visíveis / Ocultos / Favoritos**, árvore
   `Família → Aplicação → Perfil` (colunas Perfil, Material, Origem e ★ Favorito) e
-  caixas de seleção por perfil. Desmarcar **apenas oculta** das três superfícies
-  principais (combo, seletor guiado e árvore; ramos vazios são podados e contagens
-  recalculadas); arquivos em `profiles/` e `catalog.json` permanecem intactos e não há
-  botão de exclusão. Favorito implica visível (favoritar reexibe; ocultar remove a
-  estrela); **Marcar todos**, **Desmarcar todos** e **Restaurar padrão** atuam sobre o
-  filtro/busca atual ou sobre tudo, e **Aplicar** grava as preferências em
+  caixas de seleção por perfil. Os **67 materiais do catálogo sem perfil** (65 ligas
+  de alumínio e 2 vidros) também são listados, em **Ocultos** por padrão; marcá-los
+  os exibe no combo **Liga** e nos atalhos da peça, e desmarcá-los os devolve a
+  **Ocultos**. Desmarcar **apenas oculta** das superfícies principais (combo, seletor
+  guiado e árvore para perfis; combo/atalhos para materiais; ramos vazios são podados
+  e contagens recalculadas); arquivos em `profiles/` e `catalog.json` permanecem
+  intactos e não há botão de exclusão. Favorito implica visível (favoritar reexibe;
+  ocultar remove a estrela); **Marcar todos**, **Desmarcar todos** e **Restaurar
+  padrão** atuam sobre o filtro/busca atual ou sobre tudo (restaurar mantém os
+  materiais sem perfil em **Ocultos**), e **Aplicar** grava as preferências em
   `data_dir()/profile_list.json` (fora do repositório; JSON ausente/corrompido volta ao
   padrão). Chaves desconhecidas não removem arquivos. O editor continua carregando
   perfis ocultos; perfis salvos pelo editor ficam visíveis, e um perfil novo entra sem
@@ -227,11 +232,12 @@ Voltar ao [README](../README.md).
   a aplicação, o badge de origem/licença junto à densidade nominal e os avisos de
   segurança/validação; o seletor guiado e a árvore também exibem a família nos
   itens/tooltips. Vidros e as 65 ligas de alumínio sem perfil ficam fora do seletor
-  guiado/árvore (não há perfis), mas **todos os 109 materiais do catálogo** aparecem
-  no combo **Liga** e nos atalhos da peça, com densidade nominal, proveniência e avisos
-  explícitos; os 67 materiais sem perfil exibem **Nenhum perfil cadastrado** no cartão
-  e **Sem perfil cadastrado** no tooltip do atalho, e podem originar um perfil local
-  pelo editor ou por **Criar novo perfil para o material**. O schema do dataset fica em
+  guiado/árvore (não há perfis) e em **Ocultos** no gerenciador; quando exibidos pelo
+  gerenciador, entram no combo **Liga** e nos atalhos da peça com densidade nominal,
+  proveniência e avisos explícitos. Os 67 materiais sem perfil exibem **Nenhum perfil
+  cadastrado** no cartão e **Sem perfil cadastrado** no tooltip do atalho, e podem
+  originar um perfil local pelo editor ou por **Criar novo perfil para o material**.
+  O schema do dataset fica em
   `data/alloys_open/schema.json` e a validação de integridade roda em
   `tests/test_catalog_taxonomy.py` (`validate_catalog_dataset()`).
 - **Editor de perfis sob demanda** em tabela editável (`nome`, `temp_alvo_c`,

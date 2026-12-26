@@ -103,7 +103,11 @@ from ..io.drivers import (
     load_profiles as load_driver_profiles,
 )
 from ..storage.csv_logger import CsvLogger
-from ..storage.profile_list import ProfileListPreferences, profile_list_key
+from ..storage.profile_list import (
+    ProfileListPreferences,
+    material_list_key,
+    profile_list_key,
+)
 from ..storage.profile_store import ProfileStore
 from ..storage.report_store import (
     FORMAT_FILE_FILTERS,
@@ -2040,6 +2044,28 @@ class MainWindow(QMainWindow):
     def _profile_entry_is_visible(self, item: dict[str, Any]) -> bool:
         return self.profile_list_prefs.is_visible(self._profile_list_key(item))
 
+    @staticmethod
+    def _material_list_key(material_id: str) -> str:
+        return material_list_key(material_id)
+
+    def _material_has_profile(self, material_id: str) -> bool:
+        """Indica se o material do catálogo já tem algum perfil carregado."""
+        wanted = normalize_material_key(material_id)
+        if not wanted:
+            return False
+        for key in self._material_profiles:
+            if normalize_material_key(key) == wanted:
+                return True
+        catalog = self._get_open_catalog()
+        return bool(catalog is not None and catalog.entries_for(material_id=material_id))
+
+    def _material_entry_is_visible(self, material_id: str) -> bool:
+        """Materiais sem perfil ficam ocultos por padrão até serem marcados."""
+        return self.profile_list_prefs.is_visible(
+            self._material_list_key(material_id),
+            default_hidden=True,
+        )
+
     def _hidden_profile_keys(self) -> set[str]:
         return {
             self._profile_list_key(item)
@@ -2131,6 +2157,27 @@ class MainWindow(QMainWindow):
                     application_order=app_order.get(app_key, 99),
                 )
             )
+        if catalog is not None:
+            for material in catalog.materials:
+                if self._material_has_profile(material.id):
+                    continue
+                app_key = material_application_key(material.id)
+                entries.append(
+                    ProfileManagerEntry(
+                        key=self._material_list_key(material.id),
+                        name=material.canonical_name,
+                        material=material.canonical_name,
+                        family=material.material_family_label_pt,
+                        application=material_application_label(material.id),
+                        source=(
+                            f"Catálogo aberto {catalog.catalog_version} · sem perfil de forno"
+                        ),
+                        filename="",
+                        family_order=family_order.get(material.material_family, 99),
+                        application_order=app_order.get(app_key, 99),
+                        default_hidden=True,
+                    )
+                )
         return entries
 
     def _create_profile_manager_dialog(self) -> ProfileManagerDialog:
@@ -2158,6 +2205,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_profile_visibility(self, *, select_name: str | None = None) -> None:
         self._update_profile_visibility_ui()
+        self._update_material_options(self._material_profiles)
         self._populate_profile_combo(
             select_name=select_name,
             keep_current=select_name is None,
@@ -2503,16 +2551,28 @@ class MainWindow(QMainWindow):
     def _material_option_names(self) -> list[str]:
         current = self._current_material() if hasattr(self, "geom_material_combo") else ""
         names = set(self._material_profiles) | set(self._extra_materials) | {"SAE_4140"}
-        # Todos os materiais do catálogo aberto ficam disponíveis como material
-        # da peça, inclusive os que ainda não têm perfil de forno (65 ligas de
-        # alumínio e 2 vidros): densidade/massa e avisos vêm do catálogo, e o
-        # usuário pode criar um perfil local pelo editor.
+        # Materiais com perfil aparecem normalmente. Materiais do catálogo sem
+        # perfil (65 ligas de alumínio e 2 vidros) ficam em "Ocultos" por padrão
+        # e só entram no combo/atalhos quando o usuário os exibe em Gerenciar
+        # perfis… — densidade/massa e avisos continuam vindo do catálogo.
         catalog = self._get_open_catalog()
         if catalog is not None:
             for material in catalog.materials:
-                names.add(material.id)
+                if (
+                    self._material_has_profile(material.id)
+                    or self._material_entry_is_visible(material.id)
+                ):
+                    names.add(material.id)
         if current:
-            names.add(current)
+            catalog_material = (
+                catalog.resolve_material(current) if catalog is not None else None
+            )
+            if (
+                catalog_material is None
+                or self._material_has_profile(catalog_material.id)
+                or self._material_entry_is_visible(catalog_material.id)
+            ):
+                names.add(current)
         return sorted(names)
 
     def _find_material_index(self, material: str) -> int:

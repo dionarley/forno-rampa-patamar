@@ -51,6 +51,7 @@ class ProfileManagerEntry:
     filename: str = ""
     family_order: int = 99
     application_order: int = 99
+    default_hidden: bool = False
 
 
 class ProfileManagerDialog(QDialog):
@@ -93,14 +94,15 @@ class ProfileManagerDialog(QDialog):
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(8)
 
-        title = QLabel("Perfis visíveis nas listas de seleção")
+        title = QLabel("Perfis e materiais visíveis nas listas de seleção")
         title.setObjectName("hmiTitle")
         layout.addWidget(title)
         caption = QLabel(
             "Marque “Na lista principal” para exibir o perfil no combo, no seletor "
             "guiado e no catálogo em árvore. A estrela marca favoritos, que aparecem "
-            "primeiro no combo. Desmarcar apenas oculta: os arquivos e dados dos "
-            "perfis são mantidos."
+            "primeiro no combo. Materiais do catálogo sem perfil de forno ficam em "
+            "Ocultos por padrão e podem ser exibidos com a mesma marcação. Desmarcar "
+            "apenas oculta: os arquivos e dados dos perfis são mantidos."
         )
         caption.setWordWrap(True)
         caption.setStyleSheet("color: #8ea1b5; font-size: 11px;")
@@ -179,7 +181,8 @@ class ProfileManagerDialog(QDialog):
 
         note = QLabel(
             "Nenhum arquivo é excluído por esta janela. Perfis ocultos continuam "
-            "em profiles/ e o catálogo aberto permanece inalterado."
+            "em profiles/ e o catálogo aberto permanece inalterado; materiais sem "
+            "perfil ficam em Ocultos até serem marcados aqui."
         )
         note.setWordWrap(True)
         note.setStyleSheet("color: #7f96ad; font-size: 10px;")
@@ -234,7 +237,7 @@ class ProfileManagerDialog(QDialog):
                 item.setCheckState(
                     0,
                     Qt.CheckState.Checked
-                    if self._prefs.is_visible(entry.key)
+                    if self._is_visible(entry.key)
                     else Qt.CheckState.Unchecked,
                 )
                 item.setCheckState(
@@ -243,26 +246,42 @@ class ProfileManagerDialog(QDialog):
                     if self._prefs.is_favorite(entry.key)
                     else Qt.CheckState.Unchecked,
                 )
-                item.setToolTip(
-                    0,
-                    f"Perfil: {entry.name}\n"
-                    f"Material: {entry.material}\n"
-                    f"Família: {entry.family}\n"
-                    f"Aplicação: {entry.application}\n"
-                    f"Origem: {entry.source}"
-                    + (f"\nArquivo: {entry.filename}" if entry.filename else ""),
-                )
+                if entry.default_hidden:
+                    tip = (
+                        f"Material do catálogo sem perfil de forno: {entry.material}\n"
+                        f"Família: {entry.family}\n"
+                        f"Aplicação: {entry.application}\n"
+                        f"Origem: {entry.source}\n"
+                        "Oculto por padrão: marque para exibir no combo e nos atalhos da peça."
+                    )
+                else:
+                    tip = (
+                        f"Perfil: {entry.name}\n"
+                        f"Material: {entry.material}\n"
+                        f"Família: {entry.family}\n"
+                        f"Aplicação: {entry.application}\n"
+                        f"Origem: {entry.source}"
+                        + (f"\nArquivo: {entry.filename}" if entry.filename else "")
+                    )
+                item.setToolTip(0, tip)
                 self._items_by_key[entry.key] = item
                 self._style_item(entry.key)
         finally:
             self.tree.blockSignals(False)
             self._updating = False
 
+    def _is_visible(self, key: str) -> bool:
+        entry = self._entry_for(key)
+        return self._prefs.is_visible(
+            key,
+            default_hidden=bool(entry and entry.default_hidden),
+        )
+
     def _style_item(self, key: str) -> None:
         item = self._items_by_key.get(key)
         if item is None:
             return
-        hidden = self._prefs.is_hidden(key)
+        hidden = not self._is_visible(key)
         favorite = self._prefs.is_favorite(key)
         color = QColor("#5d7186") if hidden else QColor("#e3ebf3")
         item.setForeground(0, color)
@@ -284,9 +303,11 @@ class ProfileManagerDialog(QDialog):
         key = item.data(0, ROLE_KEY)
         if not isinstance(key, str) or key not in self._items_by_key:
             return
+        entry = self._entry_for(key)
+        default_hidden = bool(entry and entry.default_hidden)
         if column == 0:
             visible = item.checkState(0) == Qt.CheckState.Checked
-            self._prefs.set_visible(key, visible)
+            self._prefs.set_visible(key, visible, default_hidden=default_hidden)
             self._updating = True
             try:
                 if not visible:
@@ -295,7 +316,11 @@ class ProfileManagerDialog(QDialog):
                 self._updating = False
         elif column == 3:
             favorite = item.checkState(3) == Qt.CheckState.Checked
-            self._prefs.set_favorite(key, favorite)
+            self._prefs.set_favorite(
+                key,
+                favorite,
+                default_hidden=default_hidden,
+            )
             self._updating = True
             try:
                 if favorite:
@@ -308,17 +333,27 @@ class ProfileManagerDialog(QDialog):
 
     def set_visible(self, key: str, visible: bool) -> None:
         """API programática usada também pelos testes."""
-        if key not in self._items_by_key:
+        entry = self._entry_for(key)
+        if key not in self._items_by_key or entry is None:
             return
-        self._prefs.set_visible(key, visible)
+        self._prefs.set_visible(
+            key,
+            visible,
+            default_hidden=bool(entry.default_hidden),
+        )
         self._sync_items_from_prefs()
         self._apply_filter()
         self._update_summary()
 
     def set_favorite(self, key: str, favorite: bool) -> None:
-        if key not in self._items_by_key:
+        entry = self._entry_for(key)
+        if key not in self._items_by_key or entry is None:
             return
-        self._prefs.set_favorite(key, favorite)
+        self._prefs.set_favorite(
+            key,
+            favorite,
+            default_hidden=bool(entry.default_hidden),
+        )
         self._sync_items_from_prefs()
         self._apply_filter()
         self._update_summary()
@@ -337,7 +372,7 @@ class ProfileManagerDialog(QDialog):
                 item.setCheckState(
                     0,
                     Qt.CheckState.Checked
-                    if self._prefs.is_visible(key)
+                    if self._is_visible(key)
                     else Qt.CheckState.Unchecked,
                 )
                 item.setCheckState(
@@ -353,7 +388,14 @@ class ProfileManagerDialog(QDialog):
 
     def _batch_set_visible(self, visible: bool) -> None:
         for key in self._matching_keys:
-            self._prefs.set_visible(key, visible)
+            entry = self._entry_for(key)
+            if entry is None:
+                continue
+            self._prefs.set_visible(
+                key,
+                visible,
+                default_hidden=bool(entry.default_hidden),
+            )
         self._sync_items_from_prefs()
         self._apply_filter()
         self._update_summary()
@@ -363,9 +405,10 @@ class ProfileManagerDialog(QDialog):
         if entry is None:
             return False
         mode = str(self.filter_combo.currentData() or "all")
-        if mode == "visible" and not self._prefs.is_visible(key):
+        visible = self._is_visible(key)
+        if mode == "visible" and not visible:
             return False
-        if mode == "hidden" and not self._prefs.is_hidden(key):
+        if mode == "hidden" and visible:
             return False
         if mode == "favorite" and not self._prefs.is_favorite(key):
             return False
@@ -413,7 +456,7 @@ class ProfileManagerDialog(QDialog):
 
     def _update_summary(self) -> None:
         total = len(self._entries)
-        visible = sum(1 for key in self._items_by_key if self._prefs.is_visible(key))
+        visible = sum(1 for key in self._items_by_key if self._is_visible(key))
         favorites = sum(1 for key in self._items_by_key if self._prefs.is_favorite(key))
         hidden = total - visible
         shown = len(self._matching_keys)
