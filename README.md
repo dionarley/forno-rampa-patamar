@@ -5,7 +5,7 @@ para controlar rampas e patamares de fornos elétricos de tratamento térmico:
 normalização, recozimento, têmpera, revenido, cementação em caixa, nitretação, alívio
 de tensões pós-solda, ferros fundidos, magnésio, zinco, ligas de alumínio,
 cobre-berílio, aços especiais e vidros (alívio de tensões, apenas referência). Funciona
-offline, com simulador embutido e catálogo aberto indicativo. Versão atual: **v0.9.0**.
+offline, com simulador embutido e catálogo aberto indicativo. Versão atual: **v0.9.2**.
 
 ![Visão geral da aplicação com o simulador conectado](docs/img/01-visao-geral.png)
 

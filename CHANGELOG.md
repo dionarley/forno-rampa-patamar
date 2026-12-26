@@ -1,6 +1,6 @@
 # Changelog
 
-## [Não lançado]
+## [0.9.2] — 2026-12-26
 
 - **Materiais sem perfil em Ocultos**: os 67 materiais do catálogo aberto sem perfil
   de forno (**65 ligas de alumínio** e **2 vidros**) agora aparecem em **Gerenciar
@@ -192,3 +192,5 @@ Primeira versão pública do controlador de rampa/patamar.
 [0.8.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.8.0
 
 [0.9.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.0
+
+[0.9.2]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.2
