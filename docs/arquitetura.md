@@ -183,7 +183,9 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   cementação), os cartões do material selecionado (liga, aplicação, família ampla,
   densidade nominal/em uso, perfis, badge compacto de proveniência e avisos de
   segurança com detalhes em tooltip) e do processo (etapas e descrição/norma
-  recolhida), o
+  recolhida), o **workflow em etapas** (`WorkflowStepper`: Preparar → Conferir →
+  Executar → Registrar sobre as views atuais, gates em `_set_workflow_step()` e
+  rascunho `workflow/step`+`workflow/task_id` em `QSettings`), o
   **preview da curva do ciclo** (`PreviewPlot`, curva teórica do perfil escalonado),
   o bloco **Peça e escalonamento** com resumo integrado (massa/seção), combo de liga
   editável (por padrão os 42 materiais do catálogo com perfil; os 67 sem perfil ficam

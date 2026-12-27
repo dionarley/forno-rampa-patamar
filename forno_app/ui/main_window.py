@@ -139,6 +139,7 @@ from .collapsible import CollapsibleSection
 from .icon import app_icon
 from .plot import FurnacePlot, format_clock
 from .profile_editor import PreviewPlot, ProfileEditorWidget
+from .workflow_stepper import WORKFLOW_STEPS, WorkflowStepper
 from .profile_manager import ProfileManagerDialog, ProfileManagerEntry
 from .theme import apply_theme, set_widget_variant
 from .worker import EngineWorker
@@ -341,6 +342,7 @@ class MainWindow(QMainWindow):
         self._pending_resume: tuple[dict[str, Any], str] | None = None
         self._last_cycle_duration_s = 0.0
         self._completed_profile_name = ""
+        self._workflow_step = 0
         self._last_disk_refresh = 0.0
         self._awaiting_fault_checkpoint = False
         self._signal_hardware_supported = False
@@ -355,6 +357,7 @@ class MainWindow(QMainWindow):
         self._build_worker()
         self._connect_signals()
         self._load_profiles()
+        self._restore_workflow_draft()
         self._refresh_controls()
         self._set_state_badge("IDLE")
 
@@ -966,6 +969,17 @@ class MainWindow(QMainWindow):
         formula_layout.addWidget(self.geom_cooling_cap_spin, 5, 1)
         formula_layout.setColumnStretch(1, 1)
         scale_host_layout.addWidget(self.section_scaling_formula)
+        task_row = QHBoxLayout()
+        task_row.addWidget(QLabel("ID da tarefa:"))
+        self.workflow_task_edit = QLineEdit()
+        self.workflow_task_edit.setPlaceholderText("lote/OS, amostra ou experimento (opcional)")
+        self.workflow_task_edit.setToolTip(
+            "Identificação livre da tarefa (lote/ordem de serviço na indústria, amostra no "
+            "laboratório, experimento na pesquisa). Salva como rascunho local automático."
+        )
+        self.workflow_task_edit.textChanged.connect(self._on_workflow_task_changed)
+        task_row.addWidget(self.workflow_task_edit, 1)
+        scale_host_layout.addLayout(task_row)
         self.geom_scaling_summary_label = QLabel("Escalonamento desligado — valores-base do perfil.")
         self.geom_scaling_summary_label.setWordWrap(True)
         self.geom_scaling_summary_label.setTextFormat(Qt.TextFormat.RichText)
@@ -997,6 +1011,7 @@ class MainWindow(QMainWindow):
             self.geom_soak_per_in_spin,
             self.geom_delay_per_in_spin,
             self.geom_scale_check,
+            self.workflow_task_edit,
         ]
 
         for widget in (
@@ -1709,7 +1724,29 @@ class MainWindow(QMainWindow):
         self.view_stack.addWidget(self.editor_page)
         self.view_stack.addWidget(self.config_page)
         self.view_stack.setCurrentIndex(0)
+        self.workflow_stepper = WorkflowStepper(self)
+        self.workflow_stepper.stepClicked.connect(self._on_workflow_step_clicked)
+        right_layout.addWidget(self.workflow_stepper)
         right_layout.addWidget(self.view_stack, 1)
+        workflow_footer = QFrame(self)
+        workflow_footer.setObjectName("workflowFooter")
+        footer_bar = QHBoxLayout(workflow_footer)
+        footer_bar.setContentsMargins(10, 6, 10, 6)
+        footer_bar.setSpacing(8)
+        self.workflow_back_btn = QPushButton("← Voltar")
+        self.workflow_back_btn.setToolTip("Voltar para a etapa anterior do workflow.")
+        self.workflow_back_btn.clicked.connect(self._on_workflow_back_clicked)
+        footer_bar.addWidget(self.workflow_back_btn)
+        self.workflow_status_label = QLabel("")
+        self.workflow_status_label.setWordWrap(True)
+        self.workflow_status_label.setTextFormat(Qt.TextFormat.RichText)
+        self.workflow_status_label.setStyleSheet("color: #b6c6d8; font-size: 11px;")
+        footer_bar.addWidget(self.workflow_status_label, 1)
+        self.workflow_next_btn = QPushButton("Continuar: Conferir ›")
+        self.workflow_next_btn.setToolTip("Avançar para a próxima etapa do workflow.")
+        self.workflow_next_btn.clicked.connect(self._on_workflow_next_clicked)
+        footer_bar.addWidget(self.workflow_next_btn)
+        right_layout.addWidget(workflow_footer)
 
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
@@ -1780,6 +1817,179 @@ class MainWindow(QMainWindow):
             button.setChecked(key == name)
         if hasattr(self, "context_card"):
             self._refresh_contextual_ui()
+
+    # ---- workflow em etapas ---------------------------------------------------t
+    def _workflow_active(self) -> bool:
+        return getattr(self, "_current_state", FurnaceState.IDLE.value) in (
+            FurnaceState.RAMP.value,
+            FurnaceState.SOAK.value,
+            FurnaceState.COOL.value,
+            FurnaceState.HOLD.value,
+        )
+
+    def _workflow_piece_profile_ok(self) -> tuple[bool, str]:
+        if self.current_profile() is None:
+            return False, "Selecione um perfil válido para continuar."
+        try:
+            self._panel_workpiece()
+        except Exception as exc:  # peça inválida (dimensões/CAD pendente)
+            return False, f"Peça inválida: {exc}"
+        return True, ""
+
+    def _workflow_register_ready(self) -> bool:
+        return (
+            getattr(self, "_current_state", "") == FurnaceState.DONE.value
+            or bool(getattr(self, "_completed_profile_name", ""))
+        )
+
+    def _workflow_step_unlocked(self, index: int, *, strict: bool = False) -> bool:
+        if index <= 0:
+            return True
+        if self._workflow_active():
+            return index == 2
+        ok, _msg = self._workflow_piece_profile_ok()
+        if index in (1, 2):
+            if not ok:
+                return False
+            if strict and index == 2:
+                profile = self.current_profile()
+                if profile is None:
+                    return False
+                try:
+                    self._configured_profile_and_preview(profile)
+                except Exception:
+                    return False
+            return True
+        if index >= 3:
+            return self._workflow_register_ready()
+        return False
+
+    def _set_workflow_step(self, index: int, *, force: bool = False) -> bool:
+        index = max(0, min(int(index), len(WORKFLOW_STEPS) - 1))
+        current = int(getattr(self, "_workflow_step", 0))
+        if index != current:
+            if self._workflow_active() and index != 2 and not force:
+                self.statusBar().showMessage(
+                    "Ciclo em andamento: fique na etapa Executar até concluir/abortar.", 6000
+                )
+                self._refresh_workflow_ui()
+                return False
+            if index > current and not force and not self._workflow_step_unlocked(index, strict=True):
+                _ok, msg = self._workflow_piece_profile_ok()
+                self.statusBar().showMessage(
+                    msg or "Conclua a etapa atual antes de avançar.", 6000
+                )
+                self._refresh_workflow_ui()
+                return False
+        self._workflow_step = index
+        if not self._workflow_active():
+            self._settings.setValue("workflow/step", index)
+        # Navegação: reaproveita as views/seções atuais.
+        if index == 2:
+            self._show_view("telemetry")
+        else:
+            self._show_view("overview")
+            targets = {
+                0: "section_workpiece",
+                1: "section_scaling_details",
+                3: "section_documents",
+            }
+            widget = getattr(self, targets.get(index, ""), None)
+            if widget is not None:
+                if hasattr(widget, "set_expanded"):
+                    widget.set_expanded(True)
+                if index == 1 and hasattr(self, "section_carburizing") and self.section_carburizing.isVisible():
+                    self.section_carburizing.set_expanded(True)
+                self.overview_page.ensureWidgetVisible(widget)
+        self._refresh_workflow_ui()
+        return True
+
+    @Slot(int)
+    def _on_workflow_step_clicked(self, index: int) -> None:
+        self._set_workflow_step(int(index))
+
+    @Slot()
+    def _on_workflow_back_clicked(self) -> None:
+        self._set_workflow_step(int(getattr(self, "_workflow_step", 0)) - 1)
+
+    @Slot()
+    def _on_workflow_next_clicked(self) -> None:
+        current = int(getattr(self, "_workflow_step", 0))
+        if current >= len(WORKFLOW_STEPS) - 1:
+            self._start_new_workflow_task()
+            return
+        self._set_workflow_step(current + 1)
+
+    def _start_new_workflow_task(self) -> None:
+        self._completed_profile_name = ""
+        if hasattr(self, "workflow_task_edit"):
+            self.workflow_task_edit.clear()
+        self._set_workflow_step(0, force=True)
+
+    @Slot(str)
+    def _on_workflow_task_changed(self, text: str) -> None:
+        self._settings.setValue("workflow/task_id", text)
+
+    def _restore_workflow_draft(self) -> None:
+        if not hasattr(self, "workflow_task_edit"):
+            return
+        task_id = str(self._settings.value("workflow/task_id", "") or "")
+        if task_id:
+            self.workflow_task_edit.blockSignals(True)
+            try:
+                self.workflow_task_edit.setText(task_id)
+            finally:
+                self.workflow_task_edit.blockSignals(False)
+        try:
+            step = int(self._settings.value("workflow/step", 0) or 0)
+        except (TypeError, ValueError):
+            step = 0
+        step = max(0, min(step, len(WORKFLOW_STEPS) - 1))
+        if step > 0 and self._workflow_step_unlocked(step):
+            self._set_workflow_step(step, force=True)
+        else:
+            self._workflow_step = 0
+            self._refresh_workflow_ui()
+
+    def _refresh_workflow_ui(self) -> None:
+        if not hasattr(self, "workflow_stepper"):
+            return
+        current = int(getattr(self, "_workflow_step", 0))
+        active = self._workflow_active()
+        unlocked = {i for i in range(len(WORKFLOW_STEPS)) if self._workflow_step_unlocked(i)}
+        ready = {3} if self._workflow_register_ready() and current < 3 else set()
+        self.workflow_stepper.set_state(current, unlocked, ready)
+        self.workflow_back_btn.setEnabled(current > 0 and not active)
+        labels_next = (
+            "Continuar: Conferir ›",
+            "Continuar: Executar ›",
+            "Registrar ciclo ›",
+            "Nova tarefa",
+        )
+        self.workflow_next_btn.setText(labels_next[min(current, 3)])
+        if current == 2:
+            self.workflow_next_btn.setEnabled(self._workflow_register_ready())
+            self.workflow_next_btn.setToolTip(
+                "Gerar a ficha/relatório do ciclo." if self._workflow_register_ready()
+                else "Disponível quando o ciclo for concluído (DONE)."
+            )
+        else:
+            self.workflow_next_btn.setEnabled(not active)
+        if active:
+            status = "Ciclo em andamento — acompanhe a telemetria; preparação fica bloqueada."
+        elif current == 0:
+            status = "Informe liga/geometria, selecione o perfil e avance para conferir."
+        elif current == 1:
+            status = "Confira curva, escalonamento e alertas; checklist de cementação continua obrigatório no Iniciar."
+        elif current == 2:
+            status = (
+                "Ciclo concluído — avance para registrar os documentos."
+                if self._workflow_register_ready()
+                else "Conecte o backend (simulador/serial) e clique em Iniciar."
+            )
+        else:
+            status = "Gere a ficha/relatório em Documentos do ciclo; depois inicie uma nova tarefa."
+        self.workflow_status_label.setText(status)
 
     def _on_preflight_changed(self, _checked: bool = False) -> None:
         self._refresh_contextual_ui()
@@ -4898,6 +5108,7 @@ class MainWindow(QMainWindow):
             or (self.carb_seal_ack_check.isChecked() and self._preflight_ready())
         )
         self.worker.start_profile(configured, box_seal_ack=box_seal_ack)
+        self._set_workflow_step(2, force=True)
         if is_carburizing:
             self._reset_preflight_checks()
         self._last_disk_refresh = time.monotonic()
@@ -5435,6 +5646,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Perfil concluído: {profile_name}", 15000)
         self.audio_alerts.play("notice")
         self._refresh_contextual_ui()
+        self._refresh_workflow_ui()
 
     @Slot(str)
     def _on_error(self, message: str) -> None:
@@ -5445,6 +5657,8 @@ class MainWindow(QMainWindow):
     def _refresh_controls(self) -> None:
         state = self._current_state
         active = state in (FurnaceState.RAMP.value, FurnaceState.SOAK.value, FurnaceState.COOL.value, FurnaceState.HOLD.value)
+        if active:
+            self._workflow_step = 2
         idle_like = state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
         connected = self._connected
 
@@ -5501,6 +5715,7 @@ class MainWindow(QMainWindow):
             self.manual_spin.setEnabled(False)
         self._refresh_view_controls()
         self._refresh_contextual_ui()
+        self._refresh_workflow_ui()
 
     # ---- recuperação de sessão interrompida -------------------------------------------
     def _check_resume_after_fault_reset(self) -> None:

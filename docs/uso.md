@@ -9,6 +9,20 @@ modo offscreen, com o simulador embutido, perfis do repositório e diretório de
 temporário. Elas servem como mapa da interface; o passo a passo de cada fluxo está
 nas seções seguintes.
 
+### Workflow da tarefa (passo a passo)
+
+No topo da área principal, o **stepper do workflow** organiza o trabalho em
+**1 Preparar → 2 Conferir → 3 Executar → 4 Registrar**, com barra
+**Voltar/Continuar** na base: Preparar cobre liga/geometria/perfil e o campo
+**ID da tarefa** (lote/OS, amostra ou experimento — opcional, mesmo workflow
+para operação industrial, laboratório e pesquisa); Conferir reúne curva,
+escalonamento e alertas; Executar leva à telemetria (durante o ciclo as
+demais etapas travam); Registrar abre **Documentos do ciclo** após o `DONE`.
+Avanços são validados (peça/perfil válidos; Registrar só após concluir) e o
+rascunho (etapa + ID) é salvo localmente e restaurado ao reabrir — em
+`Nova tarefa` ele é limpo. As abas Visão geral/Telemetria/Editor/Configuração
+continuam acessíveis pelos botões superiores.
+
 ### 1. Visão geral ao conectar o simulador
 
 ![Visão geral com cartões de material e processo, controles de execução e preview do ciclo](img/01-visao-geral.png)

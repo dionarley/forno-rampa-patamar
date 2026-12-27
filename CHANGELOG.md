@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- **Workflow da tarefa em etapas**: stepper Preparar → Conferir → Executar →
+  Registrar sobre as views atuais (sem lógica nova de motor), com gates
+  (peça/perfil válidos; Registrar só após `DONE`; travado em Executar durante
+  o ciclo), barra Voltar/Continuar, campo **ID da tarefa** (lote/OS,
+  amostra ou experimento — o mesmo fluxo para indústria, laboratório e
+  pesquisa) e rascunho local automático (`QSettings`) restaurado na abertura.
 - **Escalonamento mais intuitivo e dinâmico**: na Visão geral, o toggle
   **Escalonar perfil pela geometria/massa** agora vale para **todos os
   segmentos nesta sessão** (sem alterar o JSON), com presets

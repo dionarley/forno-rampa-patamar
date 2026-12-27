@@ -13,6 +13,12 @@ Voltar ao [README](../README.md).
   - **natural**: aquecedor desligado, aguarda `PV ≤ cooling_end_c`.
 - **PID** com anti-windup condicional, derivada na medição (sem *derivative kick*),
   filtro passa-baixas na derivada e saturação 0–100 %.
+- **Workflow da tarefa em etapas** (`ui/workflow_stepper.py`): stepper
+  Preparar → Conferir → Executar → Registrar com gates (peça/perfil válidos;
+  Registrar só após `DONE`), barra Voltar/Continuar, ID livre da tarefa
+  (lote/OS, amostra ou experimento) e rascunho local automático em
+  `QSettings` (`workflow/step`, `workflow/task_id`) restaurado na abertura;
+  durante o ciclo a etapa fica travada em Executar.
 - **Time-proportioning para SSR zero-crossing** com janela configurável de 1–5 s e
   transporte de erro (duty médio de longo prazo fiel mesmo com período de amostragem
   grosseiro).

@@ -501,6 +501,55 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(built.scaling_policy.soak_min_per_mm, 2.0)
         self.assertEqual(built.segments[0].scale_mode, "geometry")
 
+    def test_workflow_stepper_gates_navigation_and_draft(self) -> None:
+        w = self.window
+        w._set_workflow_step(0, force=True)
+        self.assertEqual(w.workflow_stepper.current_step, 0)
+        self.assertIn("Continuar: Conferir", w.workflow_next_btn.text())
+
+        # Peça inválida bloqueia o avanço a partir de Preparar.
+        w.geom_diam_spin.setValue(0.0)
+        self.app.processEvents()
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 0)
+
+        w.geom_diam_spin.setValue(100.0)
+        w.geom_len_spin.setValue(300.0)
+        w.workflow_task_edit.setText("LOTE-123")
+        self.app.processEvents()
+        w._settings.sync()
+        self.assertEqual(w._settings.value("workflow/task_id"), "LOTE-123")
+
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 1)
+        self.assertEqual(w._settings.value("workflow/step"), 1)
+
+        # Registrar sem ciclo concluído fica bloqueado.
+        w.workflow_stepper.stepClicked.emit(3)
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 1)
+
+        # Ciclo concluído libera Executar → Registrar (com destaque ●).
+        w._on_profile_completed("perfil-teste")
+        self.app.processEvents()
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 2)
+        self.assertTrue(w.workflow_next_btn.isEnabled())
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 3)
+        self.assertTrue(w.section_documents.is_expanded())
+
+        # Nova tarefa volta a Preparar e limpa o rascunho.
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 0)
+        self.assertEqual(w.workflow_task_edit.text(), "")
+        self.assertEqual(w._completed_profile_name, "")
+
     def test_cad_import_panel_async_2d_and_override_indicator(self) -> None:
         import json
 
