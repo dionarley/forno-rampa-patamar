@@ -197,7 +197,7 @@ Voltar ao [README](../README.md).
   perfis ocultos; perfis salvos pelo editor ficam visíveis, e um perfil novo entra sem
   favorito.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
-  (`schema_version = 1`, `catalog_version = 2026.12-open.8`) reúne 109 materiais
+  (`schema_version = 1`, `catalog_version = 2026.12-open.9`) reúne 109 materiais
   classificados por família ampla `material_family` (`ferrous`, `nonferrous` ou
   `nonmetal`: 25 ferrosos, 82 não ferrosos e 2 vidros), sendo 107 ligas metálicas
   (65 delas apenas como referência, sem perfil próprio) e 2 vidros sem perfil,

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "AA 7075 — Envelhecimento T6",
-  "description": "Envelhecimento artificial de AA 7075 solubilizado e resfriado em água: 150 °C/h até 120 °C, patamar de 1440 min (24 h) e resfriamento natural até 60 °C. Resulta em AA 7075-T6.",
+  "description": "Envelhecimento artificial de AA 7075 solubilizado e resfriado em água: 150 °C/h até 120 °C, patamar de 1440 min (24 h) e resfriamento natural até 60 °C. Resulta em AA 7075-T6. Referência (Specialty, Tabela 3; Handbook Vol. 7, Tabela 22): ~120–121 °C por 23–25 h.",
   "material": "AA 7075",
   "max_temp_c": 250.0,
   "segments": [

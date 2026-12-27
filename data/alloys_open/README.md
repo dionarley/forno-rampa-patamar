@@ -8,7 +8,7 @@ origem na Visão geral).
 Arquivos:
 
 - `catalog.json` — dados versionados (`schema_version = 1`,
-  `catalog_version = 2026.12-open.8`): fontes, processos (15), finalidades (10),
+  `catalog_version = 2026.12-open.9`): fontes, processos (15), finalidades (10),
   materiais (109: 107 ligas metálicas, das quais 65 são cadastradas apenas como
   referência e não têm perfil próprio, e 2 vidros sem perfil), classificados pela
   família ampla `material_family` (`ferrous`, `nonferrous` ou `nonmetal`) e o
@@ -26,6 +26,13 @@ Cada material traz **proveniência explícita**: `source_id`, `source_name`,
 ou `nonmetal`). Cada entrada de perfil (`entries`) traz `profile_id`,
 `profile_file`, `material_id`, `process_id`, `purpose_id` e a marcação
 indicativa.
+
+Na revisão `2026.12-open.9`, a fonte `aluminio-normas-oficiais` passa a citar
+também o **Handbook of Aluminum Vol. 7** (2003) e o **ASM Handbook Vol. 3**
+(1992) — este último só como embasamento qualitativo de fases — e as
+descrições/notas dos perfis de AA 2024/5083/6061/6063/7075 explicitaram
+faixas/nominais por forma de produto, sem alterar alvos, patamares ou tetos
+nem criar perfis novos.
 
 As 65 ligas de alumínio sem perfil foram cadastradas nominalmente a partir de uma
 lista técnica de contexto (não normativa): não possuem alvo, patamar, taxa nem

@@ -730,7 +730,7 @@ class UiSmokeTests(unittest.TestCase):
         self.assertIn("Nenhum perfil cadastrado", card)
         badge = w.overview_provenance_badge.text()
         self.assertIn("Vidro_SodaLime", badge)
-        self.assertIn("2026.12-open.8", badge)
+        self.assertIn("2026.12-open.9", badge)
         self.assertIn("Família: Outros / não metais", w.overview_provenance_badge.toolTip())
         safety = w.overview_safety_label.text()
         self.assertIn("não metálico", safety.lower())

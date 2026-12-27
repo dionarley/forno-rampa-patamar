@@ -1,5 +1,22 @@
 # Changelog
 
+## [Unreleased]
+
+- **Revisão bibliográfica de alumínio (catálogo `2026.12-open.9`)**: com os
+  novos PDFs em `~/Downloads`, `docs/referencias.md` passa a citar o
+  **Handbook of Aluminum Vol. 7** (Totten/MacKenzie, 2003, cap. 19), o
+  **ASM Handbook Vol. 3 — Alloy Phase Diagrams** (1992, uso qualitativo de
+  fases) e, como consulta periférica sem valores incorporados, ASM Vol.
+  13A/15/19 e o *Aluminum Electrical Conductor Handbook*; Vol. 14A
+  (truncado) e Vol. 7 — Powder Metallurgy (só imagens) registrados como não
+  utilizados. Os 9 perfis de AA 2024/5083/6061/6063/7075 e as notas dos
+  materiais/entradas correspondentes foram conferidos no Vol. 7 (Tabelas
+  7–10/12/22) e no ASM Specialty Handbook: Aluminum (Tabelas 1–4):
+  **nenhum alvo, patamar ou teto foi alterado**; as descrições passam a
+  explicitar nominais/faixas por forma de produto (p. ex., envelhecimento
+  do 2024/6061) mantendo `is_indicative`/`requires_user_validation`. As 65
+  ligas sem perfil seguem sem perfil e sem valores térmicos.
+
 ## [0.9.2] — 2026-12-26
 
 - **Materiais sem perfil em Ocultos**: os 67 materiais do catálogo aberto sem perfil

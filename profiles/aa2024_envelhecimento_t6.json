@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "AA 2024 — Envelhecimento T6",
-  "description": "Envelhecimento artificial de AA 2024 solubilizado e resfriado em água: 150 °C/h até 190 °C, patamar de 720 min (12 h) e resfriamento natural até 60 °C. Resulta em AA 2024-T6.",
+  "description": "Envelhecimento artificial de AA 2024 solubilizado e resfriado em água: 150 °C/h até 190 °C, patamar de 720 min (12 h) e resfriamento natural até 60 °C. Resulta em AA 2024-T6. Patamar de referência por produto (Handbook Vol. 7, Tabela 22; Specialty, Tabela 1): chapa/placa/tubo T4→T6 ~190–191 °C por 9–10 h; forjados e fio/barra ~190–191 °C por 12–13 h — este perfil adota 190 °C/12 h; confirmar o produto, a espessura e a norma aplicável.",
   "material": "AA 2024",
   "max_temp_c": 300.0,
   "segments": [
