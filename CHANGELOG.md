@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- **Rastreabilidade, Processo/Ficha/Relatório profissionais e Telemetria**:
+  registro único da tarefa (`TaskRecord`: ID do lote/peça + executante,
+  revisor e supervisor, opcionais com aviso) capturado na Preparação ou
+  importado de JSON/metadata e carimbado no sidecar do ciclo, na ficha
+  (cabeçalho, assinaturas por papel, rodapé de impressão) e no relatório
+  (veredito, KPIs, gráfico SVG PV×SP×Duty, barras real×planejado, detalhes
+  recolhíveis); cartão Processo estruturado com callouts; telemetria com
+  PV em destaque, chip da tarefa, progresso do ciclo, toggles de série,
+  Ao vivo/Recentrar explícitos e probe sob o cursor no gráfico.
 - **Workflow da tarefa em etapas**: stepper Preparar → Conferir → Executar →
   Registrar sobre as views atuais (sem lógica nova de motor), com gates
   (peça/perfil válidos; Registrar só após `DONE`; travado em Executar durante

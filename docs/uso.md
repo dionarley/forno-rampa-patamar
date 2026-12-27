@@ -23,6 +23,17 @@ rascunho (etapa + ID) é salvo localmente e restaurado ao reabrir — em
 `Nova tarefa` ele é limpo. As abas Visão geral/Telemetria/Editor/Configuração
 continuam acessíveis pelos botões superiores.
 
+**Identificação e responsáveis (rastreabilidade):** em **Peça e
+escalonamento**, além do ID da tarefa (lote/peça/OS/amostra), informe
+**Executante**, **Revisor** (pode ser o próprio executante — botão
+**Usar executante**) e **Supervisor**, ou clique em **Importar…** para
+preencher a partir de um JSON de tarefa/metadata (campos já digitados são
+preservados). Tudo é **opcional com aviso** (chip âmbar quando falta —
+nada bloqueia o Iniciar). O registro é carimbado nos metadados do ciclo
+(sidecar `.meta.json`, sem mudar o CSV) e aparece na ficha de processo e no
+relatório de rampas, com assinaturas por papel; a telemetria mostra um chip
+com ID/executante ao vivo.
+
 ### 1. Visão geral ao conectar o simulador
 
 ![Visão geral com cartões de material e processo, controles de execução e preview do ciclo](img/01-visao-geral.png)

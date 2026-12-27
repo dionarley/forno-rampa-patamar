@@ -501,6 +501,67 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(built.scaling_policy.soak_min_per_mm, 2.0)
         self.assertEqual(built.segments[0].scale_mode, "geometry")
 
+    def test_task_traceability_fields_import_and_telemetry_toolbar(self) -> None:
+        import json as _json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        w = self.window
+        w.workflow_task_edit.setText("LOTE-9")
+        w.workflow_operator_edit.setText("Ada")
+        w.workflow_use_operator_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_reviewer_edit.text(), "Ada")
+        w._settings.sync()
+        self.assertEqual(w._settings.value("workflow/task_id"), "LOTE-9")
+        self.assertEqual(w._current_task_record().operator, "Ada")
+        self.assertFalse(w.workflow_task_warning_label.isVisible() is True and "ID" in w.workflow_task_warning_label.text())
+
+        task_path = Path(self.tmp.name) / "tarefa.json"
+        task_path.write_text(
+            _json.dumps({"task": {"task_id": "IMP-1", "supervisor": "Cida"}}),
+            encoding="utf-8",
+        )
+        with patch(
+            "forno_app.ui.main_window.QFileDialog.getOpenFileName",
+            return_value=(str(task_path), ""),
+        ):
+            w._on_import_task_file()
+        self.app.processEvents()
+        # Importação preenche só os vazios: ID digitado prevalece, supervisor vem do arquivo.
+        self.assertEqual(w.workflow_task_edit.text(), "LOTE-9")
+        self.assertEqual(w.workflow_supervisor_edit.text(), "Cida")
+
+        # Cartão Processo estruturado.
+        w._render_profile_summary(w.current_profile())
+        self.assertIn("Duração estimada (base)", w.profile_summary.text())
+        self.assertIn("Meio / atmosfera", w.profile_summary.text())
+
+        # Toolbar da telemetria: toggle de série + probe sob o cursor.
+        w.plot.clear("teste", 900.0)
+        for t_s, pv in ((0.0, 25.0), (60.0, 300.0), (120.0, 525.0)):
+            w.plot.add_sample(
+                SimpleNamespace(
+                    elapsed_s=t_s,
+                    pv_c=pv,
+                    sp_c=pv,
+                    duty_pct=50.0,
+                    state="RAMP",
+                    seg_idx=0,
+                    guard_action="",
+                    fault_code="",
+                )
+            )
+        self.app.processEvents()
+        w.telem_show_pv_check.setChecked(False)
+        self.app.processEvents()
+        self.assertFalse(w.plot.series_visible["pv"])
+        probe = w.plot.probe_at_x(w.plot.width() / 2)
+        self.assertIn("pv", probe)
+        w._on_plot_probe(probe)
+        self.assertIn("PV", w.telem_probe_label.text())
+        self.assertIn("LOTE-9", w.telem_task_label.text())
+
     def test_workflow_stepper_gates_navigation_and_draft(self) -> None:
         w = self.window
         w._set_workflow_step(0, force=True)

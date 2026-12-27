@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import math
 import time
 from html import escape as html_escape
@@ -29,6 +30,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QMessageBox,
+    QProgressBar,
     QPushButton,
     QRadioButton,
     QScrollArea,
@@ -82,6 +84,7 @@ from ..core.profile_scaler import (
     ScalingPolicy,
     compute_soak_min,
     detect_scaling_preset,
+    estimate_profile_duration_s,
     format_duration_pt,
     scale_profile,
     scale_profile_all_segments,
@@ -90,6 +93,7 @@ from ..core.profile_scaler import (
 from ..core.process_sheet import build_process_sheet
 from ..core.safety import SafetyConfig
 from ..core.state_machine import STATE_LABELS_PT, FurnaceState
+from ..core.task_record import TaskRecord
 from ..core.taxonomy import PieceState, build_taxonomy_tree
 from ..io.cad_loader import (
     CAD_FILE_FILTER,
@@ -980,6 +984,42 @@ class MainWindow(QMainWindow):
         self.workflow_task_edit.textChanged.connect(self._on_workflow_task_changed)
         task_row.addWidget(self.workflow_task_edit, 1)
         scale_host_layout.addLayout(task_row)
+        roles_grid = QGridLayout()
+        roles_grid.setContentsMargins(0, 0, 0, 0)
+        self.workflow_operator_edit = QLineEdit()
+        self.workflow_reviewer_edit = QLineEdit()
+        self.workflow_supervisor_edit = QLineEdit()
+        for _edit, _tip in (
+            (self.workflow_operator_edit, "Pessoa que executa a operação."),
+            (self.workflow_reviewer_edit, "Quem revisa (pode ser o próprio executante)."),
+            (self.workflow_supervisor_edit, "Supervisor acima na cadeia de comando."),
+        ):
+            _edit.setToolTip(_tip)
+            _edit.textChanged.connect(self._on_workflow_task_changed)
+        roles_grid.addWidget(QLabel("Executante:"), 0, 0)
+        roles_grid.addWidget(self.workflow_operator_edit, 0, 1)
+        roles_grid.addWidget(QLabel("Revisor:"), 1, 0)
+        roles_grid.addWidget(self.workflow_reviewer_edit, 1, 1)
+        roles_grid.addWidget(QLabel("Supervisor:"), 2, 0)
+        roles_grid.addWidget(self.workflow_supervisor_edit, 2, 1)
+        self.workflow_use_operator_btn = QPushButton("Usar executante")
+        self.workflow_use_operator_btn.setToolTip("Copia o nome do executante para o campo Revisor.")
+        self.workflow_use_operator_btn.clicked.connect(self._on_workflow_use_operator_as_reviewer)
+        roles_grid.addWidget(self.workflow_use_operator_btn, 1, 2)
+        self.workflow_import_task_btn = QPushButton("Importar…")
+        self.workflow_import_task_btn.setToolTip(
+            "Preenche ID e responsáveis a partir de um arquivo JSON de tarefa/metadata "
+            "(campos já digitados são preservados)."
+        )
+        self.workflow_import_task_btn.clicked.connect(self._on_import_task_file)
+        roles_grid.addWidget(self.workflow_import_task_btn, 2, 2)
+        roles_grid.setColumnStretch(1, 1)
+        scale_host_layout.addLayout(roles_grid)
+        self.workflow_task_warning_label = QLabel("")
+        self.workflow_task_warning_label.setWordWrap(True)
+        self.workflow_task_warning_label.setStyleSheet("color: #ffd43b; font-size: 11px;")
+        self.workflow_task_warning_label.setVisible(False)
+        scale_host_layout.addWidget(self.workflow_task_warning_label)
         self.geom_scaling_summary_label = QLabel("Escalonamento desligado — valores-base do perfil.")
         self.geom_scaling_summary_label.setWordWrap(True)
         self.geom_scaling_summary_label.setTextFormat(Qt.TextFormat.RichText)
@@ -1012,6 +1052,11 @@ class MainWindow(QMainWindow):
             self.geom_delay_per_in_spin,
             self.geom_scale_check,
             self.workflow_task_edit,
+            self.workflow_operator_edit,
+            self.workflow_reviewer_edit,
+            self.workflow_supervisor_edit,
+            self.workflow_use_operator_btn,
+            self.workflow_import_task_btn,
         ]
 
         for widget in (
@@ -1656,7 +1701,7 @@ class MainWindow(QMainWindow):
             val = QLabel("—")
             vfont = QFont(val.font())
             vfont.setBold(True)
-            vfont.setPointSize(vfont.pointSize() + 1)
+            vfont.setPointSize(vfont.pointSize() + (7 if key == "pv" else 1))
             val.setFont(vfont)
             val.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             val.setMinimumWidth(40)
@@ -1668,12 +1713,49 @@ class MainWindow(QMainWindow):
             telem_layout.addWidget(val, row + 1, col)
             self._telem_value_labels[key] = val
             telem_layout.setColumnStretch(col, 1)
+        self.telem_task_label = QLabel("Tarefa sem identificação")
+        self.telem_task_label.setWordWrap(True)
+        self.telem_task_label.setStyleSheet("color: #ffd43b; font-size: 11px; font-weight: bold;")
+        telemetry_layout.addWidget(self.telem_task_label)
         telemetry_layout.addWidget(telem_box)
+        progress_row = QHBoxLayout()
+        progress_row.addWidget(QLabel("Progresso do ciclo:"))
+        self.telem_progress = QProgressBar()
+        self.telem_progress.setRange(0, 1000)
+        self.telem_progress.setValue(0)
+        self.telem_progress.setFormat("%p%")
+        progress_row.addWidget(self.telem_progress, 1)
+        telemetry_layout.addLayout(progress_row)
 
         self.plot = FurnacePlot()
+        plot_toolbar = QHBoxLayout()
+        self.telem_show_pv_check = QCheckBox("PV")
+        self.telem_show_sp_check = QCheckBox("SP")
+        self.telem_show_duty_check = QCheckBox("Duty")
+        for _chk in (self.telem_show_pv_check, self.telem_show_sp_check, self.telem_show_duty_check):
+            _chk.setChecked(True)
+            _chk.toggled.connect(self._on_telem_series_toggled)
+            plot_toolbar.addWidget(_chk)
+        self.telem_live_btn = QPushButton("Ao vivo")
+        self.telem_live_btn.setToolTip("Volta a acompanhar a última amostra (como o duplo clique no gráfico).")
+        self.telem_live_btn.clicked.connect(self.plot.follow_live)
+        plot_toolbar.addWidget(self.telem_live_btn)
+        self.telem_recenter_btn = QPushButton("Recentrar")
+        self.telem_recenter_btn.setToolTip("Enquadra todas as amostras do ciclo no gráfico.")
+        self.telem_recenter_btn.clicked.connect(self.plot.fit_all)
+        plot_toolbar.addWidget(self.telem_recenter_btn)
+        self.telem_probe_label = QLabel("Cursor: PV/SP/Duty")
+        self.telem_probe_label.setWordWrap(True)
+        self.telem_probe_label.setMinimumWidth(0)
+        self.telem_probe_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.telem_probe_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
+        plot_toolbar.addWidget(self.telem_probe_label, 1)
+        self.plot.probeChanged.connect(self._on_plot_probe)
+        telemetry_layout.addLayout(plot_toolbar)
         telemetry_layout.addWidget(self.plot, 1)
         legend = QLabel(
             "PV (laranja) • SP (azul tracejado) • Duty (verde, eixo direito) • "
+            "Marcadores: transição (cinza) • HOLD (laranja) • alarme (amarelo) • falha (vermelho) • "
             "Roda: zoom • Arraste: deslocar • Duplo clique: ao vivo"
         )
         legend.setObjectName("plotLegend")
@@ -1927,19 +2009,154 @@ class MainWindow(QMainWindow):
         self._set_workflow_step(0, force=True)
 
     @Slot(str)
-    def _on_workflow_task_changed(self, text: str) -> None:
-        self._settings.setValue("workflow/task_id", text)
+    def _current_task_record(self) -> TaskRecord:
+        """Registro da tarefa a partir dos campos da etapa Preparar."""
+        if not hasattr(self, "workflow_task_edit"):
+            return TaskRecord(
+                task_id=str(self._settings.value("workflow/task_id", "") or ""),
+                operator=str(self._settings.value("workflow/operator", "") or ""),
+                reviewer=str(self._settings.value("workflow/reviewer", "") or ""),
+                supervisor=str(self._settings.value("workflow/supervisor", "") or ""),
+            )
+        return TaskRecord(
+            task_id=self.workflow_task_edit.text(),
+            operator=self.workflow_operator_edit.text(),
+            reviewer=self.workflow_reviewer_edit.text(),
+            supervisor=self.workflow_supervisor_edit.text(),
+            source=str(self._settings.value("workflow/task_source", "manual") or "manual"),
+        )
+
+    def _apply_task_record(self, record: TaskRecord) -> None:
+        if not hasattr(self, "workflow_task_edit"):
+            return
+        for edit, value in (
+            (self.workflow_task_edit, record.task_id),
+            (self.workflow_operator_edit, record.operator),
+            (self.workflow_reviewer_edit, record.reviewer),
+            (self.workflow_supervisor_edit, record.supervisor),
+        ):
+            edit.blockSignals(True)
+            try:
+                edit.setText(value)
+            finally:
+                edit.blockSignals(False)
+        self._settings.setValue("workflow/task_source", record.source)
+        self._on_workflow_task_changed("")
+
+    @Slot(str)
+    def _on_workflow_task_changed(self, _text: str = "") -> None:
+        if not hasattr(self, "workflow_task_edit"):
+            self._settings.setValue("workflow/task_id", _text)
+            return
+        record = self._current_task_record()
+        self._settings.setValue("workflow/task_id", record.task_id)
+        self._settings.setValue("workflow/operator", record.operator)
+        self._settings.setValue("workflow/reviewer", record.reviewer)
+        self._settings.setValue("workflow/supervisor", record.supervisor)
+        for role, value in (
+            ("operator", record.operator),
+            ("reviewer", record.reviewer),
+            ("supervisor", record.supervisor),
+        ):
+            if value:
+                self._settings.setValue(f"workflow/last_{role}", value)
+        self._refresh_task_warning()
+        self._refresh_telemetry_task_chip()
+
+    @Slot()
+    def _on_workflow_use_operator_as_reviewer(self) -> None:
+        if hasattr(self, "workflow_operator_edit"):
+            self.workflow_reviewer_edit.setText(self.workflow_operator_edit.text())
+
+    @staticmethod
+    def _task_record_from_imported(data: Any) -> TaskRecord:
+        """Aceita dict direto, ``{"task": {...}}`` ou sidecar com ``cycles``."""
+        if isinstance(data, dict):
+            nested = data.get("task")
+            if isinstance(nested, dict):
+                return TaskRecord.from_dict(nested)
+            cycles = data.get("cycles")
+            if isinstance(cycles, list):
+                for cycle in reversed(cycles):
+                    if isinstance(cycle, dict) and isinstance(cycle.get("task"), dict):
+                        return TaskRecord.from_dict(cycle["task"])
+            return TaskRecord.from_dict(data)
+        return TaskRecord()
+
+    @Slot()
+    def _on_import_task_file(self) -> None:
+        path, _selected = QFileDialog.getOpenFileName(
+            self,
+            "Importar tarefa (JSON)",
+            str(Path.home() / "Documentos"),
+            "JSON de tarefa/metadata (*.json);;Todos os arquivos (*)",
+        )
+        if not path:
+            return
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            self.statusBar().showMessage(f"Falha ao importar tarefa: {exc}", 8000)
+            return
+        imported = self._task_record_from_imported(data)
+        if imported.is_empty():
+            self.statusBar().showMessage("Arquivo sem ID/responsáveis reconhecíveis.", 8000)
+            return
+        imported.source = f"arquivo:{Path(path).name}"
+        merged = self._current_task_record().filled_from(imported)
+        if merged.source == "manual":
+            merged.source = imported.source
+        self._apply_task_record(merged)
+        self.statusBar().showMessage(
+            f"Tarefa importada de {Path(path).name}: ID={merged.task_id or '—'} · "
+            f"executante={merged.operator or '—'}",
+            8000,
+        )
+
+    def _refresh_task_warning(self) -> None:
+        if not hasattr(self, "workflow_task_warning_label"):
+            return
+        warnings = self._current_task_record().warnings_pt()
+        if warnings:
+            shown = warnings[:2]
+            suffix = f" (+{len(warnings) - 2})" if len(warnings) > 2 else ""
+            self.workflow_task_warning_label.setText(
+                "⚠ Identificação incompleta: " + "; ".join(shown) + suffix
+            )
+            self.workflow_task_warning_label.setVisible(True)
+        else:
+            self.workflow_task_warning_label.setVisible(False)
+
+    def _refresh_telemetry_task_chip(self) -> None:
+        if not hasattr(self, "telem_task_label"):
+            return
+        record = self._current_task_record()
+        bits = []
+        if record.task_id:
+            bits.append(f"Tarefa {record.task_id}")
+        if record.operator:
+            bits.append(f"executante: {record.operator}")
+        bits.append("sem ID de lote/peça — rastreabilidade incompleta" if not record.task_id else "")
+        text = " · ".join(bit for bit in bits if bit)
+        self.telem_task_label.setText(text or "Tarefa sem identificação")
+        self.telem_task_label.setStyleSheet(
+            "color: #ffd43b; font-size: 11px; font-weight: bold;"
+            if not record.task_id
+            else "color: #b6c6d8; font-size: 11px;"
+        )
 
     def _restore_workflow_draft(self) -> None:
         if not hasattr(self, "workflow_task_edit"):
             return
-        task_id = str(self._settings.value("workflow/task_id", "") or "")
-        if task_id:
-            self.workflow_task_edit.blockSignals(True)
-            try:
-                self.workflow_task_edit.setText(task_id)
-            finally:
-                self.workflow_task_edit.blockSignals(False)
+        self._apply_task_record(
+            TaskRecord(
+                task_id=str(self._settings.value("workflow/task_id", "") or ""),
+                operator=str(self._settings.value("workflow/operator", "") or ""),
+                reviewer=str(self._settings.value("workflow/reviewer", "") or ""),
+                supervisor=str(self._settings.value("workflow/supervisor", "") or ""),
+                source=str(self._settings.value("workflow/task_source", "manual") or "manual"),
+            )
+        )
         try:
             step = int(self._settings.value("workflow/step", 0) or 0)
         except (TypeError, ValueError):
@@ -1952,6 +2169,8 @@ class MainWindow(QMainWindow):
             self._refresh_workflow_ui()
 
     def _refresh_workflow_ui(self) -> None:
+        self._refresh_task_warning()
+        self._refresh_telemetry_task_chip()
         if not hasattr(self, "workflow_stepper"):
             return
         current = int(getattr(self, "_workflow_step", 0))
@@ -4452,7 +4671,18 @@ class MainWindow(QMainWindow):
         description = (profile.description or "").strip()
         if not description:
             description = "Sem descrição cadastrada para este perfil."
-        self.overview_description_label.setText(html_escape(description).replace("\n", "<br>"))
+        html_lines: list[str] = []
+        for raw_line in description.splitlines():
+            line = html_escape(raw_line.strip())
+            if not line:
+                html_lines.append("<br>")
+            elif "ATENÇÃO" in raw_line.upper() or "⚠" in raw_line or "NÃO" in raw_line.upper()[:12]:
+                html_lines.append(
+                    f"<span style='color:#ffd43b;'><b>{line}</b></span><br>"
+                )
+            else:
+                html_lines.append(f"{line}<br>")
+        self.overview_description_label.setText("".join(html_lines))
         self.overview_description_label.setToolTip(description)
 
     def _render_overview_preview(self, profile: Profile | None, result: Any = None) -> None:
@@ -4527,6 +4757,34 @@ class MainWindow(QMainWindow):
             f"<span style='color:#9fb3c8;'>T<sub>máx</sub> do perfil:</span> "
             f"<b>{profile.max_temp_c:g} °C</b>"
         )
+        # Linhas estruturadas do cartão Processo (paridade com a ficha).
+        _taxonomy = " › ".join(
+            part.strip() for part in str(profile.taxonomy_path or "").split(">") if part.strip()
+        )
+        if _taxonomy:
+            parts.append(
+                f"<span style='color:#9fb3c8;'>Processo › finalidade:</span> "
+                f"{html_escape(_taxonomy)}"
+            )
+        parts.append(
+            f"<span style='color:#9fb3c8;'>Duração estimada (base):</span> "
+            f"{format_duration_pt(estimate_profile_duration_s(profile))} · "
+            f"<span style='color:#9fb3c8;'>{len(profile.segments)} segmento(s)</span>"
+        )
+        _medium = " · ".join(
+            value
+            for value in (profile.cooling_medium or "", profile.atmosphere or "")
+            if value
+        )
+        parts.append(
+            f"<span style='color:#9fb3c8;'>Meio / atmosfera:</span> "
+            f"{html_escape(_medium) if _medium else 'não informado no perfil'}"
+        )
+        if getattr(profile, "soak_rule_min_per_mm", None):
+            parts.append(
+                f"<span style='color:#9fb3c8;'>Regra de patamar:</span> "
+                f"≥ {float(profile.soak_rule_min_per_mm):g} min/mm de seção"
+            )
         scaling_on = bool(
             self.geom_scale_check.isChecked()
             or (profile.scaling_policy is not None and profile.scaling_policy.enabled)
@@ -5083,6 +5341,13 @@ class MainWindow(QMainWindow):
         elif configured.scaling_policy.enabled:
             adjust_text = "\n\nEscalonamento ativo (sem alterações em relação aos valores-base)."
         alert_text = f"\n\n⚠ {preview.quench_alert}" if preview.quench_alert else ""
+        _task_record = self._current_task_record()
+        if not _task_record.task_id:
+            alert_text += "\n\n⚠ ID do lote/peça não informado (rastreabilidade incompleta; opcional)."
+        elif _task_record.task_id:
+            alert_text += f"\n\nTarefa: {_task_record.task_id}" + (
+                f" · executante {_task_record.operator}" if _task_record.operator else ""
+            )
         if is_carburizing:
             depth_mm = estimate_profile_case_depth_mm(configured)
             alert_text += (
@@ -5107,10 +5372,13 @@ class MainWindow(QMainWindow):
             (not is_carburizing)
             or (self.carb_seal_ack_check.isChecked() and self._preflight_ready())
         )
-        self.worker.start_profile(configured, box_seal_ack=box_seal_ack)
+        self.worker.start_profile(
+            configured, box_seal_ack=box_seal_ack, task_record=_task_record
+        )
         self._set_workflow_step(2, force=True)
         if is_carburizing:
             self._reset_preflight_checks()
+        self._last_cycle_duration_s = float(preview.total_duration_s)
         self._last_disk_refresh = time.monotonic()
         self._update_disk_space_label(float(preview.total_duration_s))
         self.statusBar().showMessage(f"Perfil iniciado: {profile.name}", 5000)
@@ -5302,7 +5570,9 @@ class MainWindow(QMainWindow):
             return
         try:
             _configured, result = self._configured_profile_and_preview(profile)
-            sheet = build_process_sheet(profile, result=result)
+            sheet = build_process_sheet(
+                profile, result=result, task_record=self._current_task_record()
+            )
         except (ValueError, TypeError) as exc:
             self._set_document_status(f"Ficha não gerada: {exc}", tone="error")
             return
@@ -5353,7 +5623,9 @@ class MainWindow(QMainWindow):
                 return
             csv_path = Path(chosen_csv)
         try:
-            report = build_ramp_report_from_csv(csv_path)
+            report = build_ramp_report_from_csv(
+                csv_path, task_record=self._current_task_record()
+            )
         except (OSError, ValueError, TypeError) as exc:
             self._set_document_status(f"Relatório não gerado: {exc}", tone="error")
             return
@@ -5551,6 +5823,33 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self._check_resume_after_fault_reset)
         self._refresh_controls()
 
+    @Slot(bool)
+    def _on_telem_series_toggled(self, _checked: bool = False) -> None:
+        if hasattr(self, "plot"):
+            self.plot.set_series_visible(
+                pv=self.telem_show_pv_check.isChecked(),
+                sp=self.telem_show_sp_check.isChecked(),
+                duty=self.telem_show_duty_check.isChecked(),
+            )
+
+    @Slot(dict)
+    def _on_plot_probe(self, probe: dict) -> None:
+        if not probe:
+            self.telem_probe_label.setText("Cursor: PV/SP/Duty")
+            return
+
+        def _fmt(value: Any, digits: int = 1) -> str:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                return "—"
+            return f"{number:.{digits}f}" if math.isfinite(number) else "—"
+
+        self.telem_probe_label.setText(
+            f"t={_fmt(probe.get('t'), 0)} s · PV {_fmt(probe.get('pv'))} °C · "
+            f"SP {_fmt(probe.get('sp'))} °C · Duty {_fmt(probe.get('duty'), 0)}%"
+        )
+
     @Slot(object)
     def _on_sample(self, sample: TelemetrySample) -> None:
         self._last_sample = sample
@@ -5596,6 +5895,19 @@ class MainWindow(QMainWindow):
         else:
             vals["fault"].setText("—")
             vals["fault"].setStyleSheet("")
+        if hasattr(self, "telem_progress"):
+            _remaining = sample.remaining_s
+            total_s = (
+                float(sample.elapsed_s) + float(_remaining)
+                if _remaining is not None and math.isfinite(float(_remaining))
+                else 0.0
+            )
+            if sample.state == FurnaceState.DONE.value:
+                self.telem_progress.setValue(1000)
+            elif total_s > 0:
+                self.telem_progress.setValue(
+                    max(0, min(1000, int(round(float(sample.elapsed_s) / total_s * 1000))))
+                )
         self.plot.add_sample(sample)
         if self._current_state != sample.state:
             previous_state = self._current_state

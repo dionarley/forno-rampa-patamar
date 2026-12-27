@@ -13,6 +13,12 @@ Voltar ao [README](../README.md).
   - **natural**: aquecedor desligado, aguarda `PV ≤ cooling_end_c`.
 - **PID** com anti-windup condicional, derivada na medição (sem *derivative kick*),
   filtro passa-baixas na derivada e saturação 0–100 %.
+- **Rastreabilidade da tarefa** (`core/task_record.py`): ID do lote/peça +
+  executante, revisor e supervisor (opcionais, com aviso quando ausentes),
+  capturados manualmente na Preparação ou importados de JSON/metadata,
+  persistidos no rascunho e carimbados no sidecar `.meta.json` do ciclo —
+  e daí para a ficha de processo e o relatório de rampas (cabeçalho e
+  assinaturas por papel), sem alterar o CSV de telemetria.
 - **Workflow da tarefa em etapas** (`ui/workflow_stepper.py`): stepper
   Preparar → Conferir → Executar → Registrar com gates (peça/perfil válidos;
   Registrar só após `DONE`), barra Voltar/Continuar, ID livre da tarefa

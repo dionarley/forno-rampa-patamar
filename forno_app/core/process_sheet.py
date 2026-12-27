@@ -35,6 +35,7 @@ from .pid import PIDGains
 from .profile import Profile
 from .profile_scaler import ScaledProfileResult, format_duration_pt, scale_profile
 from .safety import SafetyConfig
+from .task_record import TaskRecord
 
 SHEET_SCHEMA_VERSION = 1
 SHEET_DISCLAIMER_PT = (
@@ -159,6 +160,7 @@ def build_process_sheet(
     operator: str = "",
     lot: str = "",
     notes: str = "",
+    task_record: TaskRecord | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Monta os dados estruturados da ficha de processo (sem gerar arquivos).
 
@@ -169,6 +171,17 @@ def build_process_sheet(
     if not _finite(start_temp_c):
         raise ValueError("temperatura inicial inválida para a ficha de processo")
     profile.validated()
+    record = (
+        TaskRecord.from_dict(task_record)
+        if isinstance(task_record, dict)
+        else (task_record if isinstance(task_record, TaskRecord) else TaskRecord())
+    )
+    if str(operator or "").strip():
+        record.operator = str(operator).strip()
+    if str(lot or "").strip():
+        record.task_id = str(lot).strip()
+    operator = record.operator
+    lot = record.task_id
     if result is None:
         result = scale_profile(profile)
     effective = result.profile
@@ -274,6 +287,7 @@ def build_process_sheet(
         "start_temp_c": float(start_temp_c),
         "operator": str(operator or "").strip(),
         "lot": str(lot or "").strip(),
+        "task": record.to_dict(),
         "notes": str(notes or "").strip(),
         "duration_s": float(total_duration_s),
         "duration_label": format_duration_pt(total_duration_s),
@@ -425,12 +439,20 @@ li { margin: 2px 0; }
   color: #64748b; font-size: 10px;
 }
 @media print {
-  @page { size: A4; margin: 12mm; }
+  @page {
+    size: A4; margin: 14mm 12mm 16mm 12mm;
+    @bottom-center {
+      content: "Ficha de processo — página " counter(page) " de " counter(pages);
+      font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9px; color: #64748b;
+    }
+  }
   body { background: #ffffff; padding: 0; font-size: 9.5px; }
   .sheet { max-width: none; border: none; border-radius: 0; padding: 0; }
   h2 { break-after: avoid; }
   tr, .card, .notice { break-inside: avoid; }
   thead { display: table-header-group; }
+  .footer { position: fixed; bottom: 0; left: 0; right: 0; }
+  .signatures { break-inside: avoid; }
 }
 """
 
@@ -467,6 +489,21 @@ def render_process_sheet_html(sheet: dict[str, Any]) -> str:
     if sheet.get("lot"):
         meta_bits.append(f"Lote/peça: {_esc(sheet.get('lot'))}")
     parts.append(f"<div class='meta'>{' · '.join(meta_bits)}</div>")
+    task_info = sheet.get("task") or {}
+
+    def _task_value(key: str) -> str:
+        return _esc(task_info.get(key) or "não informado")
+
+    parts.append("<table class='kv doc-head'><tbody>")
+    for label, value in (
+        ("Documento", "Ficha de processo"),
+        ("ID do lote/peça", _task_value("task_id")),
+        ("Executante", _task_value("operator")),
+        ("Revisor", _task_value("reviewer")),
+        ("Supervisor", _task_value("supervisor")),
+    ):
+        parts.append(f"<tr><th>{_esc(label)}</th><td>{value}</td></tr>")
+    parts.append("</tbody></table>")
 
     if carb.get("enabled"):
         parts.append(
@@ -705,9 +742,9 @@ def render_process_sheet_html(sheet: dict[str, Any]) -> str:
 
     parts.append(
         "<div class='signatures'>"
-        "<div class='signature'>Operador / responsável</div>"
-        "<div class='signature'>Data / hora</div>"
-        "<div class='signature'>Visto / aprovação</div>"
+        f"<div class='signature'>{_task_value('operator')}<br><b>Executante</b> · data/hora: __________</div>"
+        f"<div class='signature'>{_task_value('reviewer')}<br><b>Revisor</b> · data/hora: __________</div>"
+        f"<div class='signature'>{_task_value('supervisor')}<br><b>Supervisor</b> · data/hora: __________</div>"
         "</div>"
     )
     parts.append(f"<div class='footer'>{_esc(sheet.get('disclaimer', SHEET_DISCLAIMER_PT))}</div>")
@@ -738,6 +775,12 @@ def render_process_sheet_markdown(sheet: dict[str, Any]) -> str:
     if sheet.get("lot"):
         meta.append(f"Lote/peça: {sheet.get('lot')}")
     lines.append(" · ".join(meta))
+    lines.append("")
+    _task = sheet.get("task") or {}
+    lines.append(f"- **ID do lote/peça:** {_task.get('task_id') or 'não informado'}")
+    lines.append(f"- **Executante:** {_task.get('operator') or 'não informado'}")
+    lines.append(f"- **Revisor:** {_task.get('reviewer') or 'não informado'}")
+    lines.append(f"- **Supervisor:** {_task.get('supervisor') or 'não informado'}")
     lines.append("")
     lines.append(f"- **Duração estimada (fases controladas):** {sheet.get('duration_label', format_duration_pt(sheet.get('duration_s', 0.0)))}")
     lines.append(f"- **Temperatura máxima:** {_fmt(prof.get('max_temp_c'), 1)} °C")
@@ -924,7 +967,16 @@ def render_process_sheet_markdown(sheet: dict[str, Any]) -> str:
 
     lines.append("---")
     lines.append("")
-    lines.append("Operador / responsável: ____________________  Data / hora: ____________________  Visto: ______________")
+    _task = sheet.get("task") or {}
+    lines.append(
+        f"Executante ({_task.get('operator') or 'não informado'}): ____________________  Data/hora: ____________________"
+    )
+    lines.append(
+        f"Revisor ({_task.get('reviewer') or 'não informado'}): ____________________  Data/hora: ____________________"
+    )
+    lines.append(
+        f"Supervisor ({_task.get('supervisor') or 'não informado'}): ____________________  Data/hora: ____________________"
+    )
     lines.append("")
     lines.append(f"_{sheet.get('disclaimer', SHEET_DISCLAIMER_PT)}_")
     lines.append("")

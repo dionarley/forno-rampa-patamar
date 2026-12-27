@@ -21,6 +21,7 @@ from .geometry import WorkpieceSpec
 from .process_sheet import plan_profile_segments
 from .profile import Profile
 from .profile_scaler import format_duration_pt
+from .task_record import TaskRecord
 from .state_machine import STATE_LABELS_PT
 
 REPORT_SCHEMA_VERSION = 1
@@ -167,7 +168,7 @@ def _select_metadata_cycle(
         else:
             chosen = cycles[-1]
         return dict(chosen) if isinstance(chosen, Mapping) else None
-    if any(k in metadata for k in ("profile", "effective_profile", "workpiece", "scaling")):
+    if any(k in metadata for k in ("profile", "effective_profile", "workpiece", "scaling", "task")):
         return dict(metadata)
     return None
 
@@ -224,6 +225,7 @@ def analyze_telemetry(
     start_temp_c: float = 25.0,
     cycle_index: int | None = None,
     source_name: str = "",
+    task_record: TaskRecord | Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Analisa a telemetria e devolve o relatório estruturado de rampas.
 
@@ -273,6 +275,19 @@ def analyze_telemetry(
 
     meta_cycle = _select_metadata_cycle(metadata, chosen_idx, cycle_count, warnings)
     meta_planned, meta_info = _profile_from_metadata(meta_cycle, warnings)
+    _meta_task = (
+        TaskRecord.from_dict(meta_cycle.get("task"))
+        if meta_cycle is not None and isinstance(meta_cycle.get("task"), Mapping)
+        else TaskRecord()
+    )
+    if isinstance(task_record, TaskRecord):
+        _explicit_task = TaskRecord(**task_record.to_dict())
+    elif isinstance(task_record, Mapping):
+        _explicit_task = TaskRecord.from_dict(task_record)
+    else:
+        _explicit_task = TaskRecord()
+    # O sidecar do ciclo (carimbado na execução) tem precedência sobre o rascunho atual.
+    task = _meta_task if not _meta_task.is_empty() else _explicit_task
 
     if profile is not None:
         if not isinstance(profile, Profile):
@@ -736,6 +751,8 @@ def analyze_telemetry(
 
     return {
         "document": "relatorio_rampas",
+        "task": task.to_dict(),
+        "chart_series": _chart_series(selected),
         "schema_version": REPORT_SCHEMA_VERSION,
         "generated_at": _iso_now(),
         "source_name": str(source_name or ""),
@@ -919,8 +936,27 @@ li { margin: 2px 0; }
   margin-top: 18px; padding-top: 8px; border-top: 1px solid #e2e8f0;
   color: #64748b; font-size: 10px;
 }
+.notice.verdict { font-size: 13px; border-width: 2px; padding: 12px 14px; }
+.notice.verdict .badge { font-size: 12px; }
+.chart-box {
+  border: 1px solid #dbe3ec; border-radius: 10px; background: #ffffff;
+  padding: 8px 10px; margin: 10px 0;
+}
+.bar {
+  display: inline-block; width: 84px; height: 7px; border-radius: 4px;
+  background: #e2e8f0; vertical-align: middle; overflow: hidden;
+}
+.bar > span { display: block; height: 100%; background: #4da3ff; }
+details.segment-card > summary { cursor: pointer; list-style-position: inside; }
+details.segment-card > summary h3 { display: inline; }
 @media print {
-  @page { size: A4; margin: 12mm; }
+  @page {
+    size: A4; margin: 14mm 12mm 16mm 12mm;
+    @bottom-center {
+      content: "Relatório de rampas — página " counter(page) " de " counter(pages);
+      font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9px; color: #64748b;
+    }
+  }
   body { background: #ffffff; padding: 0; font-size: 9.5px; }
   .sheet { max-width: none; border: none; border-radius: 0; padding: 0; }
   h2 { break-after: avoid; }
@@ -928,6 +964,105 @@ li { margin: 2px 0; }
   thead { display: table-header-group; }
 }
 """
+
+
+def _chart_series(rows: list[dict[str, Any]], max_points: int = 300) -> list[dict[str, float]]:
+    """Série PV/SP/Duty dizimada (para o gráfico SVG embutido no relatório)."""
+    if not rows:
+        return []
+    if len(rows) <= max_points:
+        chosen = list(rows)
+    else:
+        step = (len(rows) - 1) / (max_points - 1)
+        chosen = [rows[round(i * step)] for i in range(max_points)]
+
+    def _num(row: Mapping[str, Any], key: str) -> float:
+        value = row.get(key)
+        return float(value) if _finite(value) else float("nan")
+
+    return [
+        {
+            "t": round(_num(row, "elapsed_s"), 1),
+            "pv": round(_num(row, "pv_c"), 2),
+            "sp": round(_num(row, "sp_c"), 2),
+            "duty": round(_num(row, "duty_pct"), 1),
+        }
+        for row in chosen
+        if _finite(row.get("elapsed_s"))
+    ]
+
+
+def _chart_svg(series: list[Mapping[str, Any]]) -> str:
+    """Gráfico PV/SP/Duty em SVG inline (sem dependências externas)."""
+    points = [p for p in series if _finite(p.get("t"))]
+    if len(points) < 2:
+        return "<p class='muted'>Gráfico indisponível (amostras insuficientes).</p>"
+    width, height = 900, 260
+    left, right, top, bottom = 52, width - 52, 14, height - 30
+    temps = [
+        float(p[key])
+        for p in points
+        for key in ("pv", "sp")
+        if _finite(p.get(key))
+    ]
+    if not temps:
+        return "<p class='muted'>Gráfico indisponível (sem PV/SP válidos).</p>"
+    t_min, t_max = float(points[0]["t"]), float(points[-1]["t"])
+    if t_max <= t_min:
+        t_max = t_min + 1.0
+    temp_min, temp_max = min(temps), max(temps)
+    pad = max((temp_max - temp_min) * 0.08, 5.0)
+    temp_min -= pad
+    temp_max += pad
+
+    def _x(t: float) -> float:
+        return left + (float(t) - t_min) / (t_max - t_min) * (right - left)
+
+    def _y(temp: float) -> float:
+        return bottom - (float(temp) - temp_min) / (temp_max - temp_min) * (bottom - top)
+
+    def _polyline(key: str, color: str, dashed: bool = False, duty: bool = False) -> str:
+        coords: list[str] = []
+        for point in points:
+            raw = point.get(key)
+            if not _finite(raw):
+                continue
+            y = (
+                bottom - (float(raw) / 100.0) * (bottom - top)
+                if duty
+                else _y(float(raw))
+            )
+            coords.append(f"{_x(float(point['t'])):.1f},{y:.1f}")
+        if len(coords) < 2:
+            return ""
+        dash = " stroke-dasharray='6 4'" if dashed else ""
+        return (
+            f"<polyline points='{' '.join(coords)}' fill='none' "
+            f"stroke='{color}' stroke-width='1.6'{dash}/>"
+        )
+
+    duty_present = any(_finite(p.get("duty")) for p in points)
+    grid_lines = "".join(
+        f"<line x1='{left}' y1='{top + i * (bottom - top) / 4:.0f}' x2='{right}' "
+        f"y2='{top + i * (bottom - top) / 4:.0f}' stroke='#e2e8f0' stroke-width='1'/>"
+        f"<text x='4' y='{top + i * (bottom - top) / 4 + 4:.0f}' font-size='10' fill='#64748b'>"
+        f"{temp_max - i * (temp_max - temp_min) / 4:.0f}</text>"
+        for i in range(5)
+    )
+    return (
+        "<div class='chart-box'>"
+        f"<svg viewBox='0 0 {width} {height}' width='100%' role='img' "
+        "aria-label='Gráfico PV, SP e Duty do ciclo' xmlns='http://www.w3.org/2000/svg'>"
+        f"{grid_lines}"
+        f"<line x1='{left}' y1='{bottom}' x2='{right}' y2='{bottom}' stroke='#94a3b8'/>"
+        f"{_polyline('sp', '#4da3ff', dashed=True)}"
+        f"{_polyline('pv', '#e8590c')}"
+        f"{_polyline('duty', '#2b8a3e', duty=True) if duty_present else ''}"
+        f"<text x='{left}' y='{height - 6}' font-size='10' fill='#64748b'>"
+        f"tempo (s) · PV laranja · SP azul tracejado"
+        f"{' · Duty verde (eixo %) ' if duty_present else ''}· faixa {temp_min + pad:.0f}–{temp_max - pad:.0f} °C</text>"
+        "</svg></div>"
+    )
 
 
 def render_ramp_report_html(report: Mapping[str, Any]) -> str:
@@ -974,7 +1109,23 @@ def render_ramp_report_html(report: Mapping[str, Any]) -> str:
             "ignorada(s) na leitura do CSV.</div>"
         )
 
-    parts.append(f"<div class='notice {badge_class}'>")
+    task_info = report.get("task") or {}
+
+    def _task_value(key: str) -> str:
+        return _esc(task_info.get(key) or "não informado")
+
+    parts.append("<table class='kv doc-head'><tbody>")
+    for label, value in (
+        ("Documento", "Relatório de rampas pós-tratamento"),
+        ("ID do lote/peça", _task_value("task_id")),
+        ("Executante", _task_value("operator")),
+        ("Revisor", _task_value("reviewer")),
+        ("Supervisor", _task_value("supervisor")),
+    ):
+        parts.append(f"<tr><th>{_esc(label)}</th><td>{value}</td></tr>")
+    parts.append("</tbody></table>")
+
+    parts.append(f"<div class='notice verdict {badge_class}'>")
     parts.append(
         f"<b>Status geral:</b> <span class='badge {badge_class}'>{_esc(summary.get('status_label', ''))}</span>"
     )
@@ -1019,6 +1170,16 @@ def render_ramp_report_html(report: Mapping[str, Any]) -> str:
         f"<div class='value'>{int(summary.get('faults_count', 0))}</div>"
         f"<div class='hint'>{_esc(', '.join(summary.get('fault_codes') or []) or 'nenhuma')}</div></div>"
     )
+    _seg_counts = {"ok": 0, "atencao": 0, "falha": 0, "incompleto": 0}
+    for _seg in segments:
+        _st = str(_seg.get("status", "ok"))
+        _seg_counts[_st] = _seg_counts.get(_st, 0) + 1
+    parts.append(
+        "<div class='card'><div class='label'>Segmentos</div>"
+        f"<div class='value'>{_seg_counts.get('ok', 0)} OK · {_seg_counts.get('atencao', 0)} atenção · "
+        f"{_seg_counts.get('falha', 0)} falha</div>"
+        f"<div class='hint'>{len(segments)} segmento(s) observado(s) na telemetria</div></div>"
+    )
     parts.append(
         "<div class='card'><div class='label'>Duty médio / máx</div>"
         f"<div class='value'>{_fmt(summary.get('mean_duty_pct'), 1)} %</div>"
@@ -1026,6 +1187,9 @@ def render_ramp_report_html(report: Mapping[str, Any]) -> str:
         f"razão dur. {_fmt(summary.get('duration_ratio_pct'), 0)}%</div></div>"
     )
     parts.append("</div>")
+
+    parts.append("<h2>Curva do ciclo (PV × SP × Duty)</h2>")
+    parts.append(_chart_svg(list(report.get("chart_series") or [])))
 
     parts.append("<h2>Tempo por estado</h2>")
     parts.append(
@@ -1073,8 +1237,14 @@ def render_ramp_report_html(report: Mapping[str, Any]) -> str:
                 f"<td><span class='badge {STATUS_BADGE_CLASSES.get(st, 'warn')}'>"
                 f"{_esc(seg.get('status_label', st))}</span></td>"
             )
+            _ratio = seg.get("ramp_rate_ratio_pct")
+            _bar_pct = (
+                min(max(float(_ratio), 0.0), 150.0) / 150.0 * 100.0 if _finite(_ratio) else 0.0
+            )
             parts.append(
-                f"<td>{_esc(_rate_pair(seg.get('ramp_pv_rate_c_h'), seg.get('ramp_planned_rate_c_h')))}</td>"
+                f"<td>{_esc(_rate_pair(seg.get('ramp_pv_rate_c_h'), seg.get('ramp_planned_rate_c_h')))}"
+                f"<br><span class='bar' title='rampa real × planejada: {_fmt(_ratio, 0)}% (escala 0–150%)'>"
+                f"<span style='width:{_bar_pct:.0f}%'></span></span></td>"
             )
             parts.append(
                 f"<td>{_esc(_dur_pair(seg.get('ramp_duration_s'), seg.get('planned_ramp_s')))}</td>"
@@ -1104,12 +1274,14 @@ def render_ramp_report_html(report: Mapping[str, Any]) -> str:
         parts.append("<p class='muted'>Sem segmentos para detalhar.</p>")
     for seg in segments:
         st = str(seg.get("status", "ok"))
-        parts.append("<div class='segment-card'>")
+        parts.append("<details class='segment-card' open>")
+        parts.append("<summary>")
         parts.append(
             f"<h3>Segmento {int(seg.get('index', 0))} — {_esc(seg.get('name', ''))} "
             f"<span class='badge {STATUS_BADGE_CLASSES.get(st, 'warn')}'>"
             f"{_esc(seg.get('status_label', st))}</span></h3>"
         )
+        parts.append("</summary>")
         parts.append("<table class='kv'>")
         rows_kv: list[tuple[str, str]] = [
             ("Alvo / estados", f"{_fmt(seg.get('target_c'), 1)} °C · {_state_sequence(seg)}"),
@@ -1160,7 +1332,7 @@ def render_ramp_report_html(report: Mapping[str, Any]) -> str:
         ]
         for label, value in rows_kv:
             parts.append(f"<tr><th>{_esc(label)}</th><td>{_esc(value)}</td></tr>")
-        parts.append("</table></div>")
+        parts.append("</table></details>")
 
     if faults:
         parts.append("<h2>Eventos de falha</h2>")
@@ -1227,6 +1399,12 @@ def render_ramp_report_markdown(report: Mapping[str, Any]) -> str:
     if profile.get("workpiece_summary"):
         lines.append(f"**Peça:** {profile.get('workpiece_summary')}")
         lines.append("")
+    _task = report.get("task") or {}
+    lines.append(f"- **ID do lote/peça:** {_task.get('task_id') or 'não informado'}")
+    lines.append(f"- **Executante:** {_task.get('operator') or 'não informado'}")
+    lines.append(f"- **Revisor:** {_task.get('reviewer') or 'não informado'}")
+    lines.append(f"- **Supervisor:** {_task.get('supervisor') or 'não informado'}")
+    lines.append("")
     if report.get("invalid_rows_skipped"):
         lines.append(
             f"_{int(report.get('invalid_rows_skipped', 0))} linha(s) inválida(s) ignorada(s) na leitura do CSV._"
@@ -1265,6 +1443,15 @@ def render_ramp_report_markdown(report: Mapping[str, Any]) -> str:
     )
     lines.append(
         f"- **Duty:** médio {_fmt(summary.get('mean_duty_pct'), 1)}% · máx {_fmt(summary.get('max_duty_pct'), 1)}%"
+    )
+    _counts = {}
+    for _seg in segments:
+        _key = str(_seg.get("status", "ok"))
+        _counts[_key] = _counts.get(_key, 0) + 1
+    lines.append(
+        f"- **Segmentos:** {_counts.get('ok', 0)} OK · {_counts.get('atencao', 0)} atenção · "
+        f"{_counts.get('falha', 0)} falha (total {len(segments)})"
+        + (f" · {_counts.get('incompleto', 0)} incompleto" if _counts.get("incompleto") else "")
     )
     lines.append(
         f"- **Falhas:** {int(summary.get('faults_count', 0))} "
