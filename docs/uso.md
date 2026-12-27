@@ -23,6 +23,15 @@ rascunho (etapa + ID) é salvo localmente e restaurado ao reabrir — em
 `Nova tarefa` ele é limpo. As abas Visão geral/Telemetria/Editor/Configuração
 continuam acessíveis pelos botões superiores.
 
+**Modelos de tarefa (repetir sem redigitar):** em **Peça e escalonamento**,
+o seletor **Modelo de tarefa** reúne modelos do usuário
+(`~/.local/share/forno-rampa-patamar/task_templates/`, fora do Git) e
+exemplos versionados em `templates/` (perfil + peça + preset de
+escalonamento + ID/papéis). **Aplicar modelo** mostra as diferenças para
+revisão antes de montar a tarefa — depois é só trocar o ID do lote e
+conferir; **Salvar como modelo…** grava o estado atual como novo modelo e
+**Excluir** remove só modelos do usuário.
+
 **Identificação e responsáveis (rastreabilidade):** em **Peça e
 escalonamento**, além do ID da tarefa (lote/peça/OS/amostra), informe
 **Executante**, **Revisor** (pode ser o próprio executante — botão

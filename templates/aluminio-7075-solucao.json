@@ -1,0 +1,30 @@
+{
+  "document": "modelo_tarefa",
+  "schema_version": 1,
+  "name": "Alumínio AA 7075 — solubilização (exemplo)",
+  "task": {
+    "task_id": "AMOSTRA-EXEMPLO-001",
+    "operator": "Exemplo Pesquisador",
+    "reviewer": "Exemplo Pesquisador",
+    "supervisor": "Exemplo Supervisor",
+    "source": "modelo:exemplo"
+  },
+  "profile_file": "aa7075_solubilizacao.json",
+  "workpiece": {
+    "material_liga": "AA_7075",
+    "geometria": "cilindro_solido",
+    "diametro_mm": 40.0,
+    "diametro_interno_mm": null,
+    "comprimento_mm": 120.0,
+    "largura_mm": null,
+    "altura_mm": null,
+    "volume_mm3": null,
+    "espessura_secao_mm": null,
+    "densidade_kg_m3": 2810.0,
+    "massa_kg": null
+  },
+  "scaling": {
+    "preset": "padrao"
+  },
+  "notes": "Exemplo versionado para laboratório/pesquisa: confirme produto (extrudado/forjado) antes de aplicar."
+}

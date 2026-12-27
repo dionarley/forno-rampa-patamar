@@ -1,0 +1,38 @@
+{
+  "document": "modelo_tarefa",
+  "schema_version": 1,
+  "name": "Eixo SAE 4140 — têmpera em óleo (exemplo)",
+  "task": {
+    "task_id": "LOTE-EXEMPLO-001",
+    "operator": "Exemplo Executante",
+    "reviewer": "Exemplo Executante",
+    "supervisor": "Exemplo Supervisor",
+    "source": "modelo:exemplo"
+  },
+  "profile_file": "sae4140_tempera_oleo_eixo_escalonado.json",
+  "workpiece": {
+    "material_liga": "SAE_4140",
+    "geometria": "cilindro_solido",
+    "diametro_mm": 50.0,
+    "diametro_interno_mm": null,
+    "comprimento_mm": 300.0,
+    "largura_mm": null,
+    "altura_mm": null,
+    "volume_mm3": null,
+    "espessura_secao_mm": null,
+    "densidade_kg_m3": 7850.0,
+    "massa_kg": 4.624,
+    "massa_override": false,
+    "gain_profile": null
+  },
+  "scaling": {
+    "preset": "personalizado",
+    "soak_base_min": 20.0,
+    "soak_min_per_mm": 0.0,
+    "soak_min_per_in": 15.0,
+    "soak_delay_per_in_min": 5.0,
+    "ramp_cap_base_c_h": 180.0,
+    "cooling_cap_base_c_h": 240.0
+  },
+  "notes": "Exemplo versionado: troque ID e nomes pelos reais da sua operação antes de usar."
+}

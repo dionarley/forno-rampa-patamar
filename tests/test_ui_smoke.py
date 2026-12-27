@@ -501,6 +501,76 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(built.scaling_policy.soak_min_per_mm, 2.0)
         self.assertEqual(built.segments[0].scale_mode, "geometry")
 
+    def test_task_template_apply_with_review_and_save_as(self) -> None:
+        from unittest.mock import patch
+
+        from PySide6.QtWidgets import QMessageBox
+
+        from forno_app.core.task_record import TaskRecord
+        from forno_app.core.task_template import TaskTemplate, load_task_template, save_task_template
+
+        w = self.window
+        template = TaskTemplate(
+            name="Modelo teste UI",
+            task=TaskRecord(
+                task_id="LOTE-TPL", operator="Tpl Operador", reviewer="Tpl Revisor", supervisor="Tpl Sup"
+            ),
+            profile_file="sae4140_tempera_oleo_eixo_escalonado.json",
+            workpiece={
+                "material_liga": "SAE_4140",
+                "geometria": "cilindro_solido",
+                "diametro_mm": 80.0,
+                "diametro_interno_mm": None,
+                "comprimento_mm": 200.0,
+                "largura_mm": None,
+                "altura_mm": None,
+                "volume_mm3": None,
+                "espessura_secao_mm": None,
+                "densidade_kg_m3": 7850.0,
+                "massa_kg": None,
+            },
+            scaling={"preset": "conservador", "ramp_cap_base_c_h": 123.0},
+        )
+        target = w._task_templates_user_dir() / "modelo-teste-ui.json"
+        save_task_template(template, target)
+        w._refresh_task_template_combo(select_path=str(target))
+        self.assertEqual(w.workflow_template_combo.currentData(), str(target))
+
+        # Cancelar na revisão não altera nada.
+        w.workflow_task_edit.setText("MUDOU")
+        with patch.object(
+            QMessageBox, "question", return_value=QMessageBox.StandardButton.No
+        ):
+            w._on_apply_task_template()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_task_edit.text(), "MUDOU")
+
+        # Confirmar aplica perfil + peça + preset/override + papéis.
+        with patch.object(
+            QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes
+        ):
+            w._on_apply_task_template()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_task_edit.text(), "LOTE-TPL")
+        self.assertEqual(w.workflow_operator_edit.text(), "Tpl Operador")
+        self.assertEqual(w.workflow_supervisor_edit.text(), "Tpl Sup")
+        self.assertEqual(w.geom_diam_spin.value(), 80.0)
+        self.assertEqual(w.geom_len_spin.value(), 200.0)
+        self.assertEqual(w.geom_ramp_cap_spin.value(), 123.0)
+        self.assertIn("escalonado", w.current_profile().name.lower())
+        self.assertTrue(w._current_task_record().source.startswith("modelo:"))
+
+        # Salvar como modelo captura o estado atual.
+        with patch(
+            "forno_app.ui.main_window.QInputDialog.getText",
+            return_value=("Meu modelo teste", True),
+        ):
+            w._on_save_task_template()
+        self.app.processEvents()
+        saved = w._task_templates_user_dir() / "meu-modelo-teste.json"
+        self.assertTrue(saved.is_file())
+        self.assertEqual(load_task_template(saved).task.task_id, "LOTE-TPL")
+
     def test_task_traceability_fields_import_and_telemetry_toolbar(self) -> None:
         import json as _json
         from types import SimpleNamespace
@@ -517,6 +587,7 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(w._current_task_record().operator, "Ada")
         self.assertFalse(w.workflow_task_warning_label.isVisible() is True and "ID" in w.workflow_task_warning_label.text())
 
+        w.workflow_supervisor_edit.setText("")
         task_path = Path(self.tmp.name) / "tarefa.json"
         task_path.write_text(
             _json.dumps({"task": {"task_id": "IMP-1", "supervisor": "Cida"}}),

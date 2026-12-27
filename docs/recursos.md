@@ -13,6 +13,12 @@ Voltar ao [README](../README.md).
   - **natural**: aquecedor desligado, aguarda `PV ≤ cooling_end_c`.
 - **PID** com anti-windup condicional, derivada na medição (sem *derivative kick*),
   filtro passa-baixas na derivada e saturação 0–100 %.
+- **Modelos de tarefa JSON** (`core/task_template.py`): modelo reúne tarefa
+  (ID/papéis), perfil, peça e preset/valores de escalonamento; biblioteca do
+  usuário em `~/.local/share/forno-rampa-patamar/task_templates/` mais
+  exemplos versionados em `templates/`, com aplicação revisada (diálogo de
+  diferenças, problemas listados sem derrubar o restante) e salvamento do
+  estado atual como modelo.
 - **Rastreabilidade da tarefa** (`core/task_record.py`): ID do lote/peça +
   executante, revisor e supervisor (opcionais, com aviso quando ausentes),
   capturados manualmente na Preparação ou importados de JSON/metadata,

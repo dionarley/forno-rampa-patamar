@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMainWindow,
@@ -94,6 +95,7 @@ from ..core.process_sheet import build_process_sheet
 from ..core.safety import SafetyConfig
 from ..core.state_machine import STATE_LABELS_PT, FurnaceState
 from ..core.task_record import TaskRecord
+from ..core.task_template import TaskTemplate, load_task_template, save_task_template
 from ..core.taxonomy import PieceState, build_taxonomy_tree
 from ..io.cad_loader import (
     CAD_FILE_FILTER,
@@ -1020,6 +1022,32 @@ class MainWindow(QMainWindow):
         self.workflow_task_warning_label.setStyleSheet("color: #ffd43b; font-size: 11px;")
         self.workflow_task_warning_label.setVisible(False)
         scale_host_layout.addWidget(self.workflow_task_warning_label)
+        template_row = QHBoxLayout()
+        template_row.addWidget(QLabel("Modelo de tarefa:"))
+        self.workflow_template_combo = QComboBox()
+        self.workflow_template_combo.setToolTip(
+            "Modelo reutilizável (perfil, peça, escalonamento e responsáveis). "
+            "Aplicar mostra as diferenças para revisão antes de confirmar."
+        )
+        self.workflow_template_combo.currentIndexChanged.connect(self._on_template_selection_changed)
+        template_row.addWidget(self.workflow_template_combo, 1)
+        scale_host_layout.addLayout(template_row)
+        template_buttons = QHBoxLayout()
+        self.workflow_template_apply_btn = QPushButton("Aplicar modelo")
+        self.workflow_template_apply_btn.setToolTip("Revisa as diferenças e aplica o modelo selecionado.")
+        self.workflow_template_apply_btn.clicked.connect(self._on_apply_task_template)
+        template_buttons.addWidget(self.workflow_template_apply_btn)
+        self.workflow_template_save_btn = QPushButton("Salvar como modelo…")
+        self.workflow_template_save_btn.setToolTip(
+            "Grava o perfil, a peça, o escalonamento e os responsáveis atuais como modelo do usuário."
+        )
+        self.workflow_template_save_btn.clicked.connect(self._on_save_task_template)
+        template_buttons.addWidget(self.workflow_template_save_btn)
+        self.workflow_template_delete_btn = QPushButton("Excluir")
+        self.workflow_template_delete_btn.setToolTip("Exclui o modelo selecionado (só modelos do usuário).")
+        self.workflow_template_delete_btn.clicked.connect(self._on_delete_task_template)
+        template_buttons.addWidget(self.workflow_template_delete_btn)
+        scale_host_layout.addLayout(template_buttons)
         self.geom_scaling_summary_label = QLabel("Escalonamento desligado — valores-base do perfil.")
         self.geom_scaling_summary_label.setWordWrap(True)
         self.geom_scaling_summary_label.setTextFormat(Qt.TextFormat.RichText)
@@ -1057,6 +1085,10 @@ class MainWindow(QMainWindow):
             self.workflow_supervisor_edit,
             self.workflow_use_operator_btn,
             self.workflow_import_task_btn,
+            self.workflow_template_combo,
+            self.workflow_template_apply_btn,
+            self.workflow_template_save_btn,
+            self.workflow_template_delete_btn,
         ]
 
         for widget in (
@@ -2113,6 +2145,239 @@ class MainWindow(QMainWindow):
             8000,
         )
 
+    def _task_templates_user_dir(self) -> Path:
+        return data_dir() / "task_templates"
+
+    def _task_templates_repo_dir(self) -> Path:
+        return project_root() / "templates"
+
+    def _refresh_task_template_combo(self, select_path: str | None = None) -> None:
+        if not hasattr(self, "workflow_template_combo"):
+            return
+        combo = self.workflow_template_combo
+        combo.blockSignals(True)
+        try:
+            combo.clear()
+            combo.addItem("— selecionar modelo —", None)
+            user_dir = self._task_templates_user_dir()
+            entries: list[tuple[str, str, str]] = []  # (nome, caminho, origem)
+            for origin, directory in (("exemplo", self._task_templates_repo_dir()), ("usuário", user_dir)):
+                if not directory.is_dir():
+                    continue
+                for path in sorted(directory.glob("*.json")):
+                    try:
+                        label = load_task_template(path).name or path.stem
+                    except ValueError:
+                        label = path.stem
+                    entries.append((label, str(path), origin))
+            for label, path, origin in entries:
+                combo.addItem(f"{label} ({origin})", path)
+            target = select_path
+            if target is None:
+                last_name = str(self._settings.value("workflow/template_name", "") or "")
+                for label, path, _origin in entries:
+                    if label == last_name:
+                        target = path
+                        break
+            if target is not None:
+                idx = combo.findData(target)
+                if idx >= 0:
+                    combo.setCurrentIndex(idx)
+        finally:
+            combo.blockSignals(False)
+        self._on_template_selection_changed()
+
+    @Slot(int)
+    def _on_template_selection_changed(self, _index: int = 0) -> None:
+        if not hasattr(self, "workflow_template_delete_btn"):
+            return
+        data = self.workflow_template_combo.currentData()
+        is_user = False
+        if data:
+            try:
+                is_user = Path(str(data)).resolve().parent == self._task_templates_user_dir().resolve()
+            except OSError:
+                is_user = False
+        self.workflow_template_delete_btn.setEnabled(bool(data) and is_user)
+        self.workflow_template_apply_btn.setEnabled(bool(data))
+
+    @Slot()
+    def _on_apply_task_template(self) -> None:
+        data = self.workflow_template_combo.currentData() if hasattr(self, "workflow_template_combo") else None
+        if not data:
+            self.statusBar().showMessage("Selecione um modelo de tarefa para aplicar.", 6000)
+            return
+        try:
+            template = load_task_template(str(data))
+        except ValueError as exc:
+            self.statusBar().showMessage(f"Modelo inválido: {exc}", 8000)
+            return
+        problems = template.problems(self.profiles_dir)
+        current = self._current_task_record()
+        diffs: list[str] = []
+
+        def _diff(label: str, before: str, after: str) -> None:
+            if after and str(before or "") != str(after):
+                diffs.append(f"• {label}: {before or '—'} → {after}")
+
+        _diff("ID do lote/peça", current.task_id, template.task.task_id)
+        _diff("Executante", current.operator, template.task.operator)
+        _diff("Revisor", current.reviewer, template.task.reviewer)
+        _diff("Supervisor", current.supervisor, template.task.supervisor)
+        if template.profile_file:
+            _diff("Perfil", self._current_profile_file() or "", template.profile_file)
+        spec = template.workpiece_spec()
+        if spec is not None:
+            try:
+                current_summary = self._panel_workpiece().summary_pt()
+            except Exception:
+                current_summary = ""
+            _diff("Peça", current_summary, spec.summary_pt())
+        preset_key = str(template.scaling.get("preset") or "")
+        if preset_key:
+            _diff(
+                "Preset de escalonamento",
+                str(self.geom_preset_combo.currentText()),
+                SCALING_PRESET_LABELS_PT.get(preset_key, preset_key),
+            )
+        text = f"Aplicar o modelo “{template.name or Path(str(data)).stem}”?\n\n"
+        text += "\n".join(diffs) if diffs else "Nenhuma diferença em relação ao estado atual."
+        if template.notes:
+            text += f"\n\nObservação do modelo: {template.notes}"
+        if problems:
+            text += "\n\n⚠ Problemas (o restante será aplicado):\n" + "\n".join(f"• {p}" for p in problems)
+        answer = QMessageBox.question(
+            self,
+            "Aplicar modelo de tarefa",
+            text,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        # 1) Perfil (se existir nesta instalação).
+        if template.profile_file and (self.profiles_dir / Path(template.profile_file).name).is_file():
+            self._activate_catalog_profile(template.profile_file)
+        # 2) Peça sobre o painel (depois do perfil, que recarrega a geometria dele).
+        if spec is not None:
+            self._loading_geometry = True
+            try:
+                self._set_material(spec.material_liga)
+                idx = self.geom_type_combo.findData(spec.geometria)
+                self.geom_type_combo.setCurrentIndex(idx if idx >= 0 else 0)
+                self.geom_diam_spin.setValue(float(spec.diametro_mm or 0.0))
+                self.geom_diam_int_spin.setValue(float(spec.diametro_interno_mm or 0.0))
+                self.geom_len_spin.setValue(float(spec.comprimento_mm or 0.0))
+                self.geom_width_spin.setValue(float(spec.largura_mm or 0.0))
+                self.geom_height_spin.setValue(float(spec.altura_mm or 0.0))
+                self.geom_volume_spin.setValue(float(spec.volume_mm3 or 0.0))
+                self.geom_thick_spin.setValue(float(spec.espessura_secao_mm or 0.0))
+                self.geom_density_spin.setValue(float(spec.densidade_kg_m3 or 7850.0))
+                self.geom_mass_spin.setValue(float(spec.massa_kg) if spec.massa_override else 0.0)
+            finally:
+                self._loading_geometry = False
+        # 3) Escalonamento: preset e sobrescritas do modelo.
+        if template.scaling:
+            self.geom_scale_check.blockSignals(True)
+            try:
+                self.geom_scale_check.setChecked(True)
+            finally:
+                self.geom_scale_check.blockSignals(False)
+            if preset_key:
+                idx = self.geom_preset_combo.findData(preset_key)
+                if idx >= 0:
+                    self.geom_preset_combo.setCurrentIndex(idx)
+            for spin, key in (
+                (self.geom_soak_base_spin, "soak_base_min"),
+                (self.geom_soak_per_mm_spin, "soak_min_per_mm"),
+                (self.geom_soak_per_in_spin, "soak_min_per_in"),
+                (self.geom_delay_per_in_spin, "soak_delay_per_in_min"),
+                (self.geom_ramp_cap_spin, "ramp_cap_base_c_h"),
+                (self.geom_cooling_cap_spin, "cooling_cap_base_c_h"),
+            ):
+                if key in template.scaling:
+                    try:
+                        spin.setValue(float(template.scaling[key]))
+                    except (TypeError, ValueError):
+                        pass
+        # 4) Identificação/responsáveis (carimba a origem no registro).
+        record = TaskRecord(**template.task.to_dict())
+        record.source = f"modelo:{template.name or Path(str(data)).stem}"
+        self._apply_task_record(record)
+        self._settings.setValue("workflow/template_name", template.name)
+        self._update_geometry_preview()
+        self.statusBar().showMessage(
+            f"Modelo “{template.name}” aplicado — revise ID, peça e perfil antes de continuar."
+            + (f" ({len(problems)} problema(s) listados no diálogo.)" if problems else ""),
+            10000,
+        )
+
+    @Slot()
+    def _on_save_task_template(self) -> None:
+        name, ok = QInputDialog.getText(self, "Salvar modelo de tarefa", "Nome do modelo:")
+        if not ok or not name.strip():
+            return
+        slug = "".join(ch if ch.isalnum() else "-" for ch in name.strip().lower()).strip("-")
+        while "--" in slug:
+            slug = slug.replace("--", "-")
+        target = self._task_templates_user_dir() / f"{slug or 'modelo'}.json"
+        if target.exists() and not self._confirm(
+            "Sobrescrever modelo",
+            f"Já existe um modelo em {target.name}. Sobrescrever com o estado atual?",
+        ):
+            return
+        try:
+            workpiece = self._panel_workpiece().to_dict()
+        except Exception:
+            workpiece = None
+        scaling = {
+            "preset": str(self.geom_preset_combo.currentData() or "personalizado"),
+            "soak_base_min": float(self.geom_soak_base_spin.value()),
+            "soak_min_per_mm": float(self.geom_soak_per_mm_spin.value()),
+            "soak_min_per_in": float(self.geom_soak_per_in_spin.value()),
+            "soak_delay_per_in_min": float(self.geom_delay_per_in_spin.value()),
+            "ramp_cap_base_c_h": float(self.geom_ramp_cap_spin.value()),
+            "cooling_cap_base_c_h": float(self.geom_cooling_cap_spin.value()),
+        }
+        template = TaskTemplate(
+            name=name.strip(),
+            task=self._current_task_record(),
+            profile_file=self._current_profile_file() or "",
+            workpiece=workpiece,
+            scaling=scaling,
+        )
+        try:
+            save_task_template(template, target)
+        except OSError as exc:
+            self.statusBar().showMessage(f"Falha ao salvar o modelo: {exc}", 8000)
+            return
+        self._settings.setValue("workflow/template_name", template.name)
+        self._refresh_task_template_combo(select_path=str(target))
+        self.statusBar().showMessage(f"Modelo “{template.name}” salvo em {target.name}.", 8000)
+
+    @Slot()
+    def _on_delete_task_template(self) -> None:
+        data = self.workflow_template_combo.currentData() if hasattr(self, "workflow_template_combo") else None
+        if not data:
+            return
+        target = Path(str(data))
+        try:
+            is_user = target.resolve().parent == self._task_templates_user_dir().resolve()
+        except OSError:
+            is_user = False
+        if not is_user:
+            self.statusBar().showMessage("Só modelos do usuário podem ser excluídos.", 6000)
+            return
+        if not self._confirm("Excluir modelo", f"Excluir o arquivo {target.name}?"):
+            return
+        try:
+            target.unlink()
+        except OSError as exc:
+            self.statusBar().showMessage(f"Falha ao excluir o modelo: {exc}", 8000)
+            return
+        self._refresh_task_template_combo()
+        self.statusBar().showMessage(f"Modelo {target.name} excluído.", 6000)
+
     def _refresh_task_warning(self) -> None:
         if not hasattr(self, "workflow_task_warning_label"):
             return
@@ -2157,6 +2422,7 @@ class MainWindow(QMainWindow):
                 source=str(self._settings.value("workflow/task_source", "manual") or "manual"),
             )
         )
+        self._refresh_task_template_combo()
         try:
             step = int(self._settings.value("workflow/step", 0) or 0)
         except (TypeError, ValueError):

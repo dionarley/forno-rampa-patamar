@@ -1500,6 +1500,42 @@ class TaskRecordAndTraceabilityTests(unittest.TestCase):
         self.assertEqual(merged.operator, "Ada")
         self.assertEqual(merged.task_id, "LOTE-1")
 
+    def test_task_template_roundtrip_problems_and_repo_examples(self) -> None:
+        from forno_app.core.task_record import TaskRecord
+        from forno_app.core.task_template import (
+            TaskTemplate,
+            load_task_template,
+            save_task_template,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "modelo.json"
+            template = TaskTemplate(
+                name="Modelo X",
+                task=TaskRecord(task_id="LOTE-1", operator="Ada"),
+                profile_file="sae4140_tempera_oleo.json",
+                scaling={"preset": "conservador", "ramp_cap_base_c_h": 321.0},
+            )
+            save_task_template(template, target)
+            loaded = load_task_template(target)
+            self.assertEqual(loaded.name, "Modelo X")
+            self.assertEqual(loaded.task.task_id, "LOTE-1")
+            self.assertEqual(loaded.scaling["ramp_cap_base_c_h"], 321.0)
+            self.assertEqual(loaded.problems(PROFILES_DIR), [])
+
+            missing = TaskTemplate(name="Sem perfil", profile_file="nao_existe.json")
+            self.assertTrue(any("não encontrado" in p for p in missing.problems(PROFILES_DIR)))
+            traversal = TaskTemplate(name="X", profile_file="../segredo.json", scaling={"preset": "turbo"})
+            problems = traversal.problems(PROFILES_DIR)
+            self.assertTrue(any("inválido" in p for p in problems))
+            self.assertTrue(any("Preset" in p for p in problems))
+
+        examples = sorted((REPO_ROOT / "templates").glob("*.json"))
+        self.assertGreaterEqual(len(examples), 2)
+        for path in examples:
+            example = load_task_template(path)
+            self.assertEqual(example.problems(PROFILES_DIR), [], path.name)
+
     def test_engine_metadata_stamps_task_record(self) -> None:
         from forno_app.core.engine import ControlEngine
         from forno_app.core.task_record import TaskRecord

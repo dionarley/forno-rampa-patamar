@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+- **Modelos de tarefa JSON**: tarefa completa reutilizável (ID/papéis,
+  perfil, peça e preset de escalonamento) em arquivo — biblioteca do
+  usuário (`~/.local/share/forno-rampa-patamar/task_templates/`) mais
+  exemplos versionados em `templates/`; aplicar mostra as diferenças para
+  revisão antes de montar a tarefa, e o estado atual pode ser salvo como
+  novo modelo. Repetir um trabalho passa a ser revisar, não redigitar.
+
 ## [0.9.7] — 2026-12-27
 
 - **Rastreabilidade, Processo/Ficha/Relatório profissionais e Telemetria**:

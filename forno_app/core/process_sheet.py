@@ -501,6 +501,7 @@ def render_process_sheet_html(sheet: dict[str, Any]) -> str:
         ("Executante", _task_value("operator")),
         ("Revisor", _task_value("reviewer")),
         ("Supervisor", _task_value("supervisor")),
+        ("Origem do registro", _esc(task_info.get("source") or "manual")),
     ):
         parts.append(f"<tr><th>{_esc(label)}</th><td>{value}</td></tr>")
     parts.append("</tbody></table>")
