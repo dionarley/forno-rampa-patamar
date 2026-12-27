@@ -25,9 +25,12 @@ from forno_app.core.profile_scaler import (
     compute_rate_cap,
     compute_soak_delay_min,
     compute_soak_min,
+    detect_scaling_preset,
     estimate_profile_duration_s,
     quench_advice,
     scale_profile,
+    scale_profile_all_segments,
+    scaling_preset_policy,
 )
 from forno_app.core.safety import SafetyConfig, SensorReading
 from forno_app.core.state_machine import FurnaceState, ProfileRunner
@@ -223,7 +226,7 @@ class ScalingPolicyTests(unittest.TestCase):
         profile.atmosphere = "ar"
         profile.soak_rule_min_per_mm = 3.0
         profile.taxonomy_path = "Têmpera e revenimento > Eixos > SAE 4140"
-        profile.catalog_version = "2026.12-open.8"
+        profile.catalog_version = "2026.12-open.9"
         profile.data_source_ref = "data/alloys_open/catalog.json#teste"
         profile.validated()
 
@@ -776,6 +779,53 @@ class CsvMetadataTests(unittest.TestCase):
             self.assertTrue(cycle["scaling"]["policy_enabled"])
             self.assertTrue(cycle["scaling"]["changed_diffs"])
             self.assertGreater(cycle["effective_config"]["load_scale_factor"], 1.0)
+
+
+class ScalingPresetAndAllSegmentsTests(unittest.TestCase):
+    def test_presets_validate_and_are_detected(self) -> None:
+        for name in ("padrao", "conservador", "rapido"):
+            policy = scaling_preset_policy(name)
+            self.assertEqual(policy.validate(), [])
+            self.assertEqual(detect_scaling_preset(policy), name)
+        self.assertGreater(
+            scaling_preset_policy("conservador").soak_min_per_mm,
+            scaling_preset_policy("padrao").soak_min_per_mm,
+        )
+        custom = scaling_preset_policy("padrao")
+        custom.ramp_cap_base_c_h = 123.0
+        self.assertEqual(detect_scaling_preset(custom), "personalizado")
+        self.assertEqual(detect_scaling_preset(None), "padrao")
+        with self.assertRaises(ValueError):
+            scaling_preset_policy("inexistente")
+
+    def test_all_segments_runtime_does_not_mutate_base_profile(self) -> None:
+        segments = [
+            Segment(
+                name="Aquecimento",
+                target_c=850.0,
+                ramp_rate_c_h=600.0,
+                soak_min=10.0,
+                scale_mode="fixed",
+                cooling_rate_c_h=120.0,
+                cooling_end_c=80.0,
+            )
+        ]
+        profile = make_profile(
+            policy=scaling_preset_policy("conservador", enabled=False),
+            segments=segments,
+        )
+        spec = make_spec(diametro_mm=100.0, comprimento_mm=300.0)
+        result = scale_profile_all_segments(profile, workpiece=spec)
+        # Original intacto: modo e política gravados não mudam.
+        self.assertEqual(profile.segments[0].scale_mode, "fixed")
+        self.assertFalse(profile.scaling_policy.enabled)
+        # Efetivo: escalona, nunca acelera a rampa nem reduz o patamar-base.
+        self.assertTrue(result.profile.scaling_policy.enabled)
+        self.assertEqual(result.profile.segments[0].scale_mode, "geometry")
+        self.assertLess(result.profile.segments[0].ramp_rate_c_h, 600.0)
+        self.assertGreaterEqual(result.profile.segments[0].soak_min, 10.0)
+        self.assertGreater(result.base_duration_s, 0.0)
+        self.assertEqual(result.to_dict()["base_duration_s"], result.base_duration_s)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -47,11 +48,14 @@ from ..core.geometry import (
 from ..core.load_profiles import LoadGainProfile
 from ..core.profile import PROFILE_SCHEMA_VERSION, Profile, RateUnit, Segment
 from ..core.profile_scaler import (
+    SCALING_PRESET_LABELS_PT,
     ScalingPolicy,
+    detect_scaling_preset,
     estimate_profile_duration_s,
     format_duration_pt,
     format_hours_minutes,
     scale_profile,
+    scaling_preset_policy,
 )
 from ..storage.profile_store import ProfileStore
 
@@ -420,6 +424,74 @@ class ProfileEditorWidget(QWidget):
         material_layout.setColumnStretch(1, 1)
         root.addWidget(material_box)
 
+        # Escalonamento pela geometria/massa (política gravada no JSON)
+        scaling_box = QGroupBox("Escalonamento pela geometria/massa")
+        scaling_layout = QGridLayout(scaling_box)
+        self.scaling_enabled_check = QCheckBox("Escalonar segmentos marcados como 'Geometria' pela peça do perfil")
+        self.scaling_enabled_check.setToolTip(
+            "Gravado em scaling_policy.enabled. Na execução, a Visão geral pode escalar "
+            "todos os segmentos nesta sessão sem alterar este arquivo."
+        )
+        scaling_layout.addWidget(self.scaling_enabled_check, 0, 0, 1, 4)
+        scaling_layout.addWidget(QLabel("Preset:"), 1, 0)
+        self.scaling_preset_combo = QComboBox()
+        for _key in ("padrao", "conservador", "rapido", "personalizado"):
+            self.scaling_preset_combo.addItem(SCALING_PRESET_LABELS_PT.get(_key, _key), _key)
+        self.scaling_preset_combo.setToolTip(
+            "Preset da fórmula; editar um parâmetro abaixo volta para 'Personalizado'. "
+            "Pisos/tetos e expoentes finos permanecem no JSON (campos não exibidos são preservados)."
+        )
+        scaling_layout.addWidget(self.scaling_preset_combo, 1, 1)
+        self.scaling_all_geometry_btn = QPushButton("Marcar todos os segmentos como Geometria")
+        self.scaling_all_geometry_btn.setToolTip(
+            "Troca o seletor 'Ajuste' de todas as linhas para 'Geometria'."
+        )
+        scaling_layout.addWidget(self.scaling_all_geometry_btn, 1, 2, 1, 2)
+
+        def _scaling_spin(decimals: int, suffix: str, value: float, step: float, maximum: float) -> QDoubleSpinBox:
+            spin = QDoubleSpinBox()
+            spin.setRange(0.0, maximum)
+            spin.setDecimals(decimals)
+            spin.setSingleStep(step)
+            spin.setSuffix(suffix)
+            spin.setValue(value)
+            spin.setKeyboardTracking(False)
+            return spin
+
+        self.scaling_soak_base_spin = _scaling_spin(1, " min", 20.0, 1.0, 480.0)
+        self.scaling_soak_per_mm_spin = _scaling_spin(2, " min/mm", 0.0, 0.5, 20.0)
+        self.scaling_soak_per_in_spin = _scaling_spin(1, " min/in", 15.0, 1.0, 240.0)
+        self.scaling_ramp_cap_spin = _scaling_spin(0, " °C/h", 600.0, 50.0, 6000.0)
+        self.scaling_cooling_cap_spin = _scaling_spin(0, " °C/h", 300.0, 50.0, 6000.0)
+        self.scaling_delay_spin = _scaling_spin(2, " min/in", 0.0, 0.5, 120.0)
+        for row, (label, spin) in enumerate(
+            (
+                ("Patamar base:", self.scaling_soak_base_spin),
+                ("Adicional por mm:", self.scaling_soak_per_mm_spin),
+                ("Adicional por pol.:", self.scaling_soak_per_in_spin),
+                ("Teto rampa ref.:", self.scaling_ramp_cap_spin),
+                ("Teto resfr. ref.:", self.scaling_cooling_cap_spin),
+                ("Atraso por pol.:", self.scaling_delay_spin),
+            ),
+            start=2,
+        ):
+            scaling_layout.addWidget(QLabel(label), row, 0)
+            scaling_layout.addWidget(spin, row, 1)
+        scaling_layout.setColumnStretch(1, 1)
+        root.addWidget(scaling_box)
+        self.scaling_enabled_check.toggled.connect(lambda *_a: self._on_scaling_panel_edited())
+        for _spin in (
+            self.scaling_soak_base_spin,
+            self.scaling_soak_per_mm_spin,
+            self.scaling_soak_per_in_spin,
+            self.scaling_ramp_cap_spin,
+            self.scaling_cooling_cap_spin,
+            self.scaling_delay_spin,
+        ):
+            _spin.valueChanged.connect(self._on_scaling_panel_edited)
+        self.scaling_preset_combo.currentIndexChanged.connect(self._on_scaling_preset_changed)
+        self.scaling_all_geometry_btn.clicked.connect(self._on_mark_all_geometry_segments)
+
         # Tabela de segmentos
         self.table = QTableWidget(0, 9)
         self.table.setHorizontalHeaderLabels(
@@ -742,6 +814,7 @@ class ProfileEditorWidget(QWidget):
         display = resolved.canonical_name if resolved is not None else material_text
         self._workpiece = None
         self._scaling_policy = ScalingPolicy()
+        self._sync_scaling_panel(self._scaling_policy)
         self._gain_profiles = []
         self._carburizing = None
         self._taxonomy_path = None
@@ -785,6 +858,122 @@ class ProfileEditorWidget(QWidget):
         if catalog is None or not material_text:
             return None
         return catalog.resolve_material(material_text)
+
+    # ---- escalonamento (painel scaling_policy) -------------------------------
+    def _make_scale_combo(self, mode: str) -> QComboBox:
+        combo = QComboBox()
+        combo.addItem("Fixo", "fixed")
+        combo.addItem("Geometria", "geometry")
+        combo.setToolTip(
+            "Fixo = valores literais do perfil; Geometria = escalar pela peça "
+            "(scaling_policy) quando o escalonamento está ativo."
+        )
+        idx = combo.findData("geometry" if str(mode).lower() in ("geometry", "geometria") else "fixed")
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.currentIndexChanged.connect(lambda *_a: self._update_validation_label())
+        return combo
+
+    def _sync_scaling_panel(self, policy: ScalingPolicy) -> None:
+        if not hasattr(self, "scaling_enabled_check"):
+            return
+        was_loading = self._loading
+        self._loading = True
+        try:
+            self.scaling_enabled_check.setChecked(bool(policy.enabled))
+            self.scaling_soak_base_spin.setValue(float(policy.soak_base_min))
+            self.scaling_soak_per_mm_spin.setValue(float(policy.soak_min_per_mm))
+            self.scaling_soak_per_in_spin.setValue(float(policy.soak_min_per_in))
+            self.scaling_ramp_cap_spin.setValue(float(policy.ramp_cap_base_c_h))
+            self.scaling_cooling_cap_spin.setValue(float(policy.cooling_cap_base_c_h))
+            self.scaling_delay_spin.setValue(float(policy.soak_delay_per_in_min))
+            idx = self.scaling_preset_combo.findData(detect_scaling_preset(policy))
+            self.scaling_preset_combo.blockSignals(True)
+            try:
+                if idx >= 0:
+                    self.scaling_preset_combo.setCurrentIndex(idx)
+            finally:
+                self.scaling_preset_combo.blockSignals(False)
+        finally:
+            self._loading = was_loading
+        self._refresh_scaling_soak_inputs()
+
+    def _collect_scaling_policy(self) -> ScalingPolicy:
+        policy = copy.deepcopy(self._scaling_policy) if self._scaling_policy is not None else ScalingPolicy()
+        if not hasattr(self, "scaling_enabled_check"):
+            return policy
+        policy.enabled = bool(self.scaling_enabled_check.isChecked())
+        policy.soak_base_min = float(self.scaling_soak_base_spin.value())
+        policy.soak_min_per_mm = float(self.scaling_soak_per_mm_spin.value())
+        policy.soak_min_per_in = float(self.scaling_soak_per_in_spin.value())
+        policy.ramp_cap_base_c_h = float(self.scaling_ramp_cap_spin.value())
+        policy.cooling_cap_base_c_h = float(self.scaling_cooling_cap_spin.value())
+        policy.soak_delay_per_in_min = float(self.scaling_delay_spin.value())
+        self._scaling_policy = policy
+        return policy
+
+    def _refresh_scaling_soak_inputs(self) -> None:
+        """min/mm (> 0) tem prioridade sobre min/pol: desabilita o campo inativo."""
+        if not hasattr(self, "scaling_soak_per_in_spin"):
+            return
+        per_mm_active = float(self.scaling_soak_per_mm_spin.value()) > 0.0
+        self.scaling_soak_per_in_spin.setEnabled(not per_mm_active)
+        self.scaling_soak_per_in_spin.setToolTip(
+            "Desabilitado: 'Adicional por mm' (> 0) tem prioridade. Zere o min/mm para usar min/pol."
+            if per_mm_active
+            else "Usado quando 'Adicional por mm' está zerado."
+        )
+
+    def _on_scaling_panel_edited(self, *_args: Any) -> None:
+        if self._loading:
+            return
+        self._refresh_scaling_soak_inputs()
+        idx = self.scaling_preset_combo.findData("personalizado")
+        self.scaling_preset_combo.blockSignals(True)
+        try:
+            if idx >= 0:
+                self.scaling_preset_combo.setCurrentIndex(idx)
+        finally:
+            self.scaling_preset_combo.blockSignals(False)
+        self._update_validation_label()
+
+    def _on_scaling_preset_changed(self, _index: int = 0) -> None:
+        if self._loading or not hasattr(self, "scaling_preset_combo"):
+            return
+        key = str(self.scaling_preset_combo.currentData() or "padrao")
+        if key == "personalizado":
+            return
+        try:
+            preset = scaling_preset_policy(key)
+        except ValueError:
+            return
+        was_loading = self._loading
+        self._loading = True
+        try:
+            self.scaling_soak_base_spin.setValue(float(preset.soak_base_min))
+            self.scaling_soak_per_mm_spin.setValue(float(preset.soak_min_per_mm))
+            self.scaling_soak_per_in_spin.setValue(float(preset.soak_min_per_in))
+            self.scaling_ramp_cap_spin.setValue(float(preset.ramp_cap_base_c_h))
+            self.scaling_cooling_cap_spin.setValue(float(preset.cooling_cap_base_c_h))
+            self.scaling_delay_spin.setValue(float(preset.soak_delay_per_in_min))
+        finally:
+            self._loading = was_loading
+        self._refresh_scaling_soak_inputs()
+        self._update_validation_label()
+
+    def _on_mark_all_geometry_segments(self) -> None:
+        for row in range(self.table.rowCount()):
+            combo = self.table.cellWidget(row, COL_SCALE)
+            if isinstance(combo, QComboBox):
+                idx = combo.findData("geometry")
+                if idx >= 0:
+                    combo.setCurrentIndex(idx)
+            else:
+                item = self.table.item(row, COL_SCALE)
+                if item is not None:
+                    item.setText("geometry")
+                else:
+                    self.table.setCellWidget(row, COL_SCALE, self._make_scale_combo("geometry"))
+        self._update_validation_label()
 
     # ---- conversão de unidade -------------------------------------------------
     def _on_unit_changed(self, _index: int) -> None:
@@ -852,9 +1041,7 @@ class ProfileEditorWidget(QWidget):
             self.table.setItem(row, COL_CONTROLLED, ctrl)
             self.table.setItem(row, COL_COOL_RATE, self._make_item(""))
             self.table.setItem(row, COL_COOL_END, self._make_item(""))
-            scale_item = self._make_item("fixed")
-            scale_item.setToolTip("'fixed' = override explícito (não escalonar); 'geometry' = escalonar pela peça ativa")
-            self.table.setItem(row, COL_SCALE, scale_item)
+            self.table.setCellWidget(row, COL_SCALE, self._make_scale_combo("fixed"))
             self.table.setItem(row, COL_DELAY, self._make_item("0"))
         finally:
             self._loading = False
@@ -893,9 +1080,7 @@ class ProfileEditorWidget(QWidget):
             self.table.setItem(row, COL_CONTROLLED, ctrl)
             self.table.setItem(row, COL_COOL_RATE, self._make_item(_fmt_number(self._rate_in_current_unit(seg.cooling_rate_c_h), 3)))
             self.table.setItem(row, COL_COOL_END, self._make_item(_fmt_number(seg.cooling_end_c, 2)))
-            scale_item = self._make_item(getattr(seg, "scale_mode", "fixed"))
-            scale_item.setToolTip("'fixed' = override explícito (não escalonar); 'geometry' = escalonar pela peça ativa")
-            self.table.setItem(row, COL_SCALE, scale_item)
+            self.table.setCellWidget(row, COL_SCALE, self._make_scale_combo(str(getattr(seg, "scale_mode", "fixed"))))
             self.table.setItem(
                 row,
                 COL_DELAY,
@@ -947,6 +1132,11 @@ class ProfileEditorWidget(QWidget):
                 for c, item in enumerate(items):
                     if item is not None:
                         self.table.setItem(new_row, c, item)
+                # O seletor de ajuste é cellWidget (não item): recría-o na nova linha.
+                if self.table.cellWidget(new_row, COL_SCALE) is None:
+                    self.table.setCellWidget(
+                        new_row, COL_SCALE, self._make_scale_combo(segment.scale_mode)
+                    )
             finally:
                 self._loading = False
         self._update_cooling_cells()
@@ -1021,7 +1211,11 @@ class ProfileEditorWidget(QWidget):
             except ValueError:
                 cool_end = 80.0
 
-        raw_mode = (text(COL_SCALE) or "fixed").strip().lower()
+        scale_combo = self.table.cellWidget(row, COL_SCALE)
+        if isinstance(scale_combo, QComboBox):
+            raw_mode = str(scale_combo.currentData() or scale_combo.currentText() or "fixed").strip().lower()
+        else:
+            raw_mode = (text(COL_SCALE) or "fixed").strip().lower()
         if raw_mode in ("fixed", "fixo", "manual", "override"):
             scale_mode = "fixed"
         elif raw_mode in ("geometry", "geometria", "scaled", "escalonado", "auto"):
@@ -1064,6 +1258,7 @@ class ProfileEditorWidget(QWidget):
             raise ValueError(f"Segmento {row + 1}: {exc}") from exc
 
     def build_profile(self, validate: bool = True) -> Profile:
+        self._collect_scaling_policy()
         segments = [self._row_to_segment(row) for row in range(self.table.rowCount())]
         profile = Profile(
             name=self.name_edit.text().strip(),
@@ -1093,6 +1288,7 @@ class ProfileEditorWidget(QWidget):
         self.last_saved_path = None
         self._workpiece = copy.deepcopy(profile.workpiece)
         self._scaling_policy = copy.deepcopy(profile.scaling_policy) if profile.scaling_policy is not None else ScalingPolicy()
+        self._sync_scaling_panel(self._scaling_policy)
         self._gain_profiles = copy.deepcopy(list(profile.gain_profiles or []))
         self._carburizing = copy.deepcopy(getattr(profile, "carburizing", None))
         self._taxonomy_path = getattr(profile, "taxonomy_path", None)

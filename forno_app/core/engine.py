@@ -29,6 +29,7 @@ from .profile_scaler import ScaledProfileResult, scale_profile
 from .safety import FaultCode, SafetyConfig, SafetyMonitor, SensorReading
 from .ssr import TimeProportioner
 from .state_machine import FurnaceState, ProfileRunner
+from .task_record import TaskRecord
 
 
 def compute_profile_hash(profile: Profile) -> str:
@@ -152,6 +153,7 @@ class ControlEngine:
         # --- cementação em caixa / supervisão de processo longo --------------
         self.profile_hash: str = ""
         self.box_seal_ack: bool = False
+        self.task_record: TaskRecord | None = None
         self.supervisor = CarburizingSupervisor()
         self.last_guard_decision: GuardDecision | None = None
         self.pv_aux_c: float | None = None
@@ -189,6 +191,15 @@ class ControlEngine:
     def set_pid_gains(self, gains: PIDGains) -> None:
         self.pid.configure(gains)
         self.config.pid_gains = gains
+
+    def set_task_record(self, record: TaskRecord | dict[str, Any] | None) -> None:
+        """Identificação rastreável da tarefa do próximo ciclo (opcional)."""
+        if record is None:
+            self.task_record = None
+        elif isinstance(record, TaskRecord):
+            self.task_record = TaskRecord(**record.to_dict())
+        else:
+            self.task_record = TaskRecord.from_dict(record)
 
     def set_ssr_window(self, window_s: float) -> None:
         self.ssr.set_window(window_s)
@@ -264,7 +275,10 @@ class ControlEngine:
         current_temp_c: float,
         *,
         box_seal_ack: bool = True,
+        task_record: TaskRecord | dict[str, Any] | None = None,
     ) -> None:
+        if task_record is not None:
+            self.set_task_record(task_record)
         if self.state is FurnaceState.FAULT:
             raise RuntimeError("falha ativa: é necessário reset manual antes de iniciar")
         if not math.isfinite(current_temp_c):
@@ -596,6 +610,7 @@ class ControlEngine:
             "effective_config": self.effective_config_dict(),
             "profile_hash": self.profile_hash,
             "box_seal_ack": bool(self.box_seal_ack),
+            "task": self.task_record.to_dict() if self.task_record is not None else None,
             "carburizing": (
                 {
                     "enabled": True,

@@ -385,7 +385,10 @@ class ProcessSheetCoreTests(unittest.TestCase):
         self.assertIn("2h", html)
         self.assertIn(SHEET_DISCLAIMER_PT, html)
         self.assertIn("FAULT", html)
-        self.assertIn("Operador / responsável", html)
+        self.assertIn("<b>Executante</b>", html)
+        self.assertIn("<b>Revisor</b>", html)
+        self.assertIn("<b>Supervisor</b>", html)
+        self.assertIn("não informado", html)
 
         md = render_process_sheet_markdown(sheet)
         self.assertTrue(md.startswith("# Ficha de processo — Ensaio <A&B>"))
@@ -395,7 +398,9 @@ class ProcessSheetCoreTests(unittest.TestCase):
         self.assertIn("Lote | 01", md)
         self.assertIn("Usar EPI <b>obrigatório</b>", md)
         self.assertIn(SHEET_DISCLAIMER_PT, md)
-        self.assertIn("Operador / responsável", md)
+        self.assertIn("Executante (Operador <b>&</b>)", md)
+        self.assertIn("Revisor (não informado)", md)
+        self.assertIn("Supervisor (não informado)", md)
 
     def test_sheet_with_workpiece_scaling_diffs_and_warnings(self) -> None:
         base = Profile.from_dict(
@@ -1474,6 +1479,76 @@ class DocumentosUiTests(unittest.TestCase):
         self.assertIn("permissão negada", w.doc_status_label.text())
         self.assertIn("#c92a2a", w.doc_status_label.styleSheet())
         self.assertFalse((self.out / "nao_gravado.html").exists())
+
+
+class TaskRecordAndTraceabilityTests(unittest.TestCase):
+    def test_task_record_roundtrip_aliases_and_warnings(self) -> None:
+        from forno_app.core.task_record import TaskRecord
+
+        record = TaskRecord.from_dict(
+            {"lot": "LOTE-1", "executor": "Ada", "revisor": "Beto", "supervisor": "Cida"}
+        )
+        self.assertEqual(record.task_id, "LOTE-1")
+        self.assertEqual(record.operator, "Ada")
+        self.assertEqual(record.reviewer, "Beto")
+        self.assertEqual(record.warnings_pt(), [])
+        self.assertEqual(TaskRecord.from_dict(record.to_dict()), record)
+        empty = TaskRecord.from_dict(None)
+        self.assertTrue(empty.is_empty())
+        self.assertEqual(len(empty.warnings_pt()), 4)
+        merged = TaskRecord(operator="Ada").filled_from(record)
+        self.assertEqual(merged.operator, "Ada")
+        self.assertEqual(merged.task_id, "LOTE-1")
+
+    def test_engine_metadata_stamps_task_record(self) -> None:
+        from forno_app.core.engine import ControlEngine
+        from forno_app.core.task_record import TaskRecord
+
+        engine = ControlEngine()
+        engine.start(
+            make_profile(),
+            25.0,
+            task_record=TaskRecord(task_id="LOTE-7", operator="Ada"),
+        )
+        meta = engine.cycle_metadata()
+        self.assertEqual(meta["task"]["task_id"], "LOTE-7")
+        self.assertEqual(meta["task"]["operator"], "Ada")
+
+    def test_sheet_and_report_carry_traceability(self) -> None:
+        from forno_app.core.task_record import TaskRecord
+
+        record = TaskRecord(
+            task_id="LOTE-9", operator="Ada", reviewer="Ada", supervisor="Cida"
+        )
+        sheet = build_process_sheet(make_profile(), task_record=record)
+        self.assertEqual(sheet["task"]["supervisor"], "Cida")
+        self.assertEqual(sheet["lot"], "LOTE-9")
+        html = render_process_sheet_html(sheet)
+        self.assertIn("ID do lote/peça", html)
+        self.assertIn("LOTE-9", html)
+        self.assertIn("Supervisor", html)
+        md = render_process_sheet_markdown(sheet)
+        self.assertIn("**ID do lote/peça:** LOTE-9", md)
+
+        rows = complete_cycle_rows()
+        report = analyze_telemetry(
+            rows,
+            profile=report_profile(),
+            metadata={"task": {"task_id": "LOTE-SIDE", "operator": "Side"}},
+            task_record=record,
+        )
+        # Sidecar do ciclo tem precedência sobre o rascunho explícito.
+        self.assertEqual(report["task"]["task_id"], "LOTE-SIDE")
+        self.assertLessEqual(len(report["chart_series"]), 300)
+        self.assertGreater(len(report["chart_series"]), 2)
+        rhtml = render_ramp_report_html(report)
+        self.assertIn("<svg", rhtml)
+        self.assertIn("verdict", rhtml)
+        self.assertIn("LOTE-SIDE", rhtml)
+        self.assertIn("<details", rhtml)
+        rmd = render_ramp_report_markdown(report)
+        self.assertIn("**ID do lote/peça:** LOTE-SIDE", rmd)
+        self.assertIn("**Segmentos:**", rmd)
 
 
 if __name__ == "__main__":

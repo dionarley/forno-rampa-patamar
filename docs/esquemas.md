@@ -76,9 +76,9 @@ completo em `profiles/sae1020_cementacao_caixa_ciclo_longo.json`).
 | `segments[].warn_action`, `crit_action`, `runaway_action`, `delta_t_action`, `sensor_lag_action` | string | — | Ações de supervisão em `LOG_ONLY`, `NOTIFY_AUDIO_CMD`, `HOLD_SOAK` ou `FAULT`. Padrões: `NOTIFY_AUDIO_CMD`, `HOLD_SOAK`, `FAULT`, `FAULT`, `HOLD_SOAK`. |
 | `carburizing` | object ou null | — | Opcional. Bloco de cementação em caixa (ver abaixo). Sua presença libera resfriamento controlado em segmentos intermediários e ativa pré-voo/supervisão/checkpoint na UI. |
 | `segments[].soak_delay_min` | number | min | Opcional (padrão `0`). Atraso antes de contar o patamar; com escalonamento ativo é recalculado por `soak_delay_per_in_min × seção_critica_in` (limitado a `soak_delay_max_min`). |
-| `segments[].scale_mode` | string | — | `fixed` (override explícito, não escalonar) ou `geometry` (aplicar a política à peça ativa). Padrão `fixed`. |
+| `segments[].scale_mode` | string | — | `fixed` (override explícito, não escalonar) ou `geometry` (aplicar a política à peça ativa). Padrão `fixed`. Exceção de sessão: com o toggle da Visão geral ligado, todos os segmentos escalonam na cópia em memória, sem alterar este campo no arquivo. |
 | `workpiece` | object ou null | — | Opcional. Ver bloco `workpiece` abaixo. Obrigatório quando `scaling_policy.enabled = true`. |
-| `scaling_policy` | object ou null | — | Opcional. Política de escalonamento (padrão desativada). |
+| `scaling_policy` | object ou null | — | Opcional. Política de escalonamento (padrão desativada); presets Padrão/Conservador/Rápido na UI apenas preenchem estes campos. |
 | `gain_profiles` | array | — | Opcional. Faixas de ganho PID/SSR por massa/liga/geometria; se vazio, o motor usa as faixas padrão internas. |
 | `taxonomy_path`, `catalog_version`, `data_source_ref` | string/null | — | Opcionais (somente metadados do catálogo aberto). Só são serializados quando não vazios; perfis legados sem essas chaves continuam válidos e idênticos no roundtrip. `data_source_ref` tem o formato `data/alloys_open/catalog.json#<entry_id>`. |
 | `cooling_medium` | string/null | — | Opcional (metadado de processo, indicativo). Valores aceitos: `ar`, `ar_forcado`, `oleo`, `agua`, `salmoura`, `sal`, `gas`, `forno`; lido em minúsculas, só serializado quando presente. |
@@ -261,14 +261,14 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
   "csv_file": "forno_20261221_002115.csv",
   "profile_id": "sae4140_tempera_oleo",
   "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
-  "catalog_version": "2026.12-open.8",
+  "catalog_version": "2026.12-open.9",
   "cycles": [
     {
       "timestamp_iso": "2026-12-21T00:21:15.538-03:00",
-      "controller_version": "0.9.2",
+      "controller_version": "0.9.7",
       "profile_id": "sae4140_tempera_oleo",
       "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
-      "catalog_version": "2026.12-open.8",
+      "catalog_version": "2026.12-open.9",
       "profile": {
         "name": "…",
         "material": "SAE 4140",
@@ -277,7 +277,7 @@ arquivo JSON com escrita atômica, preservando as 8 colunas do CSV:
         "profile_id": "sae4140_tempera_oleo",
         "source_ref": "data/alloys_open/catalog.json#tempera_revenimento/desgaste_eixos/sae4140_tempera_oleo",
         "taxonomy_path": "Têmpera e revenimento > Resistência ao desgaste / eixos > SAE 4140 (SAE_4140)",
-        "catalog_version": "2026.12-open.8"
+        "catalog_version": "2026.12-open.9"
       },
       "workpiece": {"geometria": "cilindro_solido", "massa_kg": 4.624032, "secao_critica_in": 0.984252, "...": "..."},
       "scaling": {"policy_enabled": true, "adjusted_segments": [0, 1], "changed_diffs": ["..."], "warnings": ["..."], "total_duration_s": 29572.1},

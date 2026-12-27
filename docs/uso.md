@@ -9,6 +9,31 @@ modo offscreen, com o simulador embutido, perfis do repositório e diretório de
 temporário. Elas servem como mapa da interface; o passo a passo de cada fluxo está
 nas seções seguintes.
 
+### Workflow da tarefa (passo a passo)
+
+No topo da área principal, o **stepper do workflow** organiza o trabalho em
+**1 Preparar → 2 Conferir → 3 Executar → 4 Registrar**, com barra
+**Voltar/Continuar** na base: Preparar cobre liga/geometria/perfil e o campo
+**ID da tarefa** (lote/OS, amostra ou experimento — opcional, mesmo workflow
+para operação industrial, laboratório e pesquisa); Conferir reúne curva,
+escalonamento e alertas; Executar leva à telemetria (durante o ciclo as
+demais etapas travam); Registrar abre **Documentos do ciclo** após o `DONE`.
+Avanços são validados (peça/perfil válidos; Registrar só após concluir) e o
+rascunho (etapa + ID) é salvo localmente e restaurado ao reabrir — em
+`Nova tarefa` ele é limpo. As abas Visão geral/Telemetria/Editor/Configuração
+continuam acessíveis pelos botões superiores.
+
+**Identificação e responsáveis (rastreabilidade):** em **Peça e
+escalonamento**, além do ID da tarefa (lote/peça/OS/amostra), informe
+**Executante**, **Revisor** (pode ser o próprio executante — botão
+**Usar executante**) e **Supervisor**, ou clique em **Importar…** para
+preencher a partir de um JSON de tarefa/metadata (campos já digitados são
+preservados). Tudo é **opcional com aviso** (chip âmbar quando falta —
+nada bloqueia o Iniciar). O registro é carimbado nos metadados do ciclo
+(sidecar `.meta.json`, sem mudar o CSV) e aparece na ficha de processo e no
+relatório de rampas, com assinaturas por papel; a telemetria mostra um chip
+com ID/executante ao vivo.
+
 ### 1. Visão geral ao conectar o simulador
 
 ![Visão geral com cartões de material e processo, controles de execução e preview do ciclo](img/01-visao-geral.png)
@@ -310,12 +335,26 @@ Fluxo típico:
    para desfazer uma importação). O material pode ser escolhido no combo ou nos
    atalhos, ambos agrupados primeiro por família ampla (**Ferrosos**, **Não
    ferrosos**, **Outros / não metais**) e depois por aplicação; paredes, volume,
-   densidade, massa e parâmetros de patamar ficam em **Parâmetros avançados**. O
+   densidade e massa/seção (overrides) ficam em **Peça — paredes, volume e
+   overrides**, enquanto a fórmula de escalonamento fica só em
+   **Personalizar fórmula** junto ao preset (min/mm > 0 desabilita o min/pol,
+   sem conflito). O
    cartão **Material** mostra a família e os avisos do catálogo; os dois vidros
    cadastrados aparecem em **Outros / não metais** com densidade nominal indicativa
    e avisos de fragilidade/choque térmico, mas **sem perfil de forno** (não são
-   receitas de annealing). Ative o escalonamento e
-   confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
+   receitas de annealing). Ative **Escalonar perfil pela geometria/massa**:
+   nesta sessão o ajuste vale para **todos os segmentos** (sem alterar o JSON
+   do perfil) e nunca acelera a rampa além da taxa do perfil nem reduz o
+   patamar-base. Use o **preset** (Padrão/Conservador/Rápido; editar a fórmula
+   em **Personalizar fórmula** volta a Personalizado), arraste o slider **Dimensão
+   (prévia)** e confira o resumo, a tabela de ajustes, o gráfico
+   patamar×espessura e os segmentos **● AJUSTADO** em **Prévia detalhada do
+   escalonamento**. Os campos mudam conforme a geometria (diâmetro interno
+   só no tubo, largura/altura só no bloco, volume só no custom) e os rótulos
+   ao lado de massa/espessura mostram o valor automático (edite > 0 só para
+   sobrescrever). No **Editor de perfis**, o grupo **Escalonamento pela
+   geometria/massa** grava preset/política no JSON e a coluna **Ajuste** é um
+   seletor Fixo/Geometria (com botão para marcar todos como Geometria).
    Para escolher pelo catálogo aberto, use o **seletor guiado** em **Escolher perfil
    e preparação** (`Finalidade → Processo → Liga → Perfil recomendado`) e o botão
    **Aplicar ao perfil e escalonamento** (que também seleciona a liga e ativa o

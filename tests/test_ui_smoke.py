@@ -421,6 +421,196 @@ class UiSmokeTests(unittest.TestCase):
         w.geom_scale_check.setChecked(True)
         self.app.processEvents()
 
+    def test_scaling_overview_all_segments_preset_slider_and_editor_panel(self) -> None:
+        from PySide6.QtWidgets import QComboBox
+
+        from forno_app.core.geometry import WorkpieceSpec
+        from forno_app.core.profile import Profile, Segment
+        from forno_app.core.profile_scaler import ScalingPolicy
+        from forno_app.ui.profile_editor import COL_SCALE
+
+        w = self.window
+        profile = Profile(
+            name="Escalonamento UI",
+            description="",
+            material="SAE 4140",
+            max_temp_c=1000.0,
+            segments=[
+                Segment(
+                    name="Austenitização",
+                    target_c=850.0,
+                    ramp_rate_c_h=600.0,
+                    soak_min=10.0,
+                    scale_mode="fixed",
+                    cooling_rate_c_h=120.0,
+                    cooling_end_c=80.0,
+                )
+            ],
+            scaling_policy=ScalingPolicy(enabled=False),
+            workpiece=WorkpieceSpec(
+                material_liga="SAE_4140",
+                geometria="cilindro_solido",
+                diametro_mm=50.0,
+                comprimento_mm=300.0,
+                densidade_kg_m3=7850.0,
+            ),
+        )
+        w.geom_type_combo.setCurrentIndex(w.geom_type_combo.findData("cilindro_solido"))
+        w.geom_diam_spin.setValue(100.0)
+        w.geom_len_spin.setValue(300.0)
+        w.geom_scale_check.setChecked(True)
+        w._update_geometry_preview(profile)
+        self.app.processEvents()
+        self.assertIn("Escalonamento ativo", w.geom_scaling_summary_label.text())
+        self.assertGreaterEqual(w.geom_diff_table.rowCount(), 1)
+        self.assertIn("→", w.geom_diff_table.item(0, 2).text())
+        self.assertTrue(hasattr(w, "geom_scaling_chart"))
+
+        # Slider de dimensão atualiza a peça e a prévia.
+        w.geom_size_slider.setValue(500)
+        self.app.processEvents()
+        self.assertEqual(w.geom_diam_spin.value(), 50.0)
+
+        # Preset conservador preenche os parâmetros; editar volta a Personalizado.
+        idx = w.geom_preset_combo.findData("conservador")
+        w.geom_preset_combo.setCurrentIndex(idx)
+        self.app.processEvents()
+        self.assertEqual(w.geom_soak_per_mm_spin.value(), 2.0)
+        # min/mm ativo tem prioridade: min/pol fica desabilitado (sem conflito).
+        self.assertFalse(w.geom_soak_per_in_spin.isEnabled())
+        w.geom_soak_per_mm_spin.setValue(0.0)
+        self.app.processEvents()
+        self.assertTrue(w.geom_soak_per_in_spin.isEnabled())
+        w.geom_soak_base_spin.setValue(33.0)
+        self.app.processEvents()
+        self.assertEqual(w.geom_preset_combo.currentData(), "personalizado")
+
+        # Editor: painel grava a política e o seletor por segmento volta ao Segment.
+        w.editor.load_profile(profile)
+        self.assertFalse(w.editor.scaling_enabled_check.isChecked())
+        w.editor.scaling_enabled_check.setChecked(True)
+        w.editor.scaling_preset_combo.setCurrentIndex(
+            w.editor.scaling_preset_combo.findData("conservador")
+        )
+        self.app.processEvents()
+        combo = w.editor.table.cellWidget(0, COL_SCALE)
+        self.assertIsInstance(combo, QComboBox)
+        combo.setCurrentIndex(combo.findData("geometry"))
+        built = w.editor.build_profile(validate=True)
+        self.assertTrue(built.scaling_policy.enabled)
+        self.assertEqual(built.scaling_policy.soak_min_per_mm, 2.0)
+        self.assertEqual(built.segments[0].scale_mode, "geometry")
+
+    def test_task_traceability_fields_import_and_telemetry_toolbar(self) -> None:
+        import json as _json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        w = self.window
+        w.workflow_task_edit.setText("LOTE-9")
+        w.workflow_operator_edit.setText("Ada")
+        w.workflow_use_operator_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_reviewer_edit.text(), "Ada")
+        w._settings.sync()
+        self.assertEqual(w._settings.value("workflow/task_id"), "LOTE-9")
+        self.assertEqual(w._current_task_record().operator, "Ada")
+        self.assertFalse(w.workflow_task_warning_label.isVisible() is True and "ID" in w.workflow_task_warning_label.text())
+
+        task_path = Path(self.tmp.name) / "tarefa.json"
+        task_path.write_text(
+            _json.dumps({"task": {"task_id": "IMP-1", "supervisor": "Cida"}}),
+            encoding="utf-8",
+        )
+        with patch(
+            "forno_app.ui.main_window.QFileDialog.getOpenFileName",
+            return_value=(str(task_path), ""),
+        ):
+            w._on_import_task_file()
+        self.app.processEvents()
+        # Importação preenche só os vazios: ID digitado prevalece, supervisor vem do arquivo.
+        self.assertEqual(w.workflow_task_edit.text(), "LOTE-9")
+        self.assertEqual(w.workflow_supervisor_edit.text(), "Cida")
+
+        # Cartão Processo estruturado.
+        w._render_profile_summary(w.current_profile())
+        self.assertIn("Duração estimada (base)", w.profile_summary.text())
+        self.assertIn("Meio / atmosfera", w.profile_summary.text())
+
+        # Toolbar da telemetria: toggle de série + probe sob o cursor.
+        w.plot.clear("teste", 900.0)
+        for t_s, pv in ((0.0, 25.0), (60.0, 300.0), (120.0, 525.0)):
+            w.plot.add_sample(
+                SimpleNamespace(
+                    elapsed_s=t_s,
+                    pv_c=pv,
+                    sp_c=pv,
+                    duty_pct=50.0,
+                    state="RAMP",
+                    seg_idx=0,
+                    guard_action="",
+                    fault_code="",
+                )
+            )
+        self.app.processEvents()
+        w.telem_show_pv_check.setChecked(False)
+        self.app.processEvents()
+        self.assertFalse(w.plot.series_visible["pv"])
+        probe = w.plot.probe_at_x(w.plot.width() / 2)
+        self.assertIn("pv", probe)
+        w._on_plot_probe(probe)
+        self.assertIn("PV", w.telem_probe_label.text())
+        self.assertIn("LOTE-9", w.telem_task_label.text())
+
+    def test_workflow_stepper_gates_navigation_and_draft(self) -> None:
+        w = self.window
+        w._set_workflow_step(0, force=True)
+        self.assertEqual(w.workflow_stepper.current_step, 0)
+        self.assertIn("Continuar: Conferir", w.workflow_next_btn.text())
+
+        # Peça inválida bloqueia o avanço a partir de Preparar.
+        w.geom_diam_spin.setValue(0.0)
+        self.app.processEvents()
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 0)
+
+        w.geom_diam_spin.setValue(100.0)
+        w.geom_len_spin.setValue(300.0)
+        w.workflow_task_edit.setText("LOTE-123")
+        self.app.processEvents()
+        w._settings.sync()
+        self.assertEqual(w._settings.value("workflow/task_id"), "LOTE-123")
+
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 1)
+        self.assertEqual(w._settings.value("workflow/step"), 1)
+
+        # Registrar sem ciclo concluído fica bloqueado.
+        w.workflow_stepper.stepClicked.emit(3)
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 1)
+
+        # Ciclo concluído libera Executar → Registrar (com destaque ●).
+        w._on_profile_completed("perfil-teste")
+        self.app.processEvents()
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 2)
+        self.assertTrue(w.workflow_next_btn.isEnabled())
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 3)
+        self.assertTrue(w.section_documents.is_expanded())
+
+        # Nova tarefa volta a Preparar e limpa o rascunho.
+        w.workflow_next_btn.click()
+        self.app.processEvents()
+        self.assertEqual(w.workflow_stepper.current_step, 0)
+        self.assertEqual(w.workflow_task_edit.text(), "")
+        self.assertEqual(w._completed_profile_name, "")
+
     def test_cad_import_panel_async_2d_and_override_indicator(self) -> None:
         import json
 
@@ -730,7 +920,7 @@ class UiSmokeTests(unittest.TestCase):
         self.assertIn("Nenhum perfil cadastrado", card)
         badge = w.overview_provenance_badge.text()
         self.assertIn("Vidro_SodaLime", badge)
-        self.assertIn("2026.12-open.8", badge)
+        self.assertIn("2026.12-open.9", badge)
         self.assertIn("Família: Outros / não metais", w.overview_provenance_badge.toolTip())
         safety = w.overview_safety_label.text()
         self.assertIn("não metálico", safety.lower())

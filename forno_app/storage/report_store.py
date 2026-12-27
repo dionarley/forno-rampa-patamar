@@ -318,6 +318,7 @@ def build_ramp_report_from_csv(
     tolerance_c: float | None = None,
     start_temp_c: float = 25.0,
     include_rotations: bool = True,
+    task_record=None,
 ) -> dict[str, Any]:
     """Lê o CSV (+ rotações/sidecar) e devolve o relatório estruturado.
 
@@ -333,6 +334,7 @@ def build_ramp_report_from_csv(
         start_temp_c=start_temp_c,
         cycle_index=cycle_index,
         source_name=log.source.name,
+        task_record=task_record,
     )
     if log.warnings:
         report["warnings"] = list(log.warnings) + list(report.get("warnings", []))
@@ -350,6 +352,7 @@ def generate_process_sheet_document(
     operator: str = "",
     lot: str = "",
     notes: str = "",
+    task_record=None,
 ) -> Path:
     """Atalho: monta a ficha e grava em ``path`` (HTML/Markdown)."""
     sheet = build_process_sheet(
@@ -359,5 +362,6 @@ def generate_process_sheet_document(
         operator=operator,
         lot=lot,
         notes=notes,
+        task_record=task_record,
     )
     return save_process_sheet(sheet, path, fmt=fmt)

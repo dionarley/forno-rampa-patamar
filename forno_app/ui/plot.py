@@ -11,7 +11,7 @@ import bisect
 import math
 from typing import Sequence
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -47,6 +47,8 @@ def _axis_time(seconds: float, span_s: float) -> str:
 
 
 class FurnacePlot(QWidget):
+    probeChanged = Signal(dict)
+
     COLOR_PV = QColor("#ff922b")
     COLOR_SP = QColor("#4da3ff")
     COLOR_DUTY = QColor("#51cf66")
@@ -77,6 +79,10 @@ class FurnacePlot(QWidget):
         self._drag: tuple[float, float, float] | None = None
         self._y_ceiling = 0.0
         self._profile_name = ""
+        self._show_pv = True
+        self._show_sp = True
+        self._show_duty = True
+        self._probe_x: float | None = None
 
     # ---- API pública --------------------------------------------------------
     def clear(self, profile_name: str = "", y_ceiling: float = 0.0) -> None:
@@ -225,6 +231,46 @@ class FurnacePlot(QWidget):
                 self._view_t0 = t - self._auto_span_s
         self.update()
 
+    def set_series_visible(
+        self, *, pv: bool | None = None, sp: bool | None = None, duty: bool | None = None
+    ) -> None:
+        if pv is not None:
+            self._show_pv = bool(pv)
+        if sp is not None:
+            self._show_sp = bool(sp)
+        if duty is not None:
+            self._show_duty = bool(duty)
+        self.update()
+
+    @property
+    def series_visible(self) -> dict[str, bool]:
+        return {"pv": self._show_pv, "sp": self._show_sp, "duty": self._show_duty}
+
+    @property
+    def auto_follow(self) -> bool:
+        return bool(self._auto_follow)
+
+    def probe_at_x(self, x_px: float) -> dict[str, float]:
+        """Amostra mais próxima da posição x (para leitura sob o cursor)."""
+        if not self._t:
+            return {}
+        plot = self._plot_rect()
+        t0, t1 = self._current_view()
+        frac = max(0.0, min(1.0, (float(x_px) - plot.left()) / max(1.0, plot.width())))
+        t_target = t0 + frac * (t1 - t0)
+        idx = bisect.bisect_left(self._t, t_target)
+        candidates = [i for i in (idx - 1, idx) if 0 <= i < len(self._t)]
+        if not candidates:
+            return {}
+        best = min(candidates, key=lambda i: abs(self._t[i] - t_target))
+        return {
+            "t": float(self._t[best]),
+            "pv": float(self._pv[best]),
+            "sp": float(self._sp[best]),
+            "duty": float(self._duty[best]),
+            "index": int(best),
+        }
+
     # ---- geometria ----------------------------------------------------------
     def _plot_rect(self) -> QRectF:
         w = max(10, self.width() - MARGIN_LEFT - MARGIN_RIGHT)
@@ -334,7 +380,7 @@ class FurnacePlot(QWidget):
         # Eixo direito (duty %)
         duty_pen = QPen(self.COLOR_DUTY)
         painter.setPen(duty_pen)
-        for pct in (0, 25, 50, 75, 100):
+        for pct in (0, 25, 50, 75, 100) if self._show_duty else ():
             y = yd_of(pct)
             painter.setPen(QPen(QColor(81, 207, 102, 90)))
             painter.drawLine(QPointF(plot.right(), y), QPointF(plot.right() + 4, y))
@@ -389,7 +435,7 @@ class FurnacePlot(QWidget):
             i1 = min(len(self._t), max(i1, i0 + 2))
 
         # Duty preenchido (área translúcida + linha)
-        if i1 - i0 >= 2:
+        if self._show_duty and i1 - i0 >= 2:
             stride = max(1, (i1 - i0) // max(50, int(plot.width() * 2)))
             fill_path = QPainterPath()
             line_path = QPainterPath()
@@ -451,8 +497,10 @@ class FurnacePlot(QWidget):
                     path.moveTo(x, y)
             painter.drawPath(path)
 
-        draw_series(self._sp, self.COLOR_SP, 1.7, True)
-        draw_series(self._pv, self.COLOR_PV, 2.1, False)
+        if self._show_sp:
+            draw_series(self._sp, self.COLOR_SP, 1.7, True)
+        if self._show_pv:
+            draw_series(self._pv, self.COLOR_PV, 2.1, False)
 
         # Marcadores de transição
         marker_font = QFont(painter.font())
@@ -482,20 +530,45 @@ class FurnacePlot(QWidget):
                     align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
                 painter.drawText(rect, align, label)
 
+        # Cursor de leitura (probe sob o mouse)
+        if self._probe_x is not None and self._t:
+            probe = self.probe_at_x(float(self._probe_x))
+            if probe:
+                px = x_of(float(probe["t"]))
+                painter.setPen(QPen(QColor("#64748b"), 1, Qt.PenStyle.DashLine))
+                painter.drawLine(QPointF(px, plot.top()), QPointF(px, plot.bottom()))
+                for key, show, color, is_duty in (
+                    ("pv", self._show_pv, self.COLOR_PV, False),
+                    ("sp", self._show_sp, self.COLOR_SP, False),
+                    ("duty", self._show_duty, self.COLOR_DUTY, True),
+                ):
+                    value = probe.get(key)
+                    if not show or value is None or not math.isfinite(float(value)):
+                        continue
+                    py = yd_of(float(value)) if is_duty else y_of(float(value))
+                    painter.setPen(QPen(color))
+                    painter.setBrush(color)
+                    painter.drawEllipse(QPointF(px, py), 3.5, 3.5)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+
         # Legenda
         legend_font = QFont(painter.font())
         legend_font.setPointSizeF(8.5)
         painter.setFont(legend_font)
         fm = painter.fontMetrics()
         legend_items = [
-            ("PV (°C)", self.COLOR_PV, False),
-            ("SP (°C)", self.COLOR_SP, True),
-            ("Duty (%)", self.COLOR_DUTY, False),
+            item
+            for item, visible in (
+                (("PV (°C)", self.COLOR_PV, False), self._show_pv),
+                (("SP (°C)", self.COLOR_SP, True), self._show_sp),
+                (("Duty (%)", self.COLOR_DUTY, False), self._show_duty),
+            )
+            if visible
         ]
         box_w = 78
         box_h = 18
         y = plot.top() + 20
-        legend_rect = QRectF(plot.left() + 2, y - 4, box_w * len(legend_items) + 12, box_h)
+        legend_rect = QRectF(plot.left() + 2, y - 4, box_w * max(len(legend_items), 1) + 12, box_h)
         painter.setPen(QPen(QColor("#1d2c3c"), 1))
         painter.setBrush(QColor(11, 18, 27, 235))
         painter.drawRoundedRect(legend_rect, 3, 3)
@@ -549,6 +622,10 @@ class FurnacePlot(QWidget):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if self._drag is None and self._t:
+            self._probe_x = float(event.position().x())
+            self.probeChanged.emit(self.probe_at_x(self._probe_x))
+            self.update()
         if self._drag is not None:
             x_start, t0, t1 = self._drag
             plot = self._plot_rect()
@@ -571,6 +648,13 @@ class FurnacePlot(QWidget):
             self._drag = None
             self.unsetCursor()
         super().mouseReleaseEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        if self._probe_x is not None:
+            self._probe_x = None
+            self.probeChanged.emit({})
+            self.update()
+        super().leaveEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
         self.follow_live()

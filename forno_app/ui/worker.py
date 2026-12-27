@@ -107,8 +107,8 @@ class EngineWorker(QThread):
     def disconnect_backend(self) -> None:
         self._send("disconnect", None)
 
-    def start_profile(self, profile: Profile, box_seal_ack: bool = True) -> None:
-        self._send("start", (profile, bool(box_seal_ack)))
+    def start_profile(self, profile: Profile, box_seal_ack: bool = True, task_record=None) -> None:
+        self._send("start", (profile, bool(box_seal_ack), task_record))
 
     def resume_from_snapshot(
         self,
@@ -237,7 +237,10 @@ class EngineWorker(QThread):
             self._close_backend()
             self.backendStatus.emit(False, "Desconectado")
         elif cmd == "start":
-            if isinstance(arg, tuple) and len(arg) == 2:
+            if isinstance(arg, tuple) and len(arg) == 3:
+                profile, ack, task_record = arg
+                self._handle_start(profile, box_seal_ack=bool(ack), task_record=task_record)
+            elif isinstance(arg, tuple) and len(arg) == 2:
                 profile, ack = arg
                 self._handle_start(profile, box_seal_ack=bool(ack))
             else:
@@ -609,7 +612,7 @@ class EngineWorker(QThread):
             return None
         return reading
 
-    def _handle_start(self, profile: Profile, box_seal_ack: bool = True) -> None:
+    def _handle_start(self, profile: Profile, box_seal_ack: bool = True, task_record=None) -> None:
         engine = self._engine
         if engine.state is FurnaceState.FAULT:
             self.errorOccurred.emit("falha ativa: é necessário resetar a falha manualmente antes de iniciar")
@@ -625,7 +628,7 @@ class EngineWorker(QThread):
         if reading is None:
             return
         try:
-            engine.start(profile, reading.temp_c, box_seal_ack=box_seal_ack)
+            engine.start(profile, reading.temp_c, box_seal_ack=box_seal_ack, task_record=task_record)
         except (RuntimeError, ValueError) as exc:
             self.errorOccurred.emit(str(exc))
             return

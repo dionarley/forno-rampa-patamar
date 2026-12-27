@@ -13,6 +13,18 @@ Voltar ao [README](../README.md).
   - **natural**: aquecedor desligado, aguarda `PV ≤ cooling_end_c`.
 - **PID** com anti-windup condicional, derivada na medição (sem *derivative kick*),
   filtro passa-baixas na derivada e saturação 0–100 %.
+- **Rastreabilidade da tarefa** (`core/task_record.py`): ID do lote/peça +
+  executante, revisor e supervisor (opcionais, com aviso quando ausentes),
+  capturados manualmente na Preparação ou importados de JSON/metadata,
+  persistidos no rascunho e carimbados no sidecar `.meta.json` do ciclo —
+  e daí para a ficha de processo e o relatório de rampas (cabeçalho e
+  assinaturas por papel), sem alterar o CSV de telemetria.
+- **Workflow da tarefa em etapas** (`ui/workflow_stepper.py`): stepper
+  Preparar → Conferir → Executar → Registrar com gates (peça/perfil válidos;
+  Registrar só após `DONE`), barra Voltar/Continuar, ID livre da tarefa
+  (lote/OS, amostra ou experimento) e rascunho local automático em
+  `QSettings` (`workflow/step`, `workflow/task_id`) restaurado na abertura;
+  durante o ciclo a etapa fica travada em Executar.
 - **Time-proportioning para SSR zero-crossing** com janela configurável de 1–5 s e
   transporte de erro (duty médio de longo prazo fiel mesmo com período de amostragem
   grosseiro).
@@ -23,7 +35,12 @@ Voltar ao [README](../README.md).
   teto, ou regra alternativa `soak_min_per_mm × espessura_mm` quando configurada),
   limita rampas/resfriamento por espessura e massa, adiciona atraso opcional de
   patamar, alerta quando a seção exige óleo aquecido/agitação e permite override
-  explícito por segmento (`fixed` vs `geometry`). Antes de iniciar, a UI mostra a prévia
+  explícito por segmento (`fixed` vs `geometry`). Na Visão geral, o toggle de
+  escalonamento aplica a fórmula a **todos os segmentos nesta sessão** (sem
+  alterar o JSON), com presets Padrão/Conservador/Rápido/Personalizado,
+  slider de dimensão com prévia ao vivo, gráfico patamar×espessura, tabela de
+  diffs e resumo de duração base→ajustada; no Editor, painel da política com
+  preset e seletor Fixo/Geometria por segmento. Antes de iniciar, a UI mostra a prévia
   recalculada e o diff (`valor_base → valor_ajustado`) com destaque dos segmentos
   ajustados.
 - **Importação CAD da peça** (`io/cad_loader.py`): botão **Importar CAD
@@ -132,8 +149,8 @@ Voltar ao [README](../README.md).
   pré-voo de cementação (visível apenas quando o perfil selecionado é de cementação),
   os cartões **Material** e **Processo** (descrição longa recolhida), o **preview da
   curva do ciclo** logo em seguida, o bloco **Peça e escalonamento** (campos básicos à
-  vista, CAD integrado; atalhos de ligas, opções CAD e parâmetros avançados, incluindo
-  densidade/massa, recolhidos por padrão) e as seções recolhidas **Escolher perfil e
+  vista, CAD integrado; atalhos de ligas, opções CAD, fórmula personalizável junto ao
+  preset e overrides da peça (paredes/volume/densidade/massa), recolhidos por padrão) e as seções recolhidas **Escolher perfil e
   preparação** (método de seleção, recarregar/editar e seletor guiado), **Catálogo em
   árvore** e **Documentos do ciclo**. Ao iniciar ou retomar um ciclo a UI vai
   automaticamente para **Telemetria**, sem forçar troca de aba em `DONE`/`FAULT`; a
@@ -197,7 +214,7 @@ Voltar ao [README](../README.md).
   perfis ocultos; perfis salvos pelo editor ficam visíveis, e um perfil novo entra sem
   favorito.
 - **Catálogo aberto e taxonomia navegável**: `data/alloys_open/catalog.json`
-  (`schema_version = 1`, `catalog_version = 2026.12-open.8`) reúne 109 materiais
+  (`schema_version = 1`, `catalog_version = 2026.12-open.9`) reúne 109 materiais
   classificados por família ampla `material_family` (`ferrous`, `nonferrous` ou
   `nonmetal`: 25 ferrosos, 82 não ferrosos e 2 vidros), sendo 107 ligas metálicas
   (65 delas apenas como referência, sem perfil próprio) e 2 vidros sem perfil,

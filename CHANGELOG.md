@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.9.7] — 2026-12-27
+
+- **Rastreabilidade, Processo/Ficha/Relatório profissionais e Telemetria**:
+  registro único da tarefa (`TaskRecord`: ID do lote/peça + executante,
+  revisor e supervisor, opcionais com aviso) capturado na Preparação ou
+  importado de JSON/metadata e carimbado no sidecar do ciclo, na ficha
+  (cabeçalho, assinaturas por papel, rodapé de impressão) e no relatório
+  (veredito, KPIs, gráfico SVG PV×SP×Duty, barras real×planejado, detalhes
+  recolhíveis); cartão Processo estruturado com callouts; telemetria com
+  PV em destaque, chip da tarefa, progresso do ciclo, toggles de série,
+  Ao vivo/Recentrar explícitos e probe sob o cursor no gráfico.
+- **Workflow da tarefa em etapas**: stepper Preparar → Conferir → Executar →
+  Registrar sobre as views atuais (sem lógica nova de motor), com gates
+  (peça/perfil válidos; Registrar só após `DONE`; travado em Executar durante
+  o ciclo), barra Voltar/Continuar, campo **ID da tarefa** (lote/OS,
+  amostra ou experimento — o mesmo fluxo para indústria, laboratório e
+  pesquisa) e rascunho local automático (`QSettings`) restaurado na abertura.
+- **Escalonamento mais intuitivo e dinâmico**: na Visão geral, o toggle
+  **Escalonar perfil pela geometria/massa** agora vale para **todos os
+  segmentos nesta sessão** (sem alterar o JSON), com presets
+  Padrão/Conservador/Rápido/Personalizado, resumo de duração base→ajustada,
+  slider de dimensão com prévia ao vivo, gráfico patamar×espessura, tabela
+  de ajustes e campos conforme a geometria (valores automáticos de
+  massa/seção explícitos); fórmula personalizável (min/mm, tetos de
+  rampa/resfriamento) só junto ao preset — min/mm > 0 desabilita min/pol — e
+  “Parâmetros avançados” renomeado para overrides da peça, sem duplicar a
+  política. No Editor, grupo **Escalonamento pela geometria/massa**
+  grava a política no JSON e a coluna de ajuste vira seletor Fixo/Geometria
+  (com “marcar todos”). Núcleo: `scaling_preset_policy()`/
+  `detect_scaling_preset()` e `scale_profile_all_segments()` em
+  `profile_scaler.py` (schema dos perfis inalterado), com testes novos.
+- **Revisão bibliográfica de alumínio (catálogo `2026.12-open.9`)**: com os
+  novos PDFs em `~/Downloads`, `docs/referencias.md` passa a citar o
+  **Handbook of Aluminum Vol. 7** (Totten/MacKenzie, 2003, cap. 19), o
+  **ASM Handbook Vol. 3 — Alloy Phase Diagrams** (1992, uso qualitativo de
+  fases) e, como consulta periférica sem valores incorporados, ASM Vol.
+  13A/15/19 e o *Aluminum Electrical Conductor Handbook*; Vol. 14A
+  (truncado) e Vol. 7 — Powder Metallurgy (só imagens) registrados como não
+  utilizados. Os 9 perfis de AA 2024/5083/6061/6063/7075 e as notas dos
+  materiais/entradas correspondentes foram conferidos no Vol. 7 (Tabelas
+  7–10/12/22) e no ASM Specialty Handbook: Aluminum (Tabelas 1–4):
+  **nenhum alvo, patamar ou teto foi alterado**; as descrições passam a
+  explicitar nominais/faixas por forma de produto (p. ex., envelhecimento
+  do 2024/6061) mantendo `is_indicative`/`requires_user_validation`. As 65
+  ligas sem perfil seguem sem perfil e sem valores térmicos.
+
 ## [0.9.2] — 2026-12-26
 
 - **Materiais sem perfil em Ocultos**: os 67 materiais do catálogo aberto sem perfil
@@ -194,3 +240,5 @@ Primeira versão pública do controlador de rampa/patamar.
 [0.9.0]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.0
 
 [0.9.2]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.2
+
+[0.9.7]: https://github.com/dionarley/forno-rampa-patamar/releases/tag/v0.9.7

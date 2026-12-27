@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import math
 import time
 from html import escape as html_escape
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QRect, QSettings, Qt, QTimer, Slot
-from PySide6.QtGui import QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -26,7 +27,10 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QAbstractItemView,
+    QHeaderView,
     QMessageBox,
+    QProgressBar,
     QPushButton,
     QRadioButton,
     QScrollArea,
@@ -36,6 +40,8 @@ from PySide6.QtWidgets import (
     QSplitter,
     QStackedWidget,
     QStatusBar,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -74,13 +80,20 @@ from ..core.load_profiles import resolve_load_tuning
 from ..core.pid import PIDGains
 from ..core.profile import Profile
 from ..core.profile_scaler import (
+    SCALING_PRESET_LABELS_PT,
     ScalingPolicy,
+    compute_soak_min,
+    detect_scaling_preset,
+    estimate_profile_duration_s,
     format_duration_pt,
     scale_profile,
+    scale_profile_all_segments,
+    scaling_preset_policy,
 )
 from ..core.process_sheet import build_process_sheet
 from ..core.safety import SafetyConfig
 from ..core.state_machine import STATE_LABELS_PT, FurnaceState
+from ..core.task_record import TaskRecord
 from ..core.taxonomy import PieceState, build_taxonomy_tree
 from ..io.cad_loader import (
     CAD_FILE_FILTER,
@@ -130,6 +143,7 @@ from .collapsible import CollapsibleSection
 from .icon import app_icon
 from .plot import FurnacePlot, format_clock
 from .profile_editor import PreviewPlot, ProfileEditorWidget
+from .workflow_stepper import WORKFLOW_STEPS, WorkflowStepper
 from .profile_manager import ProfileManagerDialog, ProfileManagerEntry
 from .theme import apply_theme, set_widget_variant
 from .worker import EngineWorker
@@ -182,6 +196,91 @@ def data_dir() -> Path:
     path = root / "forno-rampa-patamar"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+class ScalingChartWidget(QWidget):
+    """Curva patamar×espessura da política atual, com piso/teto e ponto da peça."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._policy = ScalingPolicy()
+        self._current_mm = 25.0
+        self.setMinimumHeight(110)
+        self.setToolTip(
+            "Patamar calculado (min) em função da espessura da seção (mm). "
+            "O ponto amarelo é a peça atual; linhas tracejadas são piso e teto da política."
+        )
+
+    def set_data(self, policy: ScalingPolicy, current_mm: float) -> None:
+        self._policy = copy.deepcopy(policy)
+        self._current_mm = max(float(current_mm or 0.0), 0.0)
+        self.update()
+
+    def _soak_at(self, thickness_mm: float) -> float:
+        policy = self._policy
+        if policy.soak_min_per_mm > 0.0:
+            raw = policy.soak_base_min + policy.soak_min_per_mm * thickness_mm
+        else:
+            raw = policy.soak_base_min + policy.soak_min_per_in * (thickness_mm / 25.4)
+        return max(policy.soak_floor_min, min(policy.soak_ceiling_min, raw))
+
+    def paintEvent(self, event: Any) -> None:  # noqa: N802 - assinatura Qt
+        painter = QPainter(self)
+        if painter is None:
+            return
+        try:
+            width = max(self.width(), 1)
+            height = max(self.height(), 1)
+            painter.fillRect(self.rect(), QColor("#141e2a"))
+            left, right, top, bottom = 44, width - 10, 10, height - 22
+            plot_w = max(right - left, 10)
+            plot_h = max(bottom - top, 10)
+            xmax = min(max(self._current_mm * 1.5, 100.0), 500.0)
+            ymax = max(self._soak_at(xmax), self._policy.soak_ceiling_min if self._policy.soak_ceiling_min > 0 else 0.0, 10.0)
+
+            def px(x_mm: float) -> float:
+                return left + plot_w * (float(x_mm) / xmax)
+
+            def py(minutes: float) -> float:
+                return bottom - plot_h * (float(minutes) / ymax)
+
+            axis_pen = QPen(QColor("#64748b"))
+            painter.setPen(axis_pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawLine(left, bottom, right, bottom)
+            painter.drawLine(left, top, left, bottom)
+            text_pen = QPen(QColor("#8ea1b5"))
+            painter.setPen(text_pen)
+            painter.drawText(left, height - 4, f"espessura (mm) → máx {xmax:g}")
+            painter.drawText(2, top + 4, f"{ymax:.0f} min")
+            painter.drawText(2, bottom, "0")
+            dash = QPen(QColor("#64748b"))
+            dash.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(dash)
+            for value in (self._policy.soak_floor_min, self._policy.soak_ceiling_min):
+                if 0.0 < float(value) <= ymax:
+                    painter.drawLine(left, int(py(float(value))), right, int(py(float(value))))
+            curve_pen = QPen(QColor("#74c0fc"))
+            curve_pen.setWidth(2)
+            painter.setPen(curve_pen)
+            points = []
+            steps = 48
+            for i in range(steps + 1):
+                x_mm = xmax * i / steps
+                points.append((px(x_mm), py(self._soak_at(x_mm))))
+            for (x1, y1), (x2, y2) in zip(points, points[1:]):
+                painter.drawLine(int(x1), int(y1), int(x2), int(y2))
+            if self._current_mm > 0.0:
+                cx = px(min(self._current_mm, xmax))
+                cy = py(self._soak_at(min(self._current_mm, xmax)))
+                painter.setPen(QPen(QColor("#ffd43b")))
+                painter.setBrush(QColor("#ffd43b"))
+                painter.drawEllipse(int(cx) - 4, int(cy) - 4, 8, 8)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                label = f"peça: {self._current_mm:.1f} mm → {self._soak_at(self._current_mm):.0f} min"
+                painter.drawText(int(min(cx + 6, max(left, right - 170))), int(max(cy - 8, top + 8)), label)
+        finally:
+            painter.end()
 
 
 class MainWindow(QMainWindow):
@@ -247,6 +346,7 @@ class MainWindow(QMainWindow):
         self._pending_resume: tuple[dict[str, Any], str] | None = None
         self._last_cycle_duration_s = 0.0
         self._completed_profile_name = ""
+        self._workflow_step = 0
         self._last_disk_refresh = 0.0
         self._awaiting_fault_checkpoint = False
         self._signal_hardware_supported = False
@@ -261,6 +361,7 @@ class MainWindow(QMainWindow):
         self._build_worker()
         self._connect_signals()
         self._load_profiles()
+        self._restore_workflow_draft()
         self._refresh_controls()
         self._set_state_badge("IDLE")
 
@@ -647,7 +748,67 @@ class MainWindow(QMainWindow):
         self.geom_delay_per_in_spin.setDecimals(2)
         self.geom_delay_per_in_spin.setSuffix(" min/in")
         self.geom_delay_per_in_spin.setValue(0.0)
+        self.geom_soak_per_mm_spin = QDoubleSpinBox()
+        self.geom_soak_per_mm_spin.setRange(0.0, 20.0)
+        self.geom_soak_per_mm_spin.setDecimals(2)
+        self.geom_soak_per_mm_spin.setSingleStep(0.5)
+        self.geom_soak_per_mm_spin.setSuffix(" min/mm")
+        self.geom_soak_per_mm_spin.setValue(0.0)
+        self.geom_soak_per_mm_spin.setToolTip(
+            "Regra de patamar por milímetro (> 0 tem prioridade sobre min/pol). "
+            "Ex.: 2 min/mm ≈ 51 min/pol."
+        )
+        self.geom_ramp_cap_spin = QDoubleSpinBox()
+        self.geom_ramp_cap_spin.setRange(10.0, 6000.0)
+        self.geom_ramp_cap_spin.setDecimals(0)
+        self.geom_ramp_cap_spin.setSingleStep(50.0)
+        self.geom_ramp_cap_spin.setSuffix(" °C/h")
+        self.geom_ramp_cap_spin.setValue(600.0)
+        self.geom_ramp_cap_spin.setToolTip(
+            "Teto de rampa de referência (a 25 mm / 1 kg); o teto efetivo cai com espessura e massa. "
+            "O escalonamento nunca acelera além da taxa do perfil."
+        )
+        self.geom_cooling_cap_spin = QDoubleSpinBox()
+        self.geom_cooling_cap_spin.setRange(10.0, 6000.0)
+        self.geom_cooling_cap_spin.setDecimals(0)
+        self.geom_cooling_cap_spin.setSingleStep(50.0)
+        self.geom_cooling_cap_spin.setSuffix(" °C/h")
+        self.geom_cooling_cap_spin.setValue(300.0)
+        self.geom_cooling_cap_spin.setToolTip(
+            "Teto de resfriamento controlado de referência (a 25 mm / 1 kg); cai com espessura e massa."
+        )
         self.geom_scale_check = QCheckBox("Escalonar perfil pela geometria/massa")
+        self.geom_scale_check.setToolTip(
+            "Ligado: aplica a fórmula aos segmentos na prévia e na execução desta sessão "
+            "(sem alterar o JSON). Desligado: valores-base do perfil."
+        )
+        self.geom_preset_combo = QComboBox()
+        self.geom_preset_combo.setToolTip(
+            "Preset da fórmula de escalonamento. Editar qualquer parâmetro avançado "
+            "volta para 'Personalizado'."
+        )
+        for _preset_key in ("padrao", "conservador", "rapido", "personalizado"):
+            self.geom_preset_combo.addItem(SCALING_PRESET_LABELS_PT.get(_preset_key, _preset_key), _preset_key)
+        self.geom_size_slider = QSlider(Qt.Orientation.Horizontal)
+        self.geom_size_slider.setRange(10, 5000)
+        self.geom_size_slider.setSingleStep(5)
+        self.geom_size_slider.setPageStep(50)
+        self.geom_size_slider.setValue(250)
+        self.geom_size_slider.setToolTip(
+            "Arraste para variar a dimensão principal da peça e ver a prévia atualizar na hora. "
+            "Vale para cilindro, tubo (Ø externo) e bloco (lado A)."
+        )
+        self.geom_size_value_label = QLabel("25,0 mm")
+        self.geom_mass_auto_label = QLabel("")
+        self.geom_mass_auto_label.setWordWrap(True)
+        self.geom_thick_auto_label = QLabel("")
+        self.geom_thick_auto_label.setWordWrap(True)
+        self.geom_diam_label = QLabel("Diâmetro / lado A:")
+        self.geom_len_label = QLabel("Comprimento / lado B:")
+        self.geom_diam_int_label = QLabel("Diâmetro interno (tubo):")
+        self.geom_width_label = QLabel("Largura (bloco, 0=diâm.):")
+        self.geom_height_label = QLabel("Altura (bloco, 0=diâm.):")
+        self.geom_volume_label = QLabel("Volume (custom):")
 
         # ---- subgrupo CAD (STL/STEP/DXF/SVG) ----------------------------------
         cad_layout = QGridLayout()
@@ -748,41 +909,128 @@ class MainWindow(QMainWindow):
 
         advanced_layout = QGridLayout()
         self.section_geom_advanced = CollapsibleSection(
-            "Parâmetros avançados (paredes, volume, patamares)",
+            "Peça — paredes, volume e overrides",
             layout=advanced_layout,
             expanded=False,
             settings=self._settings,
             settings_key="geom_advanced_overview",
         )
-        advanced_layout.addWidget(QLabel("Diâmetro interno (tubo):"), 0, 0)
+        advanced_layout.addWidget(self.geom_diam_int_label, 0, 0)
         advanced_layout.addWidget(self.geom_diam_int_spin, 0, 1)
-        advanced_layout.addWidget(QLabel("Largura (bloco, 0=diâm.):"), 1, 0)
+        advanced_layout.addWidget(self.geom_width_label, 1, 0)
         advanced_layout.addWidget(self.geom_width_spin, 1, 1)
-        advanced_layout.addWidget(QLabel("Altura (bloco, 0=diâm.):"), 2, 0)
+        advanced_layout.addWidget(self.geom_height_label, 2, 0)
         advanced_layout.addWidget(self.geom_height_spin, 2, 1)
-        advanced_layout.addWidget(QLabel("Volume (custom):"), 3, 0)
+        advanced_layout.addWidget(self.geom_volume_label, 3, 0)
         advanced_layout.addWidget(self.geom_volume_spin, 3, 1)
         advanced_layout.addWidget(QLabel("Espessura seção (0=auto):"), 4, 0)
         advanced_layout.addWidget(self.geom_thick_spin, 4, 1)
-        advanced_layout.addWidget(QLabel("Patamar base:"), 5, 0)
-        advanced_layout.addWidget(self.geom_soak_base_spin, 5, 1)
-        advanced_layout.addWidget(QLabel("Adicional por pol.:"), 6, 0)
-        advanced_layout.addWidget(self.geom_soak_per_in_spin, 6, 1)
-        advanced_layout.addWidget(QLabel("Atraso por pol.:"), 7, 0)
-        advanced_layout.addWidget(self.geom_delay_per_in_spin, 7, 1)
-        advanced_layout.addWidget(QLabel("Densidade:"), 8, 0)
-        advanced_layout.addWidget(self.geom_density_spin, 8, 1)
-        advanced_layout.addWidget(QLabel("Massa (0=calculada):"), 9, 0)
-        advanced_layout.addWidget(self.geom_mass_spin, 9, 1)
+        advanced_layout.addWidget(self.geom_thick_auto_label, 4, 2)
+        # Fórmula de escalonamento fica só junto ao preset/toggle (não aqui),
+        # para não duplicar a mesma política em dois lugares.
+        advanced_layout.addWidget(QLabel("Densidade:"), 5, 0)
+        advanced_layout.addWidget(self.geom_density_spin, 5, 1)
+        advanced_layout.addWidget(QLabel("Massa (0=calculada):"), 6, 0)
+        advanced_layout.addWidget(self.geom_mass_spin, 6, 1)
+        advanced_layout.addWidget(self.geom_mass_auto_label, 6, 2)
         geom_layout.addWidget(QLabel("Liga:"), 1, 0)
         geom_layout.addWidget(self.geom_material_combo, 1, 1)
         geom_layout.addWidget(QLabel("Geometria:"), 2, 0)
         geom_layout.addWidget(self.geom_type_combo, 2, 1)
-        geom_layout.addWidget(QLabel("Diâmetro / lado A:"), 3, 0)
+        geom_layout.addWidget(self.geom_diam_label, 3, 0)
         geom_layout.addWidget(self.geom_diam_spin, 3, 1)
-        geom_layout.addWidget(QLabel("Comprimento / lado B:"), 4, 0)
+        geom_layout.addWidget(self.geom_len_label, 4, 0)
         geom_layout.addWidget(self.geom_len_spin, 4, 1)
-        geom_layout.addWidget(self.geom_scale_check, 5, 0, 1, 2)
+        scale_host = QWidget()
+        scale_host_layout = QVBoxLayout(scale_host)
+        scale_host_layout.setContentsMargins(0, 0, 0, 0)
+        scale_host_layout.setSpacing(2)
+        scale_host_layout.addWidget(self.geom_scale_check)
+        preset_row = QHBoxLayout()
+        preset_row.addWidget(QLabel("Preset:"))
+        preset_row.addWidget(self.geom_preset_combo, 1)
+        scale_host_layout.addLayout(preset_row)
+        formula_layout = QGridLayout()
+        self.section_scaling_formula = CollapsibleSection(
+            "Personalizar fórmula (nesta sessão)",
+            layout=formula_layout,
+            expanded=False,
+            settings=self._settings,
+            settings_key="scaling_formula_overview",
+        )
+        formula_layout.addWidget(QLabel("Patamar base:"), 0, 0)
+        formula_layout.addWidget(self.geom_soak_base_spin, 0, 1)
+        formula_layout.addWidget(QLabel("Adicional por mm:"), 1, 0)
+        formula_layout.addWidget(self.geom_soak_per_mm_spin, 1, 1)
+        self.geom_soak_per_in_label = QLabel("Adicional por pol.:")
+        formula_layout.addWidget(self.geom_soak_per_in_label, 2, 0)
+        formula_layout.addWidget(self.geom_soak_per_in_spin, 2, 1)
+        formula_layout.addWidget(QLabel("Atraso por pol.:"), 3, 0)
+        formula_layout.addWidget(self.geom_delay_per_in_spin, 3, 1)
+        formula_layout.addWidget(QLabel("Teto rampa ref.:"), 4, 0)
+        formula_layout.addWidget(self.geom_ramp_cap_spin, 4, 1)
+        formula_layout.addWidget(QLabel("Teto resfr. ref.:"), 5, 0)
+        formula_layout.addWidget(self.geom_cooling_cap_spin, 5, 1)
+        formula_layout.setColumnStretch(1, 1)
+        scale_host_layout.addWidget(self.section_scaling_formula)
+        task_row = QHBoxLayout()
+        task_row.addWidget(QLabel("ID da tarefa:"))
+        self.workflow_task_edit = QLineEdit()
+        self.workflow_task_edit.setPlaceholderText("lote/OS, amostra ou experimento (opcional)")
+        self.workflow_task_edit.setToolTip(
+            "Identificação livre da tarefa (lote/ordem de serviço na indústria, amostra no "
+            "laboratório, experimento na pesquisa). Salva como rascunho local automático."
+        )
+        self.workflow_task_edit.textChanged.connect(self._on_workflow_task_changed)
+        task_row.addWidget(self.workflow_task_edit, 1)
+        scale_host_layout.addLayout(task_row)
+        roles_grid = QGridLayout()
+        roles_grid.setContentsMargins(0, 0, 0, 0)
+        self.workflow_operator_edit = QLineEdit()
+        self.workflow_reviewer_edit = QLineEdit()
+        self.workflow_supervisor_edit = QLineEdit()
+        for _edit, _tip in (
+            (self.workflow_operator_edit, "Pessoa que executa a operação."),
+            (self.workflow_reviewer_edit, "Quem revisa (pode ser o próprio executante)."),
+            (self.workflow_supervisor_edit, "Supervisor acima na cadeia de comando."),
+        ):
+            _edit.setToolTip(_tip)
+            _edit.textChanged.connect(self._on_workflow_task_changed)
+        roles_grid.addWidget(QLabel("Executante:"), 0, 0)
+        roles_grid.addWidget(self.workflow_operator_edit, 0, 1)
+        roles_grid.addWidget(QLabel("Revisor:"), 1, 0)
+        roles_grid.addWidget(self.workflow_reviewer_edit, 1, 1)
+        roles_grid.addWidget(QLabel("Supervisor:"), 2, 0)
+        roles_grid.addWidget(self.workflow_supervisor_edit, 2, 1)
+        self.workflow_use_operator_btn = QPushButton("Usar executante")
+        self.workflow_use_operator_btn.setToolTip("Copia o nome do executante para o campo Revisor.")
+        self.workflow_use_operator_btn.clicked.connect(self._on_workflow_use_operator_as_reviewer)
+        roles_grid.addWidget(self.workflow_use_operator_btn, 1, 2)
+        self.workflow_import_task_btn = QPushButton("Importar…")
+        self.workflow_import_task_btn.setToolTip(
+            "Preenche ID e responsáveis a partir de um arquivo JSON de tarefa/metadata "
+            "(campos já digitados são preservados)."
+        )
+        self.workflow_import_task_btn.clicked.connect(self._on_import_task_file)
+        roles_grid.addWidget(self.workflow_import_task_btn, 2, 2)
+        roles_grid.setColumnStretch(1, 1)
+        scale_host_layout.addLayout(roles_grid)
+        self.workflow_task_warning_label = QLabel("")
+        self.workflow_task_warning_label.setWordWrap(True)
+        self.workflow_task_warning_label.setStyleSheet("color: #ffd43b; font-size: 11px;")
+        self.workflow_task_warning_label.setVisible(False)
+        scale_host_layout.addWidget(self.workflow_task_warning_label)
+        self.geom_scaling_summary_label = QLabel("Escalonamento desligado — valores-base do perfil.")
+        self.geom_scaling_summary_label.setWordWrap(True)
+        self.geom_scaling_summary_label.setTextFormat(Qt.TextFormat.RichText)
+        self.geom_scaling_summary_label.setStyleSheet("color: #b6c6d8; font-size: 11px;")
+        slider_row = QHBoxLayout()
+        slider_row.addWidget(QLabel("Dimensão (prévia):"))
+        slider_row.addWidget(self.geom_size_slider, 1)
+        slider_row.addWidget(self.geom_size_value_label)
+        scale_host_layout.addLayout(slider_row)
+        scale_host_layout.addWidget(self.geom_scaling_summary_label)
+        geom_layout.addWidget(scale_host, 5, 0, 1, 2)
         geom_layout.addWidget(cad_box, 6, 0, 1, 2)
         geom_layout.addWidget(self.section_geom_advanced, 8, 0, 1, 2)
         geom_layout.addWidget(self.section_material_shortcuts, 9, 0, 1, 2)
@@ -803,6 +1051,12 @@ class MainWindow(QMainWindow):
             self.geom_soak_per_in_spin,
             self.geom_delay_per_in_spin,
             self.geom_scale_check,
+            self.workflow_task_edit,
+            self.workflow_operator_edit,
+            self.workflow_reviewer_edit,
+            self.workflow_supervisor_edit,
+            self.workflow_use_operator_btn,
+            self.workflow_import_task_btn,
         ]
 
         for widget in (
@@ -817,9 +1071,23 @@ class MainWindow(QMainWindow):
             self.geom_mass_spin,
             self.geom_soak_base_spin,
             self.geom_soak_per_in_spin,
+            self.geom_soak_per_mm_spin,
+            self.geom_ramp_cap_spin,
+            self.geom_cooling_cap_spin,
             self.geom_delay_per_in_spin,
         ):
             widget.valueChanged.connect(self._on_geometry_changed)
+        for _param_spin in (
+            self.geom_soak_base_spin,
+            self.geom_soak_per_in_spin,
+            self.geom_soak_per_mm_spin,
+            self.geom_ramp_cap_spin,
+            self.geom_cooling_cap_spin,
+            self.geom_delay_per_in_spin,
+        ):
+            _param_spin.valueChanged.connect(self._on_scaling_param_edited)
+        self.geom_preset_combo.currentIndexChanged.connect(self._on_scaling_preset_changed)
+        self.geom_size_slider.valueChanged.connect(self._on_size_slider_changed)
         self.geom_material_combo.currentTextChanged.connect(self._on_geometry_changed)
         self.geom_material_combo.currentTextChanged.connect(self._sync_material_buttons)
         self.geom_material_combo.activated.connect(self._on_material_activated)
@@ -1244,6 +1512,19 @@ class MainWindow(QMainWindow):
             settings=self._settings,
             settings_key="scaling_details_overview",
         )
+        self.geom_scaling_chart = ScalingChartWidget()
+        scaling_details_layout.addWidget(self.geom_scaling_chart)
+        self.geom_diff_table = QTableWidget(0, 4)
+        self.geom_diff_table.setHorizontalHeaderLabels(["Segmento", "Campo", "Perfil → Ajustado", "Regra"])
+        self.geom_diff_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.geom_diff_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.geom_diff_table.verticalHeader().setVisible(False)
+        self.geom_diff_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.geom_diff_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.geom_diff_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.geom_diff_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.geom_diff_table.setMaximumHeight(170)
+        scaling_details_layout.addWidget(self.geom_diff_table)
         scaling_details_layout.addWidget(self.geom_preview_label)
         geom_layout.addWidget(self.section_scaling_details, 7, 0, 1, 2)
         overview_layout.addWidget(geom_box)
@@ -1420,7 +1701,7 @@ class MainWindow(QMainWindow):
             val = QLabel("—")
             vfont = QFont(val.font())
             vfont.setBold(True)
-            vfont.setPointSize(vfont.pointSize() + 1)
+            vfont.setPointSize(vfont.pointSize() + (7 if key == "pv" else 1))
             val.setFont(vfont)
             val.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             val.setMinimumWidth(40)
@@ -1432,12 +1713,49 @@ class MainWindow(QMainWindow):
             telem_layout.addWidget(val, row + 1, col)
             self._telem_value_labels[key] = val
             telem_layout.setColumnStretch(col, 1)
+        self.telem_task_label = QLabel("Tarefa sem identificação")
+        self.telem_task_label.setWordWrap(True)
+        self.telem_task_label.setStyleSheet("color: #ffd43b; font-size: 11px; font-weight: bold;")
+        telemetry_layout.addWidget(self.telem_task_label)
         telemetry_layout.addWidget(telem_box)
+        progress_row = QHBoxLayout()
+        progress_row.addWidget(QLabel("Progresso do ciclo:"))
+        self.telem_progress = QProgressBar()
+        self.telem_progress.setRange(0, 1000)
+        self.telem_progress.setValue(0)
+        self.telem_progress.setFormat("%p%")
+        progress_row.addWidget(self.telem_progress, 1)
+        telemetry_layout.addLayout(progress_row)
 
         self.plot = FurnacePlot()
+        plot_toolbar = QHBoxLayout()
+        self.telem_show_pv_check = QCheckBox("PV")
+        self.telem_show_sp_check = QCheckBox("SP")
+        self.telem_show_duty_check = QCheckBox("Duty")
+        for _chk in (self.telem_show_pv_check, self.telem_show_sp_check, self.telem_show_duty_check):
+            _chk.setChecked(True)
+            _chk.toggled.connect(self._on_telem_series_toggled)
+            plot_toolbar.addWidget(_chk)
+        self.telem_live_btn = QPushButton("Ao vivo")
+        self.telem_live_btn.setToolTip("Volta a acompanhar a última amostra (como o duplo clique no gráfico).")
+        self.telem_live_btn.clicked.connect(self.plot.follow_live)
+        plot_toolbar.addWidget(self.telem_live_btn)
+        self.telem_recenter_btn = QPushButton("Recentrar")
+        self.telem_recenter_btn.setToolTip("Enquadra todas as amostras do ciclo no gráfico.")
+        self.telem_recenter_btn.clicked.connect(self.plot.fit_all)
+        plot_toolbar.addWidget(self.telem_recenter_btn)
+        self.telem_probe_label = QLabel("Cursor: PV/SP/Duty")
+        self.telem_probe_label.setWordWrap(True)
+        self.telem_probe_label.setMinimumWidth(0)
+        self.telem_probe_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.telem_probe_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
+        plot_toolbar.addWidget(self.telem_probe_label, 1)
+        self.plot.probeChanged.connect(self._on_plot_probe)
+        telemetry_layout.addLayout(plot_toolbar)
         telemetry_layout.addWidget(self.plot, 1)
         legend = QLabel(
             "PV (laranja) • SP (azul tracejado) • Duty (verde, eixo direito) • "
+            "Marcadores: transição (cinza) • HOLD (laranja) • alarme (amarelo) • falha (vermelho) • "
             "Roda: zoom • Arraste: deslocar • Duplo clique: ao vivo"
         )
         legend.setObjectName("plotLegend")
@@ -1488,7 +1806,29 @@ class MainWindow(QMainWindow):
         self.view_stack.addWidget(self.editor_page)
         self.view_stack.addWidget(self.config_page)
         self.view_stack.setCurrentIndex(0)
+        self.workflow_stepper = WorkflowStepper(self)
+        self.workflow_stepper.stepClicked.connect(self._on_workflow_step_clicked)
+        right_layout.addWidget(self.workflow_stepper)
         right_layout.addWidget(self.view_stack, 1)
+        workflow_footer = QFrame(self)
+        workflow_footer.setObjectName("workflowFooter")
+        footer_bar = QHBoxLayout(workflow_footer)
+        footer_bar.setContentsMargins(10, 6, 10, 6)
+        footer_bar.setSpacing(8)
+        self.workflow_back_btn = QPushButton("← Voltar")
+        self.workflow_back_btn.setToolTip("Voltar para a etapa anterior do workflow.")
+        self.workflow_back_btn.clicked.connect(self._on_workflow_back_clicked)
+        footer_bar.addWidget(self.workflow_back_btn)
+        self.workflow_status_label = QLabel("")
+        self.workflow_status_label.setWordWrap(True)
+        self.workflow_status_label.setTextFormat(Qt.TextFormat.RichText)
+        self.workflow_status_label.setStyleSheet("color: #b6c6d8; font-size: 11px;")
+        footer_bar.addWidget(self.workflow_status_label, 1)
+        self.workflow_next_btn = QPushButton("Continuar: Conferir ›")
+        self.workflow_next_btn.setToolTip("Avançar para a próxima etapa do workflow.")
+        self.workflow_next_btn.clicked.connect(self._on_workflow_next_clicked)
+        footer_bar.addWidget(self.workflow_next_btn)
+        right_layout.addWidget(workflow_footer)
 
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
@@ -1559,6 +1899,316 @@ class MainWindow(QMainWindow):
             button.setChecked(key == name)
         if hasattr(self, "context_card"):
             self._refresh_contextual_ui()
+
+    # ---- workflow em etapas ---------------------------------------------------t
+    def _workflow_active(self) -> bool:
+        return getattr(self, "_current_state", FurnaceState.IDLE.value) in (
+            FurnaceState.RAMP.value,
+            FurnaceState.SOAK.value,
+            FurnaceState.COOL.value,
+            FurnaceState.HOLD.value,
+        )
+
+    def _workflow_piece_profile_ok(self) -> tuple[bool, str]:
+        if self.current_profile() is None:
+            return False, "Selecione um perfil válido para continuar."
+        try:
+            self._panel_workpiece()
+        except Exception as exc:  # peça inválida (dimensões/CAD pendente)
+            return False, f"Peça inválida: {exc}"
+        return True, ""
+
+    def _workflow_register_ready(self) -> bool:
+        return (
+            getattr(self, "_current_state", "") == FurnaceState.DONE.value
+            or bool(getattr(self, "_completed_profile_name", ""))
+        )
+
+    def _workflow_step_unlocked(self, index: int, *, strict: bool = False) -> bool:
+        if index <= 0:
+            return True
+        if self._workflow_active():
+            return index == 2
+        ok, _msg = self._workflow_piece_profile_ok()
+        if index in (1, 2):
+            if not ok:
+                return False
+            if strict and index == 2:
+                profile = self.current_profile()
+                if profile is None:
+                    return False
+                try:
+                    self._configured_profile_and_preview(profile)
+                except Exception:
+                    return False
+            return True
+        if index >= 3:
+            return self._workflow_register_ready()
+        return False
+
+    def _set_workflow_step(self, index: int, *, force: bool = False) -> bool:
+        index = max(0, min(int(index), len(WORKFLOW_STEPS) - 1))
+        current = int(getattr(self, "_workflow_step", 0))
+        if index != current:
+            if self._workflow_active() and index != 2 and not force:
+                self.statusBar().showMessage(
+                    "Ciclo em andamento: fique na etapa Executar até concluir/abortar.", 6000
+                )
+                self._refresh_workflow_ui()
+                return False
+            if index > current and not force and not self._workflow_step_unlocked(index, strict=True):
+                _ok, msg = self._workflow_piece_profile_ok()
+                self.statusBar().showMessage(
+                    msg or "Conclua a etapa atual antes de avançar.", 6000
+                )
+                self._refresh_workflow_ui()
+                return False
+        self._workflow_step = index
+        if not self._workflow_active():
+            self._settings.setValue("workflow/step", index)
+        # Navegação: reaproveita as views/seções atuais.
+        if index == 2:
+            self._show_view("telemetry")
+        else:
+            self._show_view("overview")
+            targets = {
+                0: "section_workpiece",
+                1: "section_scaling_details",
+                3: "section_documents",
+            }
+            widget = getattr(self, targets.get(index, ""), None)
+            if widget is not None:
+                if hasattr(widget, "set_expanded"):
+                    widget.set_expanded(True)
+                if index == 1 and hasattr(self, "section_carburizing") and self.section_carburizing.isVisible():
+                    self.section_carburizing.set_expanded(True)
+                self.overview_page.ensureWidgetVisible(widget)
+        self._refresh_workflow_ui()
+        return True
+
+    @Slot(int)
+    def _on_workflow_step_clicked(self, index: int) -> None:
+        self._set_workflow_step(int(index))
+
+    @Slot()
+    def _on_workflow_back_clicked(self) -> None:
+        self._set_workflow_step(int(getattr(self, "_workflow_step", 0)) - 1)
+
+    @Slot()
+    def _on_workflow_next_clicked(self) -> None:
+        current = int(getattr(self, "_workflow_step", 0))
+        if current >= len(WORKFLOW_STEPS) - 1:
+            self._start_new_workflow_task()
+            return
+        self._set_workflow_step(current + 1)
+
+    def _start_new_workflow_task(self) -> None:
+        self._completed_profile_name = ""
+        if hasattr(self, "workflow_task_edit"):
+            self.workflow_task_edit.clear()
+        self._set_workflow_step(0, force=True)
+
+    @Slot(str)
+    def _current_task_record(self) -> TaskRecord:
+        """Registro da tarefa a partir dos campos da etapa Preparar."""
+        if not hasattr(self, "workflow_task_edit"):
+            return TaskRecord(
+                task_id=str(self._settings.value("workflow/task_id", "") or ""),
+                operator=str(self._settings.value("workflow/operator", "") or ""),
+                reviewer=str(self._settings.value("workflow/reviewer", "") or ""),
+                supervisor=str(self._settings.value("workflow/supervisor", "") or ""),
+            )
+        return TaskRecord(
+            task_id=self.workflow_task_edit.text(),
+            operator=self.workflow_operator_edit.text(),
+            reviewer=self.workflow_reviewer_edit.text(),
+            supervisor=self.workflow_supervisor_edit.text(),
+            source=str(self._settings.value("workflow/task_source", "manual") or "manual"),
+        )
+
+    def _apply_task_record(self, record: TaskRecord) -> None:
+        if not hasattr(self, "workflow_task_edit"):
+            return
+        for edit, value in (
+            (self.workflow_task_edit, record.task_id),
+            (self.workflow_operator_edit, record.operator),
+            (self.workflow_reviewer_edit, record.reviewer),
+            (self.workflow_supervisor_edit, record.supervisor),
+        ):
+            edit.blockSignals(True)
+            try:
+                edit.setText(value)
+            finally:
+                edit.blockSignals(False)
+        self._settings.setValue("workflow/task_source", record.source)
+        self._on_workflow_task_changed("")
+
+    @Slot(str)
+    def _on_workflow_task_changed(self, _text: str = "") -> None:
+        if not hasattr(self, "workflow_task_edit"):
+            self._settings.setValue("workflow/task_id", _text)
+            return
+        record = self._current_task_record()
+        self._settings.setValue("workflow/task_id", record.task_id)
+        self._settings.setValue("workflow/operator", record.operator)
+        self._settings.setValue("workflow/reviewer", record.reviewer)
+        self._settings.setValue("workflow/supervisor", record.supervisor)
+        for role, value in (
+            ("operator", record.operator),
+            ("reviewer", record.reviewer),
+            ("supervisor", record.supervisor),
+        ):
+            if value:
+                self._settings.setValue(f"workflow/last_{role}", value)
+        self._refresh_task_warning()
+        self._refresh_telemetry_task_chip()
+
+    @Slot()
+    def _on_workflow_use_operator_as_reviewer(self) -> None:
+        if hasattr(self, "workflow_operator_edit"):
+            self.workflow_reviewer_edit.setText(self.workflow_operator_edit.text())
+
+    @staticmethod
+    def _task_record_from_imported(data: Any) -> TaskRecord:
+        """Aceita dict direto, ``{"task": {...}}`` ou sidecar com ``cycles``."""
+        if isinstance(data, dict):
+            nested = data.get("task")
+            if isinstance(nested, dict):
+                return TaskRecord.from_dict(nested)
+            cycles = data.get("cycles")
+            if isinstance(cycles, list):
+                for cycle in reversed(cycles):
+                    if isinstance(cycle, dict) and isinstance(cycle.get("task"), dict):
+                        return TaskRecord.from_dict(cycle["task"])
+            return TaskRecord.from_dict(data)
+        return TaskRecord()
+
+    @Slot()
+    def _on_import_task_file(self) -> None:
+        path, _selected = QFileDialog.getOpenFileName(
+            self,
+            "Importar tarefa (JSON)",
+            str(Path.home() / "Documentos"),
+            "JSON de tarefa/metadata (*.json);;Todos os arquivos (*)",
+        )
+        if not path:
+            return
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            self.statusBar().showMessage(f"Falha ao importar tarefa: {exc}", 8000)
+            return
+        imported = self._task_record_from_imported(data)
+        if imported.is_empty():
+            self.statusBar().showMessage("Arquivo sem ID/responsáveis reconhecíveis.", 8000)
+            return
+        imported.source = f"arquivo:{Path(path).name}"
+        merged = self._current_task_record().filled_from(imported)
+        if merged.source == "manual":
+            merged.source = imported.source
+        self._apply_task_record(merged)
+        self.statusBar().showMessage(
+            f"Tarefa importada de {Path(path).name}: ID={merged.task_id or '—'} · "
+            f"executante={merged.operator or '—'}",
+            8000,
+        )
+
+    def _refresh_task_warning(self) -> None:
+        if not hasattr(self, "workflow_task_warning_label"):
+            return
+        warnings = self._current_task_record().warnings_pt()
+        if warnings:
+            shown = warnings[:2]
+            suffix = f" (+{len(warnings) - 2})" if len(warnings) > 2 else ""
+            self.workflow_task_warning_label.setText(
+                "⚠ Identificação incompleta: " + "; ".join(shown) + suffix
+            )
+            self.workflow_task_warning_label.setVisible(True)
+        else:
+            self.workflow_task_warning_label.setVisible(False)
+
+    def _refresh_telemetry_task_chip(self) -> None:
+        if not hasattr(self, "telem_task_label"):
+            return
+        record = self._current_task_record()
+        bits = []
+        if record.task_id:
+            bits.append(f"Tarefa {record.task_id}")
+        if record.operator:
+            bits.append(f"executante: {record.operator}")
+        bits.append("sem ID de lote/peça — rastreabilidade incompleta" if not record.task_id else "")
+        text = " · ".join(bit for bit in bits if bit)
+        self.telem_task_label.setText(text or "Tarefa sem identificação")
+        self.telem_task_label.setStyleSheet(
+            "color: #ffd43b; font-size: 11px; font-weight: bold;"
+            if not record.task_id
+            else "color: #b6c6d8; font-size: 11px;"
+        )
+
+    def _restore_workflow_draft(self) -> None:
+        if not hasattr(self, "workflow_task_edit"):
+            return
+        self._apply_task_record(
+            TaskRecord(
+                task_id=str(self._settings.value("workflow/task_id", "") or ""),
+                operator=str(self._settings.value("workflow/operator", "") or ""),
+                reviewer=str(self._settings.value("workflow/reviewer", "") or ""),
+                supervisor=str(self._settings.value("workflow/supervisor", "") or ""),
+                source=str(self._settings.value("workflow/task_source", "manual") or "manual"),
+            )
+        )
+        try:
+            step = int(self._settings.value("workflow/step", 0) or 0)
+        except (TypeError, ValueError):
+            step = 0
+        step = max(0, min(step, len(WORKFLOW_STEPS) - 1))
+        if step > 0 and self._workflow_step_unlocked(step):
+            self._set_workflow_step(step, force=True)
+        else:
+            self._workflow_step = 0
+            self._refresh_workflow_ui()
+
+    def _refresh_workflow_ui(self) -> None:
+        self._refresh_task_warning()
+        self._refresh_telemetry_task_chip()
+        if not hasattr(self, "workflow_stepper"):
+            return
+        current = int(getattr(self, "_workflow_step", 0))
+        active = self._workflow_active()
+        unlocked = {i for i in range(len(WORKFLOW_STEPS)) if self._workflow_step_unlocked(i)}
+        ready = {3} if self._workflow_register_ready() and current < 3 else set()
+        self.workflow_stepper.set_state(current, unlocked, ready)
+        self.workflow_back_btn.setEnabled(current > 0 and not active)
+        labels_next = (
+            "Continuar: Conferir ›",
+            "Continuar: Executar ›",
+            "Registrar ciclo ›",
+            "Nova tarefa",
+        )
+        self.workflow_next_btn.setText(labels_next[min(current, 3)])
+        if current == 2:
+            self.workflow_next_btn.setEnabled(self._workflow_register_ready())
+            self.workflow_next_btn.setToolTip(
+                "Gerar a ficha/relatório do ciclo." if self._workflow_register_ready()
+                else "Disponível quando o ciclo for concluído (DONE)."
+            )
+        else:
+            self.workflow_next_btn.setEnabled(not active)
+        if active:
+            status = "Ciclo em andamento — acompanhe a telemetria; preparação fica bloqueada."
+        elif current == 0:
+            status = "Informe liga/geometria, selecione o perfil e avance para conferir."
+        elif current == 1:
+            status = "Confira curva, escalonamento e alertas; checklist de cementação continua obrigatório no Iniciar."
+        elif current == 2:
+            status = (
+                "Ciclo concluído — avance para registrar os documentos."
+                if self._workflow_register_ready()
+                else "Conecte o backend (simulador/serial) e clique em Iniciar."
+            )
+        else:
+            status = "Gere a ficha/relatório em Documentos do ciclo; depois inicie uma nova tarefa."
+        self.workflow_status_label.setText(status)
 
     def _on_preflight_changed(self, _checked: bool = False) -> None:
         self._refresh_contextual_ui()
@@ -2935,8 +3585,12 @@ class MainWindow(QMainWindow):
                     self.geom_mass_spin.setValue(0.0)
                 self.geom_scale_check.setChecked(False)
             self.geom_soak_base_spin.setValue(float(policy.soak_base_min))
+            self.geom_soak_per_mm_spin.setValue(float(policy.soak_min_per_mm))
             self.geom_soak_per_in_spin.setValue(float(policy.soak_min_per_in))
+            self.geom_ramp_cap_spin.setValue(float(policy.ramp_cap_base_c_h))
+            self.geom_cooling_cap_spin.setValue(float(policy.cooling_cap_base_c_h))
             self.geom_delay_per_in_spin.setValue(float(policy.soak_delay_per_in_min))
+            self._set_scaling_preset_combo(detect_scaling_preset(policy))
 
             # ---- controles CAD ----------------------------------------------------
             cad_spec = profile_wp if profile_wp is not None and profile_wp.is_cad else None
@@ -2981,6 +3635,7 @@ class MainWindow(QMainWindow):
                 self.geom_scale_check.setChecked(True)
             finally:
                 self._loading_geometry = False
+        self._refresh_geometry_fields()
         self._refresh_cad_control_states()
         self._update_geometry_preview(profile)
 
@@ -3553,31 +4208,180 @@ class MainWindow(QMainWindow):
         configured = copy.deepcopy(profile)
         policy = copy.deepcopy(profile.scaling_policy) if profile.scaling_policy is not None else ScalingPolicy()
         policy.soak_base_min = float(self.geom_soak_base_spin.value())
+        policy.soak_min_per_mm = float(self.geom_soak_per_mm_spin.value())
         policy.soak_min_per_in = float(self.geom_soak_per_in_spin.value())
+        policy.ramp_cap_base_c_h = float(self.geom_ramp_cap_spin.value())
+        policy.cooling_cap_base_c_h = float(self.geom_cooling_cap_spin.value())
         policy.soak_delay_per_in_min = float(self.geom_delay_per_in_spin.value())
         enabled = self.geom_scale_check.isChecked()
         if enabled:
             configured.workpiece = self._panel_workpiece()
             policy.enabled = True
-        else:
-            # Mantém a peça carregada do JSON (se houver), mas desliga o escalonamento.
-            policy.enabled = False
-            if configured.workpiece is None:
-                configured.workpiece = None
+            configured.scaling_policy = policy
+            # Toggle da Visão geral: escala todos os segmentos nesta sessão,
+            # sem alterar os modos gravados no JSON do perfil.
+            result = scale_profile_all_segments(
+                configured, workpiece=configured.workpiece, policy=policy
+            )
+            return configured, result
+        # Mantém a peça carregada do JSON (se houver), mas desliga o escalonamento.
+        policy.enabled = False
         configured.scaling_policy = policy
         result = scale_profile(configured)
         return configured, result
+
+    def _refresh_geometry_fields(self) -> None:
+        """Mostra só os campos da geometria escolhida e rotula a dimensão principal."""
+        if not hasattr(self, "geom_type_combo"):
+            return
+        geom = str(self.geom_type_combo.currentData() or "cilindro_solido")
+        diam_labels = {
+            "cilindro_solido": "Diâmetro:",
+            "tubo_oco": "Diâmetro externo:",
+            "bloco": "Lado A:",
+            "custom": "Diâmetro ref.:",
+        }
+        len_labels = {
+            "cilindro_solido": "Comprimento:",
+            "tubo_oco": "Comprimento:",
+            "bloco": "Lado B:",
+            "custom": "Comprimento ref.:",
+        }
+        self.geom_diam_label.setText(diam_labels.get(geom, "Diâmetro / lado A:"))
+        self.geom_len_label.setText(len_labels.get(geom, "Comprimento / lado B:"))
+        for widget in (self.geom_diam_int_label, self.geom_diam_int_spin):
+            widget.setVisible(geom == "tubo_oco")
+        for widget in (self.geom_width_label, self.geom_width_spin, self.geom_height_label, self.geom_height_spin):
+            widget.setVisible(geom == "bloco")
+        for widget in (self.geom_volume_label, self.geom_volume_spin):
+            widget.setVisible(geom == "custom")
+        self.geom_size_slider.setEnabled(geom != "custom")
+
+    def _refresh_soak_rule_inputs(self) -> None:
+        """min/mm (> 0) tem prioridade sobre min/pol: desabilita o campo inativo."""
+        if not hasattr(self, "geom_soak_per_in_spin"):
+            return
+        per_mm_active = float(self.geom_soak_per_mm_spin.value()) > 0.0
+        self.geom_soak_per_in_spin.setEnabled(not per_mm_active)
+        if hasattr(self, "geom_soak_per_in_label"):
+            self.geom_soak_per_in_label.setEnabled(not per_mm_active)
+        self.geom_soak_per_in_spin.setToolTip(
+            "Desabilitado: 'Adicional por mm' (> 0) tem prioridade. Zere o min/mm para usar min/pol."
+            if per_mm_active
+            else "Usado quando 'Adicional por mm' está zerado."
+        )
+
+    def _set_scaling_preset_combo(self, key: str) -> None:
+        idx = self.geom_preset_combo.findData(key)
+        self.geom_preset_combo.blockSignals(True)
+        try:
+            if idx >= 0:
+                self.geom_preset_combo.setCurrentIndex(idx)
+        finally:
+            self.geom_preset_combo.blockSignals(False)
+
+    @Slot()
+    def _on_scaling_param_edited(self, *_args: Any) -> None:
+        if self._loading_geometry:
+            return
+        self._set_scaling_preset_combo("personalizado")
+
+    @Slot(int)
+    def _on_scaling_preset_changed(self, _index: int) -> None:
+        if self._loading_geometry:
+            return
+        key = str(self.geom_preset_combo.currentData() or "padrao")
+        if key == "personalizado":
+            return
+        try:
+            preset = scaling_preset_policy(key)
+        except ValueError:
+            return
+        self._loading_geometry = True
+        try:
+            self.geom_soak_base_spin.setValue(float(preset.soak_base_min))
+            self.geom_soak_per_mm_spin.setValue(float(preset.soak_min_per_mm))
+            self.geom_soak_per_in_spin.setValue(float(preset.soak_min_per_in))
+            self.geom_ramp_cap_spin.setValue(float(preset.ramp_cap_base_c_h))
+            self.geom_cooling_cap_spin.setValue(float(preset.cooling_cap_base_c_h))
+            self.geom_delay_per_in_spin.setValue(float(preset.soak_delay_per_in_min))
+        finally:
+            self._loading_geometry = False
+        self._update_geometry_preview()
+
+    @Slot(int)
+    def _on_size_slider_changed(self, value: int) -> None:
+        if self._loading_geometry:
+            return
+        if str(self.geom_type_combo.currentData() or "") == "custom":
+            return
+        self.geom_diam_spin.setValue(float(value) / 10.0)
+
+    def _sync_size_slider(self) -> None:
+        if not hasattr(self, "geom_size_slider"):
+            return
+        geom = str(self.geom_type_combo.currentData() or "")
+        if geom == "custom":
+            self.geom_size_value_label.setText("— (custom/CAD)")
+            return
+        diam = float(self.geom_diam_spin.value())
+        self.geom_size_value_label.setText(f"{diam:.1f} mm".replace(".", ","))
+        self.geom_size_slider.blockSignals(True)
+        try:
+            self.geom_size_slider.setValue(int(round(diam * 10.0)))
+        finally:
+            self.geom_size_slider.blockSignals(False)
+
+    def _render_scaling_diffs(self, result: Any) -> None:
+        if not hasattr(self, "geom_diff_table"):
+            return
+        diffs = list(getattr(result, "changed_diffs", []) or [])
+        if not diffs:
+            self.geom_diff_table.setRowCount(1)
+            note = (
+                "Escalonamento ativo — nenhum valor alterado para esta peça."
+                if result is not None and getattr(result.profile.scaling_policy, "enabled", False)
+                else "Escalonamento desligado — ligue o toggle acima para ver os ajustes."
+            )
+            for col, text in enumerate(( "—", "Sem alterações", "valores-base", note)):
+                self.geom_diff_table.setItem(0, col, QTableWidgetItem(text))
+            return
+        self.geom_diff_table.setRowCount(len(diffs))
+        for row, diff in enumerate(diffs):
+            cells = (
+                f"Seg {diff.segment_index + 1} — {diff.segment_name}",
+                diff.label,
+                f"{diff.base_value:g} → {diff.adjusted_value:g} {diff.unit}",
+                (f"{diff.rule} (limitado: {diff.clamped})" if diff.clamped else diff.rule),
+            )
+            for col, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                if col == 2:
+                    item.setForeground(QColor("#ffd43b"))
+                item.setToolTip(text)
+                self.geom_diff_table.setItem(row, col, item)
+
+    def _reset_scaling_panels(self, summary_text: str) -> None:
+        if hasattr(self, "geom_scaling_summary_label"):
+            self.geom_scaling_summary_label.setText(summary_text)
+        if hasattr(self, "geom_diff_table"):
+            self.geom_diff_table.setRowCount(0)
+        if hasattr(self, "geom_scaling_chart"):
+            self.geom_scaling_chart.set_data(ScalingPolicy(), 0.0)
+        self._sync_size_slider()
 
     @Slot()
     def _on_geometry_changed(self, *_args: Any) -> None:
         if self._loading_geometry:
             return
+        self._refresh_geometry_fields()
         self._refresh_profile_selection_for_piece()
         self._update_geometry_preview()
 
     def _update_geometry_preview(self, profile: Profile | None = None) -> None:
         if not hasattr(self, "geom_preview_label"):
             return
+        self._refresh_soak_rule_inputs()
         self._sync_material_buttons()
         self._refresh_catalog_piece_state()
         if profile is None:
@@ -3585,6 +4389,7 @@ class MainWindow(QMainWindow):
         if profile is None:
             self.geom_info_label.setText("—")
             self.geom_preview_label.setText("—")
+            self._reset_scaling_panels("Selecione um perfil para ver o escalonamento.")
             self._render_overview_material(None)
             self._render_overview_process(None)
             self._render_overview_preview(None)
@@ -3603,6 +4408,8 @@ class MainWindow(QMainWindow):
             )
             self.geom_info_label.setStyleSheet("color: #51cf66; font-size: 12px;")
             self.geom_info_label.setText(info)
+            self.geom_mass_auto_label.setText(f"automático: {spec.massa_calculada_kg:.3f} kg")
+            self.geom_thick_auto_label.setText(f"automática: {spec.secao_critica_estimada_mm:.2f} mm")
         except ValueError as exc:
             self.geom_info_label.setStyleSheet("color: #ff6b6b; font-size: 12px;")
             self.geom_info_label.setText(f"Peça inválida: {exc}")
@@ -3638,6 +4445,7 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             self.geom_preview_label.setStyleSheet("color: #ff6b6b; font-size: 12px;")
             self.geom_preview_label.setText(f"Prévia indisponível: {exc}")
+            self._reset_scaling_panels("Prévia indisponível — verifique a peça/geometria.")
             self._render_overview_material(profile)
             self._render_overview_process(profile)
             self._render_overview_preview(None)
@@ -3689,6 +4497,29 @@ class MainWindow(QMainWindow):
         lines.append(f"<b>Tempo total estimado (fases controladas): {format_duration_pt(result.total_duration_s)}</b>")
         self.geom_preview_label.setStyleSheet("color: #cbd5e1; font-size: 12px;")
         self.geom_preview_label.setText("<br>".join(lines))
+        self._render_scaling_diffs(result)
+        thickness_mm = 0.0
+        if spec is not None:
+            thickness_mm = float(spec.espessura_secao_efetiva_mm)
+        elif configured.workpiece is not None:
+            thickness_mm = float(configured.workpiece.espessura_secao_efetiva_mm)
+        self.geom_scaling_chart.set_data(result.profile.scaling_policy, thickness_mm)
+        self._sync_size_slider()
+        if result.profile.scaling_policy.enabled:
+            preset_label = self.geom_preset_combo.currentText() if hasattr(self, "geom_preset_combo") else ""
+            summary_text = (
+                f"<b>Escalonamento ativo</b> ({preset_label}) — "
+                f"{len(result.adjusted_segments)} segmento(s) ajustado(s) • duração "
+                f"{format_duration_pt(result.base_duration_s)} → {format_duration_pt(result.total_duration_s)}"
+            )
+            if result.quench_alert:
+                summary_text += f"<br><span style='color:#ff8787;'><b>⚠ {result.quench_alert}</b></span>"
+            self.geom_scaling_summary_label.setText(summary_text)
+        else:
+            self.geom_scaling_summary_label.setText(
+                "Escalonamento desligado — <b>valores-base do perfil</b>. "
+                "Ligue o toggle para escalar pela peça (todos os segmentos, nesta sessão)."
+            )
         self._render_overview_material(profile)
         self._render_overview_process(profile)
         self._render_overview_preview(profile, result)
@@ -3840,7 +4671,18 @@ class MainWindow(QMainWindow):
         description = (profile.description or "").strip()
         if not description:
             description = "Sem descrição cadastrada para este perfil."
-        self.overview_description_label.setText(html_escape(description).replace("\n", "<br>"))
+        html_lines: list[str] = []
+        for raw_line in description.splitlines():
+            line = html_escape(raw_line.strip())
+            if not line:
+                html_lines.append("<br>")
+            elif "ATENÇÃO" in raw_line.upper() or "⚠" in raw_line or "NÃO" in raw_line.upper()[:12]:
+                html_lines.append(
+                    f"<span style='color:#ffd43b;'><b>{line}</b></span><br>"
+                )
+            else:
+                html_lines.append(f"{line}<br>")
+        self.overview_description_label.setText("".join(html_lines))
         self.overview_description_label.setToolTip(description)
 
     def _render_overview_preview(self, profile: Profile | None, result: Any = None) -> None:
@@ -3915,6 +4757,34 @@ class MainWindow(QMainWindow):
             f"<span style='color:#9fb3c8;'>T<sub>máx</sub> do perfil:</span> "
             f"<b>{profile.max_temp_c:g} °C</b>"
         )
+        # Linhas estruturadas do cartão Processo (paridade com a ficha).
+        _taxonomy = " › ".join(
+            part.strip() for part in str(profile.taxonomy_path or "").split(">") if part.strip()
+        )
+        if _taxonomy:
+            parts.append(
+                f"<span style='color:#9fb3c8;'>Processo › finalidade:</span> "
+                f"{html_escape(_taxonomy)}"
+            )
+        parts.append(
+            f"<span style='color:#9fb3c8;'>Duração estimada (base):</span> "
+            f"{format_duration_pt(estimate_profile_duration_s(profile))} · "
+            f"<span style='color:#9fb3c8;'>{len(profile.segments)} segmento(s)</span>"
+        )
+        _medium = " · ".join(
+            value
+            for value in (profile.cooling_medium or "", profile.atmosphere or "")
+            if value
+        )
+        parts.append(
+            f"<span style='color:#9fb3c8;'>Meio / atmosfera:</span> "
+            f"{html_escape(_medium) if _medium else 'não informado no perfil'}"
+        )
+        if getattr(profile, "soak_rule_min_per_mm", None):
+            parts.append(
+                f"<span style='color:#9fb3c8;'>Regra de patamar:</span> "
+                f"≥ {float(profile.soak_rule_min_per_mm):g} min/mm de seção"
+            )
         scaling_on = bool(
             self.geom_scale_check.isChecked()
             or (profile.scaling_policy is not None and profile.scaling_policy.enabled)
@@ -4471,6 +5341,13 @@ class MainWindow(QMainWindow):
         elif configured.scaling_policy.enabled:
             adjust_text = "\n\nEscalonamento ativo (sem alterações em relação aos valores-base)."
         alert_text = f"\n\n⚠ {preview.quench_alert}" if preview.quench_alert else ""
+        _task_record = self._current_task_record()
+        if not _task_record.task_id:
+            alert_text += "\n\n⚠ ID do lote/peça não informado (rastreabilidade incompleta; opcional)."
+        elif _task_record.task_id:
+            alert_text += f"\n\nTarefa: {_task_record.task_id}" + (
+                f" · executante {_task_record.operator}" if _task_record.operator else ""
+            )
         if is_carburizing:
             depth_mm = estimate_profile_case_depth_mm(configured)
             alert_text += (
@@ -4495,9 +5372,13 @@ class MainWindow(QMainWindow):
             (not is_carburizing)
             or (self.carb_seal_ack_check.isChecked() and self._preflight_ready())
         )
-        self.worker.start_profile(configured, box_seal_ack=box_seal_ack)
+        self.worker.start_profile(
+            configured, box_seal_ack=box_seal_ack, task_record=_task_record
+        )
+        self._set_workflow_step(2, force=True)
         if is_carburizing:
             self._reset_preflight_checks()
+        self._last_cycle_duration_s = float(preview.total_duration_s)
         self._last_disk_refresh = time.monotonic()
         self._update_disk_space_label(float(preview.total_duration_s))
         self.statusBar().showMessage(f"Perfil iniciado: {profile.name}", 5000)
@@ -4689,7 +5570,9 @@ class MainWindow(QMainWindow):
             return
         try:
             _configured, result = self._configured_profile_and_preview(profile)
-            sheet = build_process_sheet(profile, result=result)
+            sheet = build_process_sheet(
+                profile, result=result, task_record=self._current_task_record()
+            )
         except (ValueError, TypeError) as exc:
             self._set_document_status(f"Ficha não gerada: {exc}", tone="error")
             return
@@ -4740,7 +5623,9 @@ class MainWindow(QMainWindow):
                 return
             csv_path = Path(chosen_csv)
         try:
-            report = build_ramp_report_from_csv(csv_path)
+            report = build_ramp_report_from_csv(
+                csv_path, task_record=self._current_task_record()
+            )
         except (OSError, ValueError, TypeError) as exc:
             self._set_document_status(f"Relatório não gerado: {exc}", tone="error")
             return
@@ -4938,6 +5823,33 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self._check_resume_after_fault_reset)
         self._refresh_controls()
 
+    @Slot(bool)
+    def _on_telem_series_toggled(self, _checked: bool = False) -> None:
+        if hasattr(self, "plot"):
+            self.plot.set_series_visible(
+                pv=self.telem_show_pv_check.isChecked(),
+                sp=self.telem_show_sp_check.isChecked(),
+                duty=self.telem_show_duty_check.isChecked(),
+            )
+
+    @Slot(dict)
+    def _on_plot_probe(self, probe: dict) -> None:
+        if not probe:
+            self.telem_probe_label.setText("Cursor: PV/SP/Duty")
+            return
+
+        def _fmt(value: Any, digits: int = 1) -> str:
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                return "—"
+            return f"{number:.{digits}f}" if math.isfinite(number) else "—"
+
+        self.telem_probe_label.setText(
+            f"t={_fmt(probe.get('t'), 0)} s · PV {_fmt(probe.get('pv'))} °C · "
+            f"SP {_fmt(probe.get('sp'))} °C · Duty {_fmt(probe.get('duty'), 0)}%"
+        )
+
     @Slot(object)
     def _on_sample(self, sample: TelemetrySample) -> None:
         self._last_sample = sample
@@ -4983,6 +5895,19 @@ class MainWindow(QMainWindow):
         else:
             vals["fault"].setText("—")
             vals["fault"].setStyleSheet("")
+        if hasattr(self, "telem_progress"):
+            _remaining = sample.remaining_s
+            total_s = (
+                float(sample.elapsed_s) + float(_remaining)
+                if _remaining is not None and math.isfinite(float(_remaining))
+                else 0.0
+            )
+            if sample.state == FurnaceState.DONE.value:
+                self.telem_progress.setValue(1000)
+            elif total_s > 0:
+                self.telem_progress.setValue(
+                    max(0, min(1000, int(round(float(sample.elapsed_s) / total_s * 1000))))
+                )
         self.plot.add_sample(sample)
         if self._current_state != sample.state:
             previous_state = self._current_state
@@ -5033,6 +5958,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Perfil concluído: {profile_name}", 15000)
         self.audio_alerts.play("notice")
         self._refresh_contextual_ui()
+        self._refresh_workflow_ui()
 
     @Slot(str)
     def _on_error(self, message: str) -> None:
@@ -5043,6 +5969,8 @@ class MainWindow(QMainWindow):
     def _refresh_controls(self) -> None:
         state = self._current_state
         active = state in (FurnaceState.RAMP.value, FurnaceState.SOAK.value, FurnaceState.COOL.value, FurnaceState.HOLD.value)
+        if active:
+            self._workflow_step = 2
         idle_like = state in (FurnaceState.IDLE.value, FurnaceState.DONE.value)
         connected = self._connected
 
@@ -5099,6 +6027,7 @@ class MainWindow(QMainWindow):
             self.manual_spin.setEnabled(False)
         self._refresh_view_controls()
         self._refresh_contextual_ui()
+        self._refresh_workflow_ui()
 
     # ---- recuperação de sessão interrompida -------------------------------------------
     def _check_resume_after_fault_reset(self) -> None:
