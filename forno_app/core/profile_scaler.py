@@ -243,6 +243,87 @@ class ScalingPolicy:
         return policy
 
 
+SCALING_PRESET_LABELS_PT: dict[str, str] = {
+    "padrao": "Padrão",
+    "conservador": "Conservador (peça grande)",
+    "rapido": "Rápido (peça pequena)",
+    "personalizado": "Personalizado",
+}
+
+_PRESET_OVERRIDES: dict[str, dict[str, Any]] = {
+    "padrao": {},
+    "conservador": {
+        "soak_min_per_mm": 2.0,
+        "soak_min_per_in": 50.0,
+        "ramp_cap_base_c_h": 400.0,
+        "ramp_thickness_exponent": 0.9,
+        "ramp_mass_exponent": 0.35,
+        "ramp_floor_c_h": 10.0,
+        "cooling_cap_base_c_h": 200.0,
+        "cooling_thickness_exponent": 0.9,
+        "cooling_mass_exponent": 0.35,
+        "cooling_floor_c_h": 5.0,
+        "soak_delay_per_in_min": 3.0,
+        "soak_delay_max_min": 120.0,
+    },
+    "rapido": {
+        "soak_base_min": 15.0,
+        "soak_min_per_mm": 1.0,
+        "soak_min_per_in": 25.0,
+        "soak_floor_min": 5.0,
+        "ramp_cap_base_c_h": 900.0,
+        "ramp_thickness_exponent": 0.5,
+        "ramp_mass_exponent": 0.15,
+        "cooling_cap_base_c_h": 450.0,
+        "cooling_thickness_exponent": 0.5,
+        "cooling_mass_exponent": 0.15,
+        "soak_delay_per_in_min": 0.0,
+    },
+}
+
+_PRESET_FIELDS = (
+    "soak_base_min", "soak_min_per_in", "soak_min_per_mm", "soak_floor_min",
+    "soak_ceiling_min", "soak_respect_base_min", "ramp_cap_base_c_h",
+    "ramp_ref_thickness_mm", "ramp_ref_mass_kg", "ramp_thickness_exponent",
+    "ramp_mass_exponent", "ramp_floor_c_h", "ramp_ceiling_c_h",
+    "cooling_cap_base_c_h", "cooling_ref_thickness_mm", "cooling_ref_mass_kg",
+    "cooling_thickness_exponent", "cooling_mass_exponent", "cooling_floor_c_h",
+    "cooling_ceiling_c_h", "soak_delay_per_in_min", "soak_delay_max_min",
+    "quench_air_max_in", "quench_oil_threshold_in", "use_load_gain_profiles",
+)
+
+
+def scaling_preset_policy(name: str, *, enabled: bool = False) -> ScalingPolicy:
+    """Política dos presets da UI (``padrao``/``conservador``/``rapido``)."""
+    key = str(name or "padrao")
+    if key not in _PRESET_OVERRIDES:
+        raise ValueError(f"preset de escalonamento desconhecido: {name!r}")
+    policy = ScalingPolicy(enabled=bool(enabled), **_PRESET_OVERRIDES[key])
+    return policy.validated()
+
+
+def detect_scaling_preset(policy: ScalingPolicy | None) -> str:
+    """Nome do preset igual à política (comparando os campos da fórmula) ou ``personalizado``."""
+    if policy is None:
+        return "padrao"
+    for name in _PRESET_OVERRIDES:
+        preset = scaling_preset_policy(name)
+        match = True
+        for field_name in _PRESET_FIELDS:
+            preset_value = getattr(preset, field_name)
+            value = getattr(policy, field_name)
+            if isinstance(preset_value, bool):
+                if bool(value) != preset_value:
+                    match = False
+                    break
+            elif abs(float(value) - float(preset_value)) > 1e-9:
+                match = False
+                break
+        if match:
+            return name
+    return "personalizado"
+
+
 @dataclass
 class FieldDiff:
     segment_index: int
@@ -296,6 +377,7 @@ class ScaledProfileResult:
     quench_alert: str = ""
     quench_medium: str = "indefinido"
     total_duration_s: float = 0.0
+    base_duration_s: float = 0.0
     adjusted_segments: list[int] = field(default_factory=list)
 
     @property
@@ -318,6 +400,7 @@ class ScaledProfileResult:
             "quench_alert": self.quench_alert,
             "quench_medium": self.quench_medium,
             "total_duration_s": float(self.total_duration_s),
+            "base_duration_s": float(self.base_duration_s),
         }
 
 
@@ -638,8 +721,36 @@ def scale_profile(
         quench_alert=quench_alert,
         quench_medium=quench_medium,
         total_duration_s=total_s,
+        base_duration_s=float(estimate_profile_duration_s(base)),
         adjusted_segments=sorted(adjusted_rows),
     )
+
+
+def scale_profile_all_segments(
+    profile: Any,
+    workpiece: WorkpieceSpec | None = None,
+    policy: ScalingPolicy | None = None,
+) -> ScaledProfileResult:
+    """Escala **todos** os segmentos (runtime da UI), sem alterar o perfil recebido.
+
+    Força ``enabled=True`` e ``scale_mode='geometry'`` em todos os segmentos da
+    cópia efetiva; regras de segurança da política (nunca acelerar rampa, pisos)
+    continuam valendo. O JSON/perfil original não é modificado.
+    """
+    effective = copy.deepcopy(profile)
+    eff_policy = copy.deepcopy(policy) if policy is not None else (
+        copy.deepcopy(getattr(effective, "scaling_policy", None)) or ScalingPolicy()
+    )
+    if isinstance(eff_policy, dict):
+        eff_policy = ScalingPolicy.from_dict(eff_policy)
+    eff_policy.enabled = True
+    eff_policy.validated()
+    if workpiece is not None:
+        effective.workpiece = copy.deepcopy(workpiece)
+    for seg in effective.segments:
+        seg.scale_mode = "geometry"
+    effective.scaling_policy = eff_policy
+    return scale_profile(effective, workpiece=effective.workpiece, policy=eff_policy)
 
 
 def format_hours_minutes(seconds: float, *, zero: str = "0min") -> str:

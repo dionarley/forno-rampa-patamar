@@ -421,6 +421,86 @@ class UiSmokeTests(unittest.TestCase):
         w.geom_scale_check.setChecked(True)
         self.app.processEvents()
 
+    def test_scaling_overview_all_segments_preset_slider_and_editor_panel(self) -> None:
+        from PySide6.QtWidgets import QComboBox
+
+        from forno_app.core.geometry import WorkpieceSpec
+        from forno_app.core.profile import Profile, Segment
+        from forno_app.core.profile_scaler import ScalingPolicy
+        from forno_app.ui.profile_editor import COL_SCALE
+
+        w = self.window
+        profile = Profile(
+            name="Escalonamento UI",
+            description="",
+            material="SAE 4140",
+            max_temp_c=1000.0,
+            segments=[
+                Segment(
+                    name="Austenitização",
+                    target_c=850.0,
+                    ramp_rate_c_h=600.0,
+                    soak_min=10.0,
+                    scale_mode="fixed",
+                    cooling_rate_c_h=120.0,
+                    cooling_end_c=80.0,
+                )
+            ],
+            scaling_policy=ScalingPolicy(enabled=False),
+            workpiece=WorkpieceSpec(
+                material_liga="SAE_4140",
+                geometria="cilindro_solido",
+                diametro_mm=50.0,
+                comprimento_mm=300.0,
+                densidade_kg_m3=7850.0,
+            ),
+        )
+        w.geom_type_combo.setCurrentIndex(w.geom_type_combo.findData("cilindro_solido"))
+        w.geom_diam_spin.setValue(100.0)
+        w.geom_len_spin.setValue(300.0)
+        w.geom_scale_check.setChecked(True)
+        w._update_geometry_preview(profile)
+        self.app.processEvents()
+        self.assertIn("Escalonamento ativo", w.geom_scaling_summary_label.text())
+        self.assertGreaterEqual(w.geom_diff_table.rowCount(), 1)
+        self.assertIn("→", w.geom_diff_table.item(0, 2).text())
+        self.assertTrue(hasattr(w, "geom_scaling_chart"))
+
+        # Slider de dimensão atualiza a peça e a prévia.
+        w.geom_size_slider.setValue(500)
+        self.app.processEvents()
+        self.assertEqual(w.geom_diam_spin.value(), 50.0)
+
+        # Preset conservador preenche os parâmetros; editar volta a Personalizado.
+        idx = w.geom_preset_combo.findData("conservador")
+        w.geom_preset_combo.setCurrentIndex(idx)
+        self.app.processEvents()
+        self.assertEqual(w.geom_soak_per_mm_spin.value(), 2.0)
+        # min/mm ativo tem prioridade: min/pol fica desabilitado (sem conflito).
+        self.assertFalse(w.geom_soak_per_in_spin.isEnabled())
+        w.geom_soak_per_mm_spin.setValue(0.0)
+        self.app.processEvents()
+        self.assertTrue(w.geom_soak_per_in_spin.isEnabled())
+        w.geom_soak_base_spin.setValue(33.0)
+        self.app.processEvents()
+        self.assertEqual(w.geom_preset_combo.currentData(), "personalizado")
+
+        # Editor: painel grava a política e o seletor por segmento volta ao Segment.
+        w.editor.load_profile(profile)
+        self.assertFalse(w.editor.scaling_enabled_check.isChecked())
+        w.editor.scaling_enabled_check.setChecked(True)
+        w.editor.scaling_preset_combo.setCurrentIndex(
+            w.editor.scaling_preset_combo.findData("conservador")
+        )
+        self.app.processEvents()
+        combo = w.editor.table.cellWidget(0, COL_SCALE)
+        self.assertIsInstance(combo, QComboBox)
+        combo.setCurrentIndex(combo.findData("geometry"))
+        built = w.editor.build_profile(validate=True)
+        self.assertTrue(built.scaling_policy.enabled)
+        self.assertEqual(built.scaling_policy.soak_min_per_mm, 2.0)
+        self.assertEqual(built.segments[0].scale_mode, "geometry")
+
     def test_cad_import_panel_async_2d_and_override_indicator(self) -> None:
         import json
 

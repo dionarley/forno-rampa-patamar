@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- **Escalonamento mais intuitivo e dinâmico**: na Visão geral, o toggle
+  **Escalonar perfil pela geometria/massa** agora vale para **todos os
+  segmentos nesta sessão** (sem alterar o JSON), com presets
+  Padrão/Conservador/Rápido/Personalizado, resumo de duração base→ajustada,
+  slider de dimensão com prévia ao vivo, gráfico patamar×espessura, tabela
+  de ajustes e campos conforme a geometria (valores automáticos de
+  massa/seção explícitos); fórmula personalizável (min/mm, tetos de
+  rampa/resfriamento) só junto ao preset — min/mm > 0 desabilita min/pol — e
+  “Parâmetros avançados” renomeado para overrides da peça, sem duplicar a
+  política. No Editor, grupo **Escalonamento pela geometria/massa**
+  grava a política no JSON e a coluna de ajuste vira seletor Fixo/Geometria
+  (com “marcar todos”). Núcleo: `scaling_preset_policy()`/
+  `detect_scaling_preset()` e `scale_profile_all_segments()` em
+  `profile_scaler.py` (schema dos perfis inalterado), com testes novos.
 - **Revisão bibliográfica de alumínio (catálogo `2026.12-open.9`)**: com os
   novos PDFs em `~/Downloads`, `docs/referencias.md` passa a citar o
   **Handbook of Aluminum Vol. 7** (Totten/MacKenzie, 2003, cap. 19), o

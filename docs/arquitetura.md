@@ -40,7 +40,7 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 | `catalog.py` | Catálogo aberto local/versionado (`data/alloys_open/catalog.json`, schema `1`, versão `2026.12-open.9`, 109 materiais — 107 ligas metálicas, das quais 65 sem perfil próprio, e 2 vidros sem perfil; 25 ferrosos, 82 não ferrosos e 2 não metais; 88 entradas, 15 processos e 10 finalidades): `OpenCatalog`, `load_catalog()`, `default_catalog()`, proveniência explícita por material (`source_name`, `standard_ref`, `license`, densidade nominal, faixa térmica típica, notas, `is_indicative`, `requires_user_validation`, avisos, `application_group` e `material_family` com constantes/rótulos `MATERIAL_FAMILIES`/`MATERIAL_FAMILY_LABELS_PT`), resolução normalizada de IDs/aliases (ignorando acentos), `data_source_ref`, validação sem rede (`validate_catalog_data()`/`validate_catalog_dataset()`) e helpers de agrupamento (`materials_by_application`, `materials_by_family`). Todo o dataset é indicativo. |
 | `taxonomy.py` | `PieceState`, `Compatibility`, `check_compatibility()` (sinaliza `t_max_hardware`, `liga_diferente`, `fora_faixa_tipica_liga` usando `max_target_c`, `revenido_fragilizacao` em revenido 250–350 °C no processo `tempera_revenimento`, `secao_exige_oleo`, `massa_fora_faixas_ganhos`, `massa_distante_referencia` sem bloquear), `build_taxonomy_tree()` (Processo → Finalidade → Liga/Perfil; ramos sem perfis omitidos; personalizados em `Outros / não classificados`) e `guided_options()` para as quatro etapas do seletor. |
 | `signaling.py` | Lógica pura de sinalização física: `SignalCommand(mode, buzzer, beacon)` com LEDs derivados por prioridade (`led_red`/`led_amber`/`led_green`, `bitmask()` para o registro Modbus, `to_wire()` para o comando JSON `signal`), `signal_for_alert()`, `silence_signal()` (mantém LED + baliza em perigo/aviso, desliga só o buzzer), modos silenciosos `run` (verde em `RAMP`/`SOAK`/`COOL`/`DONE` mantido) e `hold` (laranja em `HOLD` sem alarme) e `automatic_signal_for_sample()` (`FAULT:*` → danger, `GUARD:*` → warning, `DONE` com `profile_complete` → notice, execução normal → run). Sem Qt, relógio ou hardware. |
-| `profile_scaler.py` | `ScalingPolicy`, `scale_profile()` (modos `fixed`/`geometry` por segmento), patamar por encharque (regra `soak_min_per_in` ou, se `soak_min_per_mm > 0`, prioridade `soak_min_per_mm × espessura_mm`), tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera e diffs `base → ajustado`; preserva `carburizing` e metadados do perfil e recalcula `soak_duration_s` ao escalonar. |
+| `profile_scaler.py` | `ScalingPolicy`, presets (`scaling_preset_policy()`/`detect_scaling_preset()`), `scale_profile()` (modos `fixed`/`geometry` por segmento) e `scale_profile_all_segments()` (runtime da Visão geral: todos os segmentos, sem mutar o perfil), patamar por encharque (regra `soak_min_per_in` ou, se `soak_min_per_mm > 0`, prioridade `soak_min_per_mm × espessura_mm`), tetos de rampa/resfriamento, atraso de patamar, alerta de meio de têmpera, diffs `base → ajustado` e `base_duration_s`; preserva `carburizing` e metadados do perfil e recalcula `soak_duration_s` ao escalonar. |
 | `carburizing.py` | Domínio de cementação em caixa: `CarburizingConfig`, `SoakStrategy` (`strict_soak`/`accumulated_soak`), `GuardAction` (`LOG_ONLY`/`NOTIFY_AUDIO_CMD`/`HOLD_SOAK`/`FAULT`), `CarburizingSupervisor` multiponto (`PV_controle` × `PV_aux`/carga: desvio, `delta_t_max`, atraso de sensor, runaway `dPV/dt`), mapeamento para `FaultCode`, estimativa indicativa de camada (`d ∝ √t` + Arrhenius) e checklist de pré-voo. |
 | `load_profiles.py` | `LoadGainProfile`, faixas padrão de ganhos/SSR por massa e `resolve_load_tuning()` para a peça ativa. |
 | `process_sheet.py` | Ficha de processo opcional: `plan_profile_segments()` (rampa, patamar exato + atraso, resfriamento controlado e natural final), `build_process_sheet()` (cabeçalho, peça/escalonamento com diffs, etapas/durações, supervisão/ações, segurança, avisos e bloco de cementação com pré-voo/estimativa de camada) e renderizadores autocontidos `render_process_sheet_html()` (A4/print) e `render_process_sheet_markdown()`, com escape de HTML. |
@@ -191,8 +191,10 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
   entram no combo/atalhos com o aviso **Sem perfil cadastrado** no tooltip; ligas
   personalizadas continuam aceitas), geometria, subgrupo CAD (importar/remover ou cancelar, arquivo, indicador
   de origem, resumo numérico, **Opções CAD** recolhidas com unidade, extrusão 2D,
-  fator de forma e corpo STEP, preview) e **Parâmetros avançados** recolhidos com
-  paredes, volume, densidade, massa e patamares, além das seções recolhidas por
+  fator de forma e corpo STEP, preview), **Personalizar fórmula** recolhido junto ao
+  toggle/preset (fonte única dos parâmetros de escalonamento da sessão; min/mm desabilita
+  min/pol) e **Peça — paredes, volume e overrides** recolhidos com paredes, volume,
+  densidade e massa/seção, além das seções recolhidas por
   padrão **Escolher perfil e preparação** (rádios **Todos** / **Por material** /
   **Material + peça** que filtram o combo pelo material e, no último modo, priorizam
   perfis adequados à geometria/tamanho e ativam o escalonamento; recarregar, editar no
@@ -281,7 +283,8 @@ o controle determinístico e testável em `unittest` sem hardware nem display.
 - `profile_editor.py`: `ProfileEditorWidget` (inclui colunas de atraso e modo de ajuste
   por segmento e preserva `workpiece`/`scaling_policy`/`gain_profiles`/`carburizing`
   e todos os campos de processo/supervisão dos segmentos no roundtrip e na
-  reordenação), `ProfilePreviewDialog` (mostra a curva já escalonada e diffs),
+  reordenação; grupo **Escalonamento pela geometria/massa** com preset/política
+  gravável e seletor Fixo/Geometria por segmento), `ProfilePreviewDialog` (mostra a curva já escalonada e diffs),
   `PreviewPlot` (reutilizado no diálogo e no preview geral do viewport; aceita perfil
   opcional e segmentos ajustados). `set_catalog(catalog, profiles)` popula o combo
   editável de materiais (109 materiais agrupados por família/aplicação, mantendo o

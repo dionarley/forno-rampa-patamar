@@ -23,7 +23,12 @@ Voltar ao [README](../README.md).
   teto, ou regra alternativa `soak_min_per_mm × espessura_mm` quando configurada),
   limita rampas/resfriamento por espessura e massa, adiciona atraso opcional de
   patamar, alerta quando a seção exige óleo aquecido/agitação e permite override
-  explícito por segmento (`fixed` vs `geometry`). Antes de iniciar, a UI mostra a prévia
+  explícito por segmento (`fixed` vs `geometry`). Na Visão geral, o toggle de
+  escalonamento aplica a fórmula a **todos os segmentos nesta sessão** (sem
+  alterar o JSON), com presets Padrão/Conservador/Rápido/Personalizado,
+  slider de dimensão com prévia ao vivo, gráfico patamar×espessura, tabela de
+  diffs e resumo de duração base→ajustada; no Editor, painel da política com
+  preset e seletor Fixo/Geometria por segmento. Antes de iniciar, a UI mostra a prévia
   recalculada e o diff (`valor_base → valor_ajustado`) com destaque dos segmentos
   ajustados.
 - **Importação CAD da peça** (`io/cad_loader.py`): botão **Importar CAD
@@ -132,8 +137,8 @@ Voltar ao [README](../README.md).
   pré-voo de cementação (visível apenas quando o perfil selecionado é de cementação),
   os cartões **Material** e **Processo** (descrição longa recolhida), o **preview da
   curva do ciclo** logo em seguida, o bloco **Peça e escalonamento** (campos básicos à
-  vista, CAD integrado; atalhos de ligas, opções CAD e parâmetros avançados, incluindo
-  densidade/massa, recolhidos por padrão) e as seções recolhidas **Escolher perfil e
+  vista, CAD integrado; atalhos de ligas, opções CAD, fórmula personalizável junto ao
+  preset e overrides da peça (paredes/volume/densidade/massa), recolhidos por padrão) e as seções recolhidas **Escolher perfil e
   preparação** (método de seleção, recarregar/editar e seletor guiado), **Catálogo em
   árvore** e **Documentos do ciclo**. Ao iniciar ou retomar um ciclo a UI vai
   automaticamente para **Telemetria**, sem forçar troca de aba em `DONE`/`FAULT`; a

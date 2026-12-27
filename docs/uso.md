@@ -310,12 +310,26 @@ Fluxo típico:
    para desfazer uma importação). O material pode ser escolhido no combo ou nos
    atalhos, ambos agrupados primeiro por família ampla (**Ferrosos**, **Não
    ferrosos**, **Outros / não metais**) e depois por aplicação; paredes, volume,
-   densidade, massa e parâmetros de patamar ficam em **Parâmetros avançados**. O
+   densidade e massa/seção (overrides) ficam em **Peça — paredes, volume e
+   overrides**, enquanto a fórmula de escalonamento fica só em
+   **Personalizar fórmula** junto ao preset (min/mm > 0 desabilita o min/pol,
+   sem conflito). O
    cartão **Material** mostra a família e os avisos do catálogo; os dois vidros
    cadastrados aparecem em **Outros / não metais** com densidade nominal indicativa
    e avisos de fragilidade/choque térmico, mas **sem perfil de forno** (não são
-   receitas de annealing). Ative o escalonamento e
-   confira a prévia recalculada com o diff e os segmentos marcados como **● AJUSTADO**.
+   receitas de annealing). Ative **Escalonar perfil pela geometria/massa**:
+   nesta sessão o ajuste vale para **todos os segmentos** (sem alterar o JSON
+   do perfil) e nunca acelera a rampa além da taxa do perfil nem reduz o
+   patamar-base. Use o **preset** (Padrão/Conservador/Rápido; editar a fórmula
+   em **Personalizar fórmula** volta a Personalizado), arraste o slider **Dimensão
+   (prévia)** e confira o resumo, a tabela de ajustes, o gráfico
+   patamar×espessura e os segmentos **● AJUSTADO** em **Prévia detalhada do
+   escalonamento**. Os campos mudam conforme a geometria (diâmetro interno
+   só no tubo, largura/altura só no bloco, volume só no custom) e os rótulos
+   ao lado de massa/espessura mostram o valor automático (edite > 0 só para
+   sobrescrever). No **Editor de perfis**, o grupo **Escalonamento pela
+   geometria/massa** grava preset/política no JSON e a coluna **Ajuste** é um
+   seletor Fixo/Geometria (com botão para marcar todos como Geometria).
    Para escolher pelo catálogo aberto, use o **seletor guiado** em **Escolher perfil
    e preparação** (`Finalidade → Processo → Liga → Perfil recomendado`) e o botão
    **Aplicar ao perfil e escalonamento** (que também seleciona a liga e ativa o
