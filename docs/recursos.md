@@ -133,6 +133,12 @@ Voltar ao [README](../README.md).
     eventos. Status **indicativo** geral/por segmento: `ok`, `atencao`, `falha` ou
     `incompleto` (ciclo sem `DONE`), com motivos listados. Inclui tempo por estado,
     resumo e detalhamento por segmento, eventos de falha e metodologia/limitações.
+    O encerramento é explícito (`telemetry_end`): desfecho do sidecar
+    (`completed`/`completed_manual`/`aborted`/`fault`/`interrupted`) ou inferido
+    do estado final, última amostra (timestamp, t, PV/SP/duty) e aviso de
+    telemetria truncada quando o sidecar indica fim depois do último ponto do
+    CSV; o relatório traz ainda **“O que ocorreu no ciclo”** (linha do tempo
+    resumida), sem despejar a telemetria inteira nos registros.
   - **Gravação e erros** (`storage/report_store.py`): destino padrão
     `<pai do diretório de logs>/reports/` com nomes `ficha_processo_<slug>_<data>.ext`
     e `relatorio_rampas_<slug>_<data>.ext`; escrita atômica (temporário no mesmo

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **Encerramento explícito da telemetria**: o fim do ciclo agora diz onde a
+  telemetria parou — relatório com `telemetry_end` (desfecho do sidecar ou
+  inferido do estado final, última amostra com t/PV/SP/duty, aviso de
+  telemetria truncada quando CSV e metadados divergem) e seção “O que ocorreu
+  no ciclo”; telemetria com rótulo gravando/encerrada (concluído, falha ou
+  abortado) e marcador **FIM** no gráfico. Os registros guardam o resumo do
+  que ocorreu, não a telemetria inteira (o CSV bruto continua a fonte).
 - **Modelos de tarefa JSON**: tarefa completa reutilizável (ID/papéis,
   perfil, peça e preset de escalonamento) em arquivo — biblioteca do
   usuário (`~/.local/share/forno-rampa-patamar/task_templates/`) mais

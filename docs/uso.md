@@ -133,6 +133,13 @@ vivo do patamar.
 Durante o ciclo, a aba **Telemetria** mostra PV, SP, erro, duty, estado e tempo
 restante, além do gráfico de temperatura e duty (zoom, arrasto e duplo clique para
 recentralizar). O rodapé indica o CSV ativo, espaço livre e política de rotação.
+O progresso do ciclo e o rótulo **Telemetria gravando/encerrada** dizem onde a
+gravação parou: no `DONE`, na falha, no abortado ou concluído manualmente, o
+rótulo registra **desfecho, horário e última amostra** (t, PV/SP/duty), e o
+gráfico ganha o marcador **FIM** no ponto final. O CSV guarda a telemetria
+bruta; os registros do ciclo (ficha, relatório e metadados) guardam só o
+resumo do que ocorreu — eventos por segmento, extremos, falhas e o
+encerramento —, não a série inteira.
 
 ### 7. Editor de perfis
 

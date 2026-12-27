@@ -1758,6 +1758,10 @@ class MainWindow(QMainWindow):
         self.telem_progress.setFormat("%p%")
         progress_row.addWidget(self.telem_progress, 1)
         telemetry_layout.addLayout(progress_row)
+        self.telem_end_label = QLabel("Telemetria: sem ciclo registrado nesta sessão.")
+        self.telem_end_label.setWordWrap(True)
+        self.telem_end_label.setStyleSheet("color: #8ea1b5; font-size: 11px;")
+        telemetry_layout.addWidget(self.telem_end_label)
 
         self.plot = FurnacePlot()
         plot_toolbar = QHBoxLayout()
@@ -5631,6 +5635,8 @@ class MainWindow(QMainWindow):
         self._completed_profile_name = ""
         self.fault_banner.setVisible(False)
         self.plot.clear(configured.name, configured.max_temp_c)
+        if hasattr(self, "telem_end_label"):
+            self.telem_end_label.setText("Telemetria ativa — aguardando a primeira amostra do ciclo…")
         self.plot.set_profile(configured)
         self.worker.set_gains(self._gains_from_widgets())
         self.worker.set_ssr_window(float(self.ssr_spin.value()))
@@ -6173,6 +6179,34 @@ class MainWindow(QMainWindow):
             elif total_s > 0:
                 self.telem_progress.setValue(
                     max(0, min(1000, int(round(float(sample.elapsed_s) / total_s * 1000))))
+                )
+        if hasattr(self, "telem_end_label"):
+            _st = str(sample.state)
+            _previous = str(getattr(self, "_current_state", "") or "")
+            _prefix = None
+            if _st == FurnaceState.DONE.value:
+                _prefix = "Telemetria encerrada (concluído)"
+            elif _st == FurnaceState.FAULT.value:
+                _prefix = "Telemetria encerrada (falha)"
+            elif _st == FurnaceState.IDLE.value and _previous in (
+                FurnaceState.RAMP.value,
+                FurnaceState.SOAK.value,
+                FurnaceState.COOL.value,
+                FurnaceState.HOLD.value,
+            ):
+                _prefix = "Telemetria encerrada (abortado/interrompido)"
+            elif _st in (
+                FurnaceState.RAMP.value,
+                FurnaceState.SOAK.value,
+                FurnaceState.COOL.value,
+                FurnaceState.HOLD.value,
+            ):
+                _prefix = "Telemetria gravando"
+            if _prefix is not None:
+                self.telem_end_label.setText(
+                    f"{_prefix} · última amostra {sample.timestamp_iso} · "
+                    f"t={float(sample.elapsed_s):.0f}s · PV {float(sample.pv_c):.1f} °C · "
+                    f"SP {float(sample.sp_c):.1f} °C · Duty {float(sample.duty_pct):.0f}%"
                 )
         self.plot.add_sample(sample)
         if self._current_state != sample.state:

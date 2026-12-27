@@ -671,6 +671,47 @@ def analyze_telemetry(
 
     seg_statuses = [seg["status"] for seg in segments]
     final_state = last["state"] or "DESCONHECIDO"
+    # Onde a telemetria encerra: última amostra do CSV x encerramento no sidecar.
+    _meta_outcome = str((meta_cycle or {}).get("outcome") or "")
+    _outcome_labels = {
+        "completed": "Concluído",
+        "completed_manual": "Concluído manualmente",
+        "aborted": "Abortado",
+        "fault": "Falha",
+        "interrupted": "Interrompido (sem encerramento limpo)",
+    }
+    if _meta_outcome in _outcome_labels:
+        _outcome = _meta_outcome
+    elif final_state == "DONE":
+        _outcome = "completed"
+    elif final_state == "FAULT":
+        _outcome = "fault"
+    elif final_state == "IDLE":
+        _outcome = "aborted"
+    else:
+        _outcome = ""
+    _meta_final_elapsed = (meta_cycle or {}).get("final_elapsed_s")
+    telemetry_end = {
+        "outcome": _outcome,
+        "outcome_label": _outcome_labels.get(_outcome, "Sem encerramento registrado"),
+        "ended_at": str((meta_cycle or {}).get("finished_at") or last["timestamp_iso"] or ""),
+        "last_timestamp_iso": last["timestamp_iso"],
+        "final_state": final_state,
+        "final_state_label": STATE_LABELS_PT.get(final_state, final_state),
+        "final_elapsed_s": end_elapsed,
+        "start_elapsed_s": start_elapsed,
+        "sample_count": len(selected),
+        "last_pv_c": last.get("pv_c"),
+        "last_sp_c": last.get("sp_c"),
+        "last_duty_pct": last.get("duty_pct"),
+        "metadata_final_elapsed_s": (
+            float(_meta_final_elapsed) if _finite(_meta_final_elapsed) else None
+        ),
+        "metadata_finished_at": str((meta_cycle or {}).get("finished_at") or ""),
+        "truncated": bool(
+            _finite(_meta_final_elapsed) and float(_meta_final_elapsed) > end_elapsed + 1.0
+        ),
+    }
     if any(st == "falha" for st in seg_statuses):
         overall_status = "falha"
     elif final_state != "DONE":
@@ -752,6 +793,7 @@ def analyze_telemetry(
     return {
         "document": "relatorio_rampas",
         "task": task.to_dict(),
+        "telemetry_end": telemetry_end,
         "chart_series": _chart_series(selected),
         "schema_version": REPORT_SCHEMA_VERSION,
         "generated_at": _iso_now(),
@@ -1065,6 +1107,44 @@ def _chart_svg(series: list[Mapping[str, Any]]) -> str:
     )
 
 
+def _cycle_timeline(report: Mapping[str, Any]) -> list[str]:
+    """Resumo do que ocorreu no ciclo (eventos), sem despejar a telemetria inteira."""
+    summary = report.get("summary") or {}
+    segments = list(report.get("segments") or [])
+    faults = list(report.get("faults") or [])
+    end = report.get("telemetry_end") or {}
+    events: list[str] = []
+    if summary.get("started_at"):
+        events.append(
+            f"Início às {summary.get('started_at')} (t={_fmt(summary.get('start_elapsed_s'), 1)} s)."
+        )
+    for seg in segments:
+        hold = float(seg.get("hold_duration_s") or 0.0)
+        pause_txt = f" · pausa/HOLD {format_duration_pt(hold)}" if hold > 0 else ""
+        events.append(
+            f"t={_fmt(seg.get('elapsed_start_s'), 0)}–{_fmt(seg.get('elapsed_end_s'), 0)} s · "
+            f"Seg {int(seg.get('index', 0))} {seg.get('name', '')} "
+            f"(alvo {_fmt(seg.get('target_c'), 1)} °C) — {seg.get('status_label', seg.get('status', ''))}{pause_txt}"
+        )
+    if _finite(summary.get("max_abs_dev_c")):
+        events.append(
+            f"Máximo desvio |SP−PV|: {_fmt(summary.get('max_abs_dev_c'), 1)} °C em "
+            f"t={_fmt(summary.get('max_abs_dev_elapsed_s'), 1)} s ({summary.get('max_abs_dev_state') or '—'})."
+        )
+    for fault in faults:
+        events.append(
+            f"Falha {fault.get('code', '')} em t={_fmt(fault.get('elapsed_s'), 1)} s "
+            f"({fault.get('timestamp_iso', '')})."
+        )
+    if end:
+        events.append(
+            f"Encerramento: {end.get('outcome_label', 'Sem encerramento registrado')} · "
+            f"última amostra t={_fmt(end.get('final_elapsed_s'), 1)} s"
+            f" ({end.get('last_timestamp_iso', '')})."
+        )
+    return events
+
+
 def render_ramp_report_html(report: Mapping[str, Any]) -> str:
     """Renderiza o relatório de rampas em HTML autocontido (pt-BR)."""
     profile = report.get("profile", {}) or {}
@@ -1137,6 +1217,37 @@ def render_ramp_report_html(report: Mapping[str, Any]) -> str:
         parts.append("</ul>")
     parts.append("</div>")
 
+    _end = report.get("telemetry_end") or {}
+    if _end:
+        parts.append("<h2>Encerramento da telemetria</h2>")
+        parts.append("<table class='kv'><tbody>")
+        _end_rows = [
+            ("Desfecho", _esc(_end.get("outcome_label") or "Sem encerramento registrado")),
+            (
+                "Última amostra",
+                f"{_esc(_end.get('last_timestamp_iso') or '—')} · t="
+                f"{_fmt(_end.get('final_elapsed_s'), 1)} s · estado {_esc(_end.get('final_state') or '—')}",
+            ),
+            (
+                "Valores na última amostra",
+                f"PV {_fmt(_end.get('last_pv_c'), 1)} °C · SP {_fmt(_end.get('last_sp_c'), 1)} °C · "
+                f"Duty {_fmt(_end.get('last_duty_pct'), 0)}%",
+            ),
+            ("Amostras no ciclo", f"{int(_end.get('sample_count', 0))}"),
+        ]
+        if _end.get("metadata_finished_at"):
+            _end_rows.append(("Encerramento nos metadados", _esc(_end.get("metadata_finished_at"))))
+        for _label, _value in _end_rows:
+            parts.append(f"<tr><th>{_esc(_label)}</th><td>{_value}</td></tr>")
+        parts.append("</tbody></table>")
+        if _end.get("truncated"):
+            parts.append(
+                "<div class='notice warn'><b>Telemetria truncada:</b> os metadados do ciclo "
+                f"indicam encerramento em {_fmt(_end.get('metadata_final_elapsed_s'), 1)} s, mas o CSV "
+                f"termina em {_fmt(_end.get('final_elapsed_s'), 1)} s — as últimas amostras podem "
+                "não ter sido gravadas (ex.: encerramento abrupto).</div>"
+            )
+
     parts.append("<div class='cards'>")
     planned_duration = summary.get("planned_duration_s")
     duration_hint = (
@@ -1190,6 +1301,16 @@ def render_ramp_report_html(report: Mapping[str, Any]) -> str:
 
     parts.append("<h2>Curva do ciclo (PV × SP × Duty)</h2>")
     parts.append(_chart_svg(list(report.get("chart_series") or [])))
+
+    parts.append("<h2>O que ocorreu no ciclo</h2>")
+    _timeline = _cycle_timeline(report)
+    if _timeline:
+        parts.append("<ul>")
+        for _item in _timeline:
+            parts.append(f"<li>{_esc(_item)}</li>")
+        parts.append("</ul>")
+    else:
+        parts.append("<p class='muted'>Sem eventos registrados.</p>")
 
     parts.append("<h2>Tempo por estado</h2>")
     parts.append(
@@ -1457,6 +1578,37 @@ def render_ramp_report_markdown(report: Mapping[str, Any]) -> str:
         f"- **Falhas:** {int(summary.get('faults_count', 0))} "
         f"({', '.join(summary.get('fault_codes') or []) or 'nenhuma'})"
     )
+    lines.append("")
+
+    _end = report.get("telemetry_end") or {}
+    if _end:
+        lines.append("## Encerramento da telemetria")
+        lines.append("")
+        lines.append(f"- **Desfecho:** {_end.get('outcome_label') or 'Sem encerramento registrado'}")
+        lines.append(
+            f"- **Última amostra:** {_end.get('last_timestamp_iso') or '—'} · "
+            f"t={_fmt(_end.get('final_elapsed_s'), 1)} s · estado {_end.get('final_state') or '—'}"
+        )
+        lines.append(
+            f"- **Na última amostra:** PV {_fmt(_end.get('last_pv_c'), 1)} °C · "
+            f"SP {_fmt(_end.get('last_sp_c'), 1)} °C · Duty {_fmt(_end.get('last_duty_pct'), 0)}%"
+        )
+        if _end.get("truncated"):
+            lines.append(
+                f"- ⚠ **Telemetria truncada:** metadados indicam encerramento em "
+                f"{_fmt(_end.get('metadata_final_elapsed_s'), 1)} s, mas o CSV termina em "
+                f"{_fmt(_end.get('final_elapsed_s'), 1)} s."
+            )
+        lines.append("")
+
+    lines.append("## O que ocorreu no ciclo")
+    lines.append("")
+    _timeline = _cycle_timeline(report)
+    if _timeline:
+        for _item in _timeline:
+            lines.append(f"- {_item}")
+    else:
+        lines.append("Sem eventos registrados.")
     lines.append("")
 
     lines.append("## Tempo por estado")

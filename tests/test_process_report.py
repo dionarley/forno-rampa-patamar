@@ -1536,6 +1536,42 @@ class TaskRecordAndTraceabilityTests(unittest.TestCase):
             example = load_task_template(path)
             self.assertEqual(example.problems(PROFILES_DIR), [], path.name)
 
+    def test_telemetry_end_outcome_and_truncation(self) -> None:
+        rows = complete_cycle_rows()
+        report = analyze_telemetry(rows, profile=report_profile())
+        end = report["telemetry_end"]
+        self.assertEqual(end["outcome"], "completed")
+        self.assertEqual(end["final_state"], "DONE")
+        self.assertAlmostEqual(end["final_elapsed_s"], float(rows[-1]["elapsed_s"]), places=6)
+        self.assertEqual(end["ended_at"], rows[-1]["timestamp_iso"])
+        self.assertFalse(end["truncated"])
+        html = render_ramp_report_html(report)
+        self.assertIn("Encerramento da telemetria", html)
+        self.assertIn("O que ocorreu no ciclo", html)
+        from forno_app.core.process_report import _cycle_timeline
+
+        self.assertTrue(any("Encerramento:" in line for line in _cycle_timeline(report)))
+        md = render_ramp_report_markdown(report)
+        self.assertIn("## Encerramento da telemetria", md)
+        self.assertIn("**Desfecho:** Concluído", md)
+
+        truncated = analyze_telemetry(
+            rows,
+            profile=report_profile(),
+            metadata={
+                "task": {"task_id": "LOTE-X"},
+                "outcome": "aborted",
+                "finished_at": "2026-01-15T12:00:00-03:00",
+                "final_elapsed_s": 999999.0,
+            },
+        )
+        tend = truncated["telemetry_end"]
+        self.assertEqual(tend["outcome"], "aborted")
+        self.assertTrue(tend["truncated"])
+        thetml = render_ramp_report_html(truncated)
+        self.assertIn("Telemetria truncada", thetml)
+        self.assertIn("Abortado", thetml)
+
     def test_engine_metadata_stamps_task_record(self) -> None:
         from forno_app.core.engine import ControlEngine
         from forno_app.core.task_record import TaskRecord

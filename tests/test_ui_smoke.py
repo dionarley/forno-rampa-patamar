@@ -633,6 +633,35 @@ class UiSmokeTests(unittest.TestCase):
         self.assertIn("PV", w.telem_probe_label.text())
         self.assertIn("LOTE-9", w.telem_task_label.text())
 
+    def test_telemetry_end_label_on_done_sample(self) -> None:
+        from types import SimpleNamespace
+
+        w = self.window
+        w._on_sample(
+            SimpleNamespace(
+                timestamp_iso="2026-12-27T01:00:00-03:00",
+                elapsed_s=3600.0,
+                state="DONE",
+                seg_idx=1,
+                sp_c=200.0,
+                pv_c=199.5,
+                duty_pct=0.0,
+                fault_code="",
+                remaining_s=0.0,
+                hold_reason="",
+                soak_duration_s=0.0,
+                soak_accum_s=0.0,
+                soak_remaining_s=0.0,
+                guard_action="",
+                alarm_codes="",
+            )
+        )
+        self.app.processEvents()
+        self.assertIn("Telemetria encerrada (concluído)", w.telem_end_label.text())
+        self.assertIn("última amostra", w.telem_end_label.text())
+        self.assertEqual(w.telem_progress.value(), 1000)
+        self.assertTrue(any(label.startswith("FIM") for _t, label in w.plot.markers))
+
     def test_workflow_stepper_gates_navigation_and_draft(self) -> None:
         w = self.window
         w._set_workflow_step(0, force=True)

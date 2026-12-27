@@ -199,6 +199,13 @@ class FurnacePlot(QWidget):
                 label = f"FALHA: {fault_code}"
                 if not self._markers or t - self._markers[-1][0] > 1e-6:
                     self._markers.append((t, label))
+        # Fim do ciclo: onde a telemetria se encerra (concluído ou falha).
+        if state == "DONE" and self._last_state != "DONE":
+            if not self._markers or t - self._markers[-1][0] > 1e-6:
+                self._markers.append((t, "FIM"))
+        elif state == "FAULT" and self._last_state != "FAULT":
+            if not self._markers or t - self._markers[-1][0] > 1e-6:
+                self._markers.append((t, "FIM · FALHA"))
         self._last_seg_idx = seg
         self._last_state = state
 
