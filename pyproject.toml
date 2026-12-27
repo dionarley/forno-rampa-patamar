@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "forno-rampa-patamar"
-version = "0.9.2"
+version = "0.9.7"
 description = "Controle térmico PID com rampas e patamares para forno elétrico (PySide6) — tratamentos térmicos de aços, ex. SAE 4140"
 readme = "README.md"
 requires-python = ">=3.10"
